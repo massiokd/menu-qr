@@ -28,5 +28,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-header('Location: ../admin/settings.php?tab=suggestions&success=1');
+header('Location: ../admin/settings.php?tab=suggestions&success=suggestion');
 exit;

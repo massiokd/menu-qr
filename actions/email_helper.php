@@ -2,7 +2,7 @@
 // actions/email_helper.php
 
 function sendEmailBrevo($apiKey, $to, $subject, $html) {
-    $senderEmail = "massiokd@gmail.com"; 
+    $senderEmail = "contact@fennetech.com"; 
     $senderName = "FenneTech";
 
     $data = [

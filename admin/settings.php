@@ -91,9 +91,15 @@ $fonts = [
             <a href="?tab=suggestions" class="settings-pill <?= $tab === 'suggestions' ? 'active' : '' ?>">Idées</a>
         </div>
 
-        <?php if (isset($_GET['success']) && !in_array($_GET['success'], ['email', 'password'], true)): ?>
+        <?php if (isset($_GET['success']) && !in_array($_GET['success'], ['email', 'password', 'suggestion'], true)): ?>
             <div class="feedback-banner feedback-success">
-                <?= $tab === 'suggestions' ? 'Merci ! Votre suggestion a bien été envoyée.' : 'Modifications enregistrées.' ?>
+                Modifications enregistrées.
+            </div>
+        <?php endif; ?>
+
+        <?php if (isset($_GET['success']) && $_GET['success'] === 'suggestion'): ?>
+            <div class="feedback-banner feedback-success">
+                Merci ! Votre suggestion a bien été envoyée.
             </div>
         <?php endif; ?>
 
