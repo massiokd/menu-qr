@@ -53,12 +53,103 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
+    <style>
+        .home-hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .home-hero-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            line-height: 1.2;
+            margin: 0.2rem 0;
+        }
+        .info-pill-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            position: relative;
+        }
+        .info-bubble-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--surface-muted);
+            border: 1px solid var(--border-light);
+            border-radius: 999px;
+            padding: 0.45rem 0.85rem;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .info-bubble-trigger:hover {
+            background: var(--brand-light);
+            border-color: rgba(194, 65, 12, 0.25);
+            color: var(--brand-color);
+        }
+        .info-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--brand-color);
+            flex-shrink: 0;
+        }
+        .info-popover {
+            display: none;
+            margin-top: 0.75rem;
+            padding: 0.9rem 1rem;
+            border-radius: 1rem;
+            background: var(--bg-color);
+            border: 1px solid var(--border-light);
+            font-size: 0.86rem;
+            line-height: 1.5;
+            color: var(--text-dark);
+        }
+        .info-popover.open {
+            display: block;
+            animation: fadeUp 0.2s ease;
+        }
+        .info-popover p {
+            color: var(--text-gray);
+            margin-bottom: 0.65rem;
+        }
+        .info-popover-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .info-close-btn {
+            background: transparent;
+            border: none;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-gray);
+            cursor: pointer;
+            padding: 0.25rem 0.4rem;
+        }
+        .alert-inline-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+    </style>
 </head>
 <body data-turbo="true">
 
     <header class="admin-header">
         <div class="header-brand">
-            <span class="header-eyebrow">Bienvenue</span>
+            <span class="header-eyebrow">Espace Gérant</span>
             <h1><?= htmlspecialchars($resto['nom'] ?? '') ?></h1>
         </div>
         <div class="header-actions">
@@ -79,46 +170,67 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
 
     <main class="container">
 
-        <!-- Carte de bienvenue et d'annonce -->
-        <div class="app-card" style="background: linear-gradient(135deg, #fff 0%, #ffedd5 100%); border: 1px solid var(--brand-light);">
-            <div class="app-card-header" style="margin-bottom:0.5rem;">
-                <span class="header-eyebrow" style="margin-bottom:0.5rem; display:block;">Bientôt disponible 🚀</span>
-                <h2 style="font-size:1.6rem; color:var(--brand-color);">Les commandes à table arrivent !</h2>
+        <!-- Bloc principal épuré + bulle info cliquable -->
+        <section class="app-card">
+            <div class="home-hero" style="margin-bottom: 1rem;">
+                <div>
+                    <span class="header-eyebrow">Bonjour</span>
+                    <h2 class="home-hero-title">Tableau de bord</h2>
+                </div>
+                <button type="button" class="info-bubble-trigger" id="tableOrderBubbleBtn" aria-expanded="false" aria-controls="tableOrderPopover">
+                    <span class="info-dot"></span>
+                    <span>Commande à table · Bientôt</span>
+                </button>
             </div>
-            <p style="color:var(--text-dark); font-size:0.95rem; line-height:1.5; margin-bottom:1.5rem;">
-                Très bientôt, vos clients pourront passer commande directement depuis leur téléphone en scannant le QR code. Fini les attentes et les erreurs, tout arrive directement en cuisine !
-            </p>
-            <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:inline-flex; text-decoration:none;">
-                Voir mon menu actuel
-            </a>
-        </div>
+
+            <div class="qr-actions-row">
+                <a href="admin.php" class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center; text-decoration:none;">
+                    Gérer le menu
+                </a>
+                <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-card">
+                    Voir le menu client
+                </a>
+            </div>
+
+            <div class="info-popover" id="tableOrderPopover" role="region" aria-label="Détails commande à table">
+                <strong style="display:block; margin-bottom:0.25rem;">Commande directe à table</strong>
+                <p>Vos clients pourront bientôt commander directement depuis leur table en scannant le QR code, avec réception instantanée côté service.</p>
+                <div class="info-popover-actions">
+                    <a href="settings.php?tab=suggestions" style="font-size:0.82rem; font-weight:700; color:var(--brand-color); text-decoration:underline;">Suggérer une option</a>
+                    <button type="button" class="info-close-btn" id="closeTableOrderPopover">Fermer</button>
+                </div>
+            </div>
+        </section>
 
         <!-- Résumé rapide -->
-        <div class="kpi-grid" style="margin-top:1.5rem;">
+        <section class="kpi-grid" aria-label="Résumé rapide">
             <div class="kpi-card">
                 <p class="kpi-label">Formule actuelle</p>
-                <p class="kpi-value kpi-brand" style="font-size:1.3rem; margin-top:0.2rem;"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
+                <p class="kpi-value kpi-brand" style="font-size:1.25rem; margin-top:0.35rem;"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
             </div>
             <div class="kpi-card">
-                <p class="kpi-label">Scans (3 derniers jours)</p>
+                <p class="kpi-label">Scans (3 jours)</p>
                 <p class="kpi-value kpi-blue"><?= number_format($recent_scans, 0, ',', ' ') ?></p>
             </div>
-        </div>
+        </section>
 
         <!-- Alerte abonnement -->
         <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
-            <div class="app-card" style="margin-top:1.5rem; border-left: 4px solid <?= $days_left <= 0 ? 'var(--danger)' : 'var(--brand-color)' ?>;">
-                <div class="app-card-header" style="margin-bottom:0.5rem;">
-                    <h2>Abonnement</h2>
+            <section class="app-card" style="border-left: 4px solid <?= $days_left <= 0 ? 'var(--danger)' : 'var(--brand-color)' ?>;">
+                <div class="alert-inline-row">
+                    <div>
+                        <span class="header-eyebrow" style="color: <?= $days_left <= 0 ? 'var(--danger)' : 'var(--text-gray)' ?>;">Abonnement</span>
+                        <?php if ($days_left <= 0): ?>
+                            <p style="font-weight:700; color:var(--danger); margin-top:0.15rem;">Votre abonnement est expiré.</p>
+                        <?php else: ?>
+                            <p style="font-weight:700; color:var(--text-dark); margin-top:0.15rem;"><?= $days_left ?> jours restants</p>
+                        <?php endif; ?>
+                    </div>
+                    <a href="subscription.php" class="<?= $days_left <= 0 ? 'btn-primary' : 'btn-secondary-sm' ?>" style="margin-top:0; text-decoration:none; display:inline-flex; align-items:center;">
+                        <?= $days_left <= 0 ? 'Réactiver' : 'Gérer' ?>
+                    </a>
                 </div>
-                <?php if ($days_left <= 0): ?>
-                    <p style="color:var(--danger); font-weight:700;">Votre abonnement est expiré.</p>
-                    <a href="subscription.php" class="btn-primary" style="display:inline-block; margin-top:0.8rem; text-decoration:none;">Réactiver</a>
-                <?php else: ?>
-                    <p style="color:var(--text-gray);">Il vous reste <strong><?= $days_left ?> jours</strong> d'abonnement.</p>
-                    <a href="subscription.php" class="btn-secondary-sm" style="display:inline-block; margin-top:0.8rem; text-decoration:none;">Gérer mon abonnement</a>
-                <?php endif; ?>
-            </div>
+            </section>
         <?php endif; ?>
 
     </main>
@@ -127,6 +239,24 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
         document.addEventListener("turbo:load", function () {
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('service-worker.js').catch(err => console.log(err));
+            }
+
+            const btn = document.getElementById('tableOrderBubbleBtn');
+            const popover = document.getElementById('tableOrderPopover');
+            const closeBtn = document.getElementById('closeTableOrderPopover');
+
+            if (btn && popover) {
+                btn.addEventListener('click', function () {
+                    const isOpen = popover.classList.toggle('open');
+                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                });
+            }
+
+            if (closeBtn && popover && btn) {
+                closeBtn.addEventListener('click', function () {
+                    popover.classList.remove('open');
+                    btn.setAttribute('aria-expanded', 'false');
+                });
             }
         });
     </script>
