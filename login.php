@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['role'] = $user['role'];
             
             if ($user['role'] === 'super_admin') { header('Location: super_admin.php'); }
-            else { header('Location: admin/admin.php'); }
+            else { header('Location: admin/accueil.php'); }
             exit;
         } 
         else {

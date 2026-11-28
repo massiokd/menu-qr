@@ -89,6 +89,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
     <!-- Navigation principale (Barre supérieure sur desktop, Bottom Nav sur mobile) -->
     <nav class="admin-tabs" aria-label="Navigation principale">
+                <a href="accueil.php">Accueil</a>
         <a href="admin.php" class="active">Gérer le Menu</a>
         <a href="stats.php">Statistiques</a>
         <a href="settings.php">Paramètres</a>

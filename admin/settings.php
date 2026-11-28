@@ -75,6 +75,7 @@ $fonts = [
     </header>
 
     <nav class="admin-tabs" aria-label="Navigation principale">
+                <a href="accueil.php">Accueil</a>
         <a href="admin.php">Gérer le Menu</a>
         <a href="stats.php">Statistiques</a>
         <a href="settings.php" class="active">Paramètres</a>

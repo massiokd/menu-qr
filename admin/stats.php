@@ -65,6 +65,7 @@ for ($i = 6; $i >= 0; $i--) {
     </header>
 
     <nav class="admin-tabs" aria-label="Navigation principale">
+                <a href="accueil.php">Accueil</a>
         <a href="admin.php">Gérer le Menu</a>
         <a href="stats.php" class="active">Statistiques</a>
         <a href="settings.php">Paramètres</a>

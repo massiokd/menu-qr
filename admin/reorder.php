@@ -61,6 +61,7 @@ foreach ($all_items as $item) {
     </header>
 
     <nav class="admin-tabs" aria-label="Navigation principale">
+                <a href="accueil.php">Accueil</a>
         <a href="admin.php" class="active">Gérer le Menu</a>
         <a href="stats.php">Statistiques</a>
         <a href="settings.php">Paramètres</a>
