@@ -15,25 +15,39 @@ $stmtResto = $pdo->prepare("SELECT * FROM restaurants WHERE id = ?");
 $stmtResto->execute([$resto_id]);
 $resto = $stmtResto->fetch();
 
+if (!$resto) {
+    header('Location: ../logout.php');
+    exit;
+}
+
 // Calcul des jours restants
 $days_left = null;
-if ($resto['plan'] !== 'lifetime' && !empty($resto['expires_at'])) {
-    $days_left = ceil((strtotime($resto['expires_at']) - time()) / 86400);
+if (($resto['plan'] ?? '') !== 'lifetime' && !empty($resto['expires_at'])) {
+    $days_left = (int)ceil((strtotime($resto['expires_at']) - time()) / 86400);
 }
 
 // Récupérer les 3 derniers jours de scans pour le résumé
 $stmtScans = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '3 days'");
 $stmtScans->execute([$resto_id]);
-$recent_scans = $stmtScans->fetchColumn();
+$recent_scans = (int)$stmtScans->fetchColumn();
 
-$plans_fr = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
+$plans_fr = [
+    'trial' => 'Essai gratuit',
+    'monthly' => 'Mensuel',
+    '3_months' => '3 Mois',
+    'yearly' => 'Annuel',
+    'lifetime' => 'À vie'
+];
+
+$base_url = "https://menu.fennetech.com";
+$menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Accueil — <?= htmlspecialchars($resto['nom']) ?></title>
+    <title>Accueil — <?= htmlspecialchars($resto['nom'] ?? '') ?></title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
@@ -45,9 +59,12 @@ $plans_fr = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '
     <header class="admin-header">
         <div class="header-brand">
             <span class="header-eyebrow">Bienvenue</span>
-            <h1><?= htmlspecialchars($resto['nom']) ?></h1>
+            <h1><?= htmlspecialchars($resto['nom'] ?? '') ?></h1>
         </div>
         <div class="header-actions">
+            <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-ghost-icon" title="Voir le menu client" aria-label="Voir le menu client">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            </a>
             <a href="../logout.php" class="btn-logout">Déconnexion</a>
         </div>
     </header>
@@ -71,7 +88,7 @@ $plans_fr = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '
             <p style="color:var(--text-dark); font-size:0.95rem; line-height:1.5; margin-bottom:1.5rem;">
                 Très bientôt, vos clients pourront passer commande directement depuis leur téléphone en scannant le QR code. Fini les attentes et les erreurs, tout arrive directement en cuisine !
             </p>
-            <a href="menu.php" target="_blank" class="btn-primary" style="display:inline-flex; text-decoration:none;">
+            <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-primary" style="display:inline-flex; text-decoration:none;">
                 Voir mon menu actuel
             </a>
         </div>
@@ -80,7 +97,7 @@ $plans_fr = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '
         <div class="kpi-grid" style="margin-top:1.5rem;">
             <div class="kpi-card">
                 <p class="kpi-label">Formule actuelle</p>
-                <p class="kpi-value kpi-brand" style="font-size:1.3rem; margin-top:0.2rem;"><?= htmlspecialchars($plans_fr[$resto['plan']] ?? $resto['plan']) ?></p>
+                <p class="kpi-value kpi-brand" style="font-size:1.3rem; margin-top:0.2rem;"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
             </div>
             <div class="kpi-card">
                 <p class="kpi-label">Scans (3 derniers jours)</p>
@@ -89,7 +106,7 @@ $plans_fr = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '
         </div>
 
         <!-- Alerte abonnement -->
-        <?php if ($resto['plan'] !== 'lifetime' && $days_left !== null): ?>
+        <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
             <div class="app-card" style="margin-top:1.5rem; border-left: 4px solid <?= $days_left <= 0 ? 'var(--danger)' : 'var(--brand-color)' ?>;">
                 <div class="app-card-header" style="margin-bottom:0.5rem;">
                     <h2>Abonnement</h2>
