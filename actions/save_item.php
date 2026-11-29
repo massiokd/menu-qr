@@ -46,9 +46,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Sauvegarde en base
     if ($item_id) {
-        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, image_url=?, nom_ar=?, description_ar=? WHERE id=?");
-        $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $item_id]);
+        // On met à jour le prix. Si le nouveau prix est inférieur à l'ancien, on enregistre l'ancien dans ancien_prix.
+        // Sinon, on remet ancien_prix à NULL (la promo s'arrête).
+        $stmt = $pdo->prepare("
+            UPDATE items 
+            SET category_id = ?, nom = ?, description = ?, prix = ?, ancien_prix = CASE WHEN ? < prix THEN prix ELSE NULL END, image_url = ?, nom_ar = ?, description_ar = ? 
+            WHERE id = ?
+        ");
+        $stmt->execute([$category_id, $nom, $description, $prix, $prix, $image_url, $nom_ar, $description_ar, $item_id]);
     } else {
+        // Pour un nouveau plat, pas de promo par défaut
         $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar]);
     }

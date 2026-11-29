@@ -131,7 +131,7 @@ foreach ($categories as $cat) {
             </button>
         </div>
 
-        <div class="category-tabs-wrapper" id="tabsWrapper">
+               <div class="category-tabs-wrapper" id="tabsWrapper">
             <div class="category-tabs">
                 <?php foreach ($categories as $cat): 
                     $count = count($items_by_category[$cat['id']] ?? []);
@@ -155,6 +155,38 @@ foreach ($categories as $cat) {
             <button onclick="clearSearch()" style="margin-top:1rem; background:var(--brand); color:white; border:none; padding:0.6rem 1.2rem; border-radius:0.5rem; font-weight:bold; cursor:pointer;">Voir tout le menu</button>
         </div>
 
+        <?php 
+        // On récupère tous les items en promo pour l'affichage spécial en haut
+        $promo_items = array_filter($all_items, function($item) {
+            return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
+        });
+        
+        if (!empty($promo_items)): 
+        ?>
+            <div id="cat-promo" class="category-section active" style="margin-bottom: 2rem;">
+                <h2 class="category-title" style="color: var(--brand); border-left-color: var(--brand);">🔥 Nos promotions</h2>
+                <div class="items-list">
+                    <?php foreach ($promo_items as $item): ?>
+                        <div class="menu-card reveal active">
+                            <div class="item-details">
+                                <h3 class="item-name"><?= htmlspecialchars($item['nom']) ?></h3>
+                                <p class="item-desc"><?= htmlspecialchars($item['description']) ?></p>
+                                <div class="item-bottom">
+                                    <span class="item-price price-promo"><?= number_format($item['prix'], 0, ',', ' ') ?> DZD</span>
+                                    <span class="old-price"><?= number_format($item['ancien_prix'], 0, ',', ' ') ?> DZD</span>
+                                </div>
+                            </div>
+                            <?php if($item['image_url']): ?>
+                                <div class="item-image-container">
+                                    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" width="112" height="112" alt="<?= htmlspecialchars($item['nom']) ?>">
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php foreach ($categories as $cat): 
             $items = $items_by_category[$cat['id']] ?? [];
             if (empty($items)) continue;
@@ -169,9 +201,22 @@ foreach ($categories as $cat) {
                                 <h3 class="item-name"><?= htmlspecialchars($item['nom']) ?></h3>
                                 <p class="item-desc"><?= htmlspecialchars($item['description']) ?></p>
                                 <div class="item-bottom">
-                                    <span class="item-price">
-                                        <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
-                                    </span>
+                                    <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
+                                        <!-- Nouveau prix -->
+                                        <span class="item-price price-promo">
+                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
+                                        </span>
+                                        <!-- Ancien prix barré -->
+                                        <span class="old-price">
+                                            <?= number_format($item['ancien_prix'], 0, ',', ' ') ?> DZD
+                                        </span>
+                                    <?php else: ?>
+                                        <!-- Prix normal -->
+                                        <span class="item-price">
+                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
+                                        </span>
+                                    <?php endif; ?>
+
                                     <?php if(!$item['disponible']): ?>
                                         <span class="badge-out">Épuisé</span>
                                     <?php endif; ?>
@@ -191,24 +236,6 @@ foreach ($categories as $cat) {
     </main>
 
     <footer class="footer">
-        <?php if(!empty($resto['instagram_url']) || !empty($resto['facebook_url'])): ?>
-            <div style="display:flex; justify-content:center; gap:1rem; margin-bottom:1.5rem;">
-                <?php if(!empty($resto['instagram_url'])): ?>
-                    <a href="<?= htmlspecialchars($resto['instagram_url']) ?>" target="_blank" style="color:var(--gray);"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg></a>
-                <?php endif; ?>
-                <?php if(!empty($resto['facebook_url'])): ?>
-                    <a href="<?= htmlspecialchars($resto['facebook_url']) ?>" target="_blank" style="color:var(--gray);"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg></a>
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
-
-        <div class="footer-contact">
-            <a href="https://wa.me/213559322518" target="_blank" class="contact-item">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                Support FenneTech
-            </a>
-        </div>
-<div class="footer-brand">
     <p style="margin-bottom: 0.75rem;">Propulsé par <strong>FenneTech — Menu Digital</strong></p>
     <a href="https://fennetech.com/" target="_blank" style="display: inline-block; transition: opacity 0.3s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
         <img src="assets/images/FenneTechLogo.png" alt="FenneTech" style="height: 40px; width: auto; display: block; margin: 0 auto;">
