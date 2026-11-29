@@ -15,27 +15,38 @@ $stmtResto = $pdo->prepare("SELECT nom FROM restaurants WHERE id = ?");
 $stmtResto->execute([$resto_id]);
 $resto = $stmtResto->fetch();
 
+// 1. Total des scans
 $stmtTotal = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ?");
 $stmtTotal->execute([$resto_id]);
 $total_scans = $stmtTotal->fetchColumn();
 
+// 2. Scans aujourd'hui
 $stmtToday = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND DATE(scanned_at) = CURRENT_DATE");
 $stmtToday->execute([$resto_id]);
 $scans_today = $stmtToday->fetchColumn();
 
+// 3. Scans des 7 derniers jours (OPTIMISÉ : 1 seule requête au lieu de 7)
 $stmtWeek = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '7 days'");
 $stmtWeek->execute([$resto_id]);
 $scans_week = $stmtWeek->fetchColumn();
+
+// 4. Données du graphique (OPTIMISÉ : 1 seule requête groupée)
+$stmtChart = $pdo->prepare("
+    SELECT DATE(scanned_at) as scan_date, COUNT(*) as count 
+    FROM menu_scans 
+    WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '6 days' 
+    GROUP BY DATE(scanned_at)
+");
+$stmtChart->execute([$resto_id]);
+$scans_raw = $stmtChart->fetchAll(PDO::FETCH_KEY_PAIR); // Renvoie un tableau [date => count]
 
 $labels = [];
 $data = [];
 for ($i = 6; $i >= 0; $i--) {
     $date = date('Y-m-d', strtotime("-$i days"));
     $labels[] = date('d/m', strtotime($date));
-
-    $stmtDay = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND DATE(scanned_at) = ?");
-    $stmtDay->execute([$resto_id, $date]);
-    $data[] = $stmtDay->fetchColumn();
+    // On prend le chiffre depuis le tableau, ou 0 s'il n'y a eu aucun scan ce jour-là
+    $data[] = $scans_raw[$date] ?? 0;
 }
 ?>
 <!DOCTYPE html>
@@ -49,7 +60,9 @@ for ($i = 6; $i >= 0; $i--) {
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     <link rel="stylesheet" href="../assets/css/admin.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Ajout de "defer" pour ne pas bloquer le chargement de la page -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
 </head>
 <body data-turbo="true">
@@ -65,7 +78,7 @@ for ($i = 6; $i >= 0; $i--) {
     </header>
 
     <nav class="admin-tabs" aria-label="Navigation principale">
-                <a href="accueil.php">Accueil</a>
+        <a href="accueil.php">Accueil</a>
         <a href="admin.php">Gérer le Menu</a>
         <a href="stats.php" class="active">Statistiques</a>
         <a href="settings.php">Paramètres</a>
