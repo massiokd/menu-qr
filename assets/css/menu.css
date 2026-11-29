@@ -305,3 +305,45 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
 .items-list.view-list .menu-card {
     flex-direction: row-reverse;
 }
+
+/* ====================================================
+   CUSTOM FILE UPLOAD (Pour les modales Catégories)
+   ==================================================== */
+.custom-file-upload {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--surface-muted);
+    padding: 0.5rem;
+    border-radius: 0.75rem;
+    border: 1px dashed rgba(24, 24, 27, 0.15);
+}
+
+.custom-file-upload .btn-upload-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--brand-light);
+    color: var(--brand-color);
+    padding: 0.6rem 1rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    margin: 0;
+    transition: background 0.2s;
+}
+
+.custom-file-upload .btn-upload-pill:hover {
+    background: #fed7aa;
+}
+
+.custom-file-upload .file-name-display {
+    font-size: 0.8rem;
+    color: var(--text-gray);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 150px;
+}

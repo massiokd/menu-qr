@@ -277,7 +277,14 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Image de la catégorie (Optionnel)</label>
-                    <input type="file" name="image_cat" accept="image/*" class="form-control" style="padding:0.5rem;">
+                    <div class="custom-file-upload">
+                        <label for="add-cat-image" class="btn-upload-pill">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            Choisir une image
+                        </label>
+                        <input type="file" id="add-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="document.getElementById('add-cat-file-name').innerText = this.files[0] ? this.files[0].name : 'Aucun fichier choisi'">
+                        <span id="add-cat-file-name" class="file-name-display">Aucun fichier choisi</span>
+                    </div>
                 </div>
 
                 <div class="modal-actions">
@@ -300,7 +307,14 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Changer l'image (Optionnel)</label>
-                    <input type="file" name="image_cat" accept="image/*" class="form-control" style="padding:0.5rem;">
+                    <div class="custom-file-upload">
+                        <label for="edit-cat-image" class="btn-upload-pill">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            Choisir une image
+                        </label>
+                        <input type="file" id="edit-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="document.getElementById('edit-cat-file-name').innerText = this.files[0] ? this.files[0].name : 'Aucun fichier choisi'">
+                        <span id="edit-cat-file-name" class="file-name-display">Aucun fichier choisi</span>
+                    </div>
                 </div>
 
                 <div class="modal-actions">
