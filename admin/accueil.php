@@ -241,21 +241,29 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
                 navigator.serviceWorker.register('service-worker.js').catch(err => console.log(err));
             }
 
+            // Gestion du Popover (Commande à table) - Correction pour Turbo
             const btn = document.getElementById('tableOrderBubbleBtn');
             const popover = document.getElementById('tableOrderPopover');
             const closeBtn = document.getElementById('closeTableOrderPopover');
 
             if (btn && popover) {
-                btn.addEventListener('click', function () {
+                // On clone le bouton pour retirer les anciens écouteurs d'événements (Bug Turbo)
+                const newBtn = btn.cloneNode(true);
+                btn.replaceWith(newBtn);
+
+                newBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
                     const isOpen = popover.classList.toggle('open');
-                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                    newBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 });
             }
 
             if (closeBtn && popover && btn) {
-                closeBtn.addEventListener('click', function () {
+                closeBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
                     popover.classList.remove('open');
-                    btn.setAttribute('aria-expanded', 'false');
+                    document.getElementById('tableOrderBubbleBtn').setAttribute('aria-expanded', 'false');
                 });
             }
         });

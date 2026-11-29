@@ -74,20 +74,13 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .category-tabs-wrapper::-webkit-scrollbar { display: none; }
 .category-tabs { display: flex; gap: 0.4rem; padding: .4rem 1rem .75rem; width: max-content; align-items: flex-start; }
 
-/* LE BOUTON CATÉGORIE */
+/* LE BOUTON CATÉGORIE (Taille fixe) */
 .tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center; transition: all .2s; }
 .tab-img-wrapper { width: 55px; height: 55px; border-radius: 50%; overflow: hidden; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; flex-shrink: 0; }
 .tab-btn.active .tab-img-wrapper { border-color: var(--brand); transform: scale(1.05); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
 .tab-img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
 .tab-name { font-size: 0.72rem; font-weight: 600; color: var(--gray); transition: color 0.2s; text-align: center !important; white-space: normal !important; line-height: 1.15; width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tab-btn.active .tab-name { color: var(--brand); font-weight: 800; }
-
-/* EFFET AU SCROLL (Images disparaissent, boutons deviennent des pilules) */
-.sticky-container.is-scrolled .tab-btn { width: auto !important; min-width: auto !important; max-width: none !important; flex-direction: row !important; background: var(--card) !important; border: 1px solid var(--border) !important; border-radius: 999px !important; padding: 0.4rem 1rem !important; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important; gap: 0.5rem !important; }
-.sticky-container.is-scrolled .tab-btn.active { background: var(--brand) !important; border-color: var(--brand) !important; }
-.sticky-container.is-scrolled .tab-btn.active .tab-name { color: #fff; }
-.sticky-container.is-scrolled .tab-name { white-space: nowrap !important; display: block; width: auto !important; -webkit-line-clamp: initial !important; }
-.sticky-container.is-scrolled .tab-img-wrapper { display: none !important; }
 
 /* CONTENU & TITRES DE CATÉGORIES */
 .main-content { max-width: 32rem; margin: 0 auto; padding: 1.5rem 1rem 5rem; }
@@ -150,8 +143,6 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     .category-tabs-wrapper { -webkit-mask-image: none; mask-image: none; }
     .category-tabs { width: auto; justify-content: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.5rem 1rem; }
     .header { padding-top: 3.5rem; }
-    
-    .sticky-container.is-scrolled .tab-btn { padding: 0.5rem 1.25rem !important; font-size: 0.95rem; }
 
     .items-list.view-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
     .items-list.view-list .menu-card { margin-bottom: 0; }
@@ -173,4 +164,43 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     * { animation: none !important; transition: none !important; }
     .reveal { opacity: 1; transform: none; }
     html { scroll-behavior: auto; }
+}
+
+/* ====================================================
+   CORRECTION DU SCROLL DES CATÉGORIES (Ce bloc est crucial)
+   ==================================================== */
+.sticky-container.is-scrolled .tab-btn { 
+    width: auto !important; 
+    min-width: auto !important; 
+    max-width: none !important; 
+    flex-direction: row !important; 
+    background: var(--card) !important; 
+    border: 1px solid var(--border) !important; 
+    border-radius: 999px !important; 
+    padding: 0.6rem 1.2rem !important; /* Plus d'espace pour le confort */
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important; 
+    gap: 0.5rem !important; 
+    height: auto !important;
+}
+
+.sticky-container.is-scrolled .tab-btn.active { 
+    background: var(--brand) !important; 
+    border-color: var(--brand) !important; 
+}
+
+.sticky-container.is-scrolled .tab-btn.active .tab-name { 
+    color: #fff !important; 
+}
+
+.sticky-container.is-scrolled .tab-name { 
+    white-space: nowrap !important; 
+    display: block; 
+    width: auto !important; 
+    -webkit-line-clamp: initial !important; 
+    font-size: 0.85rem !important; /* LA TAILLE EST CORRIGÉE ICI */
+    font-weight: 700 !important;
+}
+
+.sticky-container.is-scrolled .tab-img-wrapper { 
+    display: none !important; 
 }
