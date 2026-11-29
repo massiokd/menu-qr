@@ -275,15 +275,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <form action="../actions/add_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
                 <input type="text" name="nom" class="form-control sheet-input" placeholder="Ex. : Burgers, Café & Boissons, Desserts..." required>
                 
-                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
-                    <label class="field-label">Image de la catégorie (Optionnel)</label>
-                    <div class="custom-file-upload">
-                        <label for="add-cat-image" class="btn-upload-pill">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                            Choisir une image
-                        </label>
-                        <input type="file" id="add-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="document.getElementById('add-cat-file-name').innerText = this.files[0] ? this.files[0].name : 'Aucun fichier choisi'">
-                        <span id="add-cat-file-name" class="file-name-display">Aucun fichier choisi</span>
+                <div class="field-group" style="text-align:left; margin-bottom:1.5rem;">
+                    <label class="field-label" style="margin-bottom:0.5rem; display:block;">Image de la catégorie (Optionnel)</label>
+                    
+                    <div class="pro-upload-zone" onclick="document.getElementById('add-cat-image').click()">
+                        <div id="add-cat-placeholder">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom:0.5rem; color:var(--text-gray);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                            <span>Cliquez pour choisir une image</span>
+                        </div>
+                        <img id="add-cat-preview" class="upload-preview-img" style="display:none;" alt="Aperçu">
+                        <input type="file" id="add-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
                     </div>
                 </div>
 
@@ -305,15 +306,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <input type="hidden" name="category_id" id="edit-cat-id">
                 <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" required>
                 
-                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
-                    <label class="field-label">Changer l'image (Optionnel)</label>
-                    <div class="custom-file-upload">
-                        <label for="edit-cat-image" class="btn-upload-pill">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                            Choisir une image
-                        </label>
-                        <input type="file" id="edit-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="document.getElementById('edit-cat-file-name').innerText = this.files[0] ? this.files[0].name : 'Aucun fichier choisi'">
-                        <span id="edit-cat-file-name" class="file-name-display">Aucun fichier choisi</span>
+                <div class="field-group" style="text-align:left; margin-bottom:1.5rem;">
+                    <label class="field-label" style="margin-bottom:0.5rem; display:block;">Changer l'image (Optionnel)</label>
+                    
+                    <div class="pro-upload-zone" onclick="document.getElementById('edit-cat-image').click()">
+                        <div id="edit-cat-placeholder">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom:0.5rem; color:var(--text-gray);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                            <span>Cliquez pour remplacer l'image</span>
+                        </div>
+                        <img id="edit-cat-preview" class="upload-preview-img" style="display:none;" alt="Aperçu">
+                        <input type="file" id="edit-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
                     </div>
                 </div>
 
@@ -640,6 +642,52 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             if (pwaBanner) pwaBanner.classList.remove('show');
             localStorage.setItem('pwa_dismissed', Date.now());
         };
+
+                // Fonction pour l'aperçu des images de catégories
+        function previewCategoryImage(input, placeholderId, previewId) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById(previewId);
+                    const placeholder = document.getElementById(placeholderId);
+                    
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                    placeholder.style.display = 'none';
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Réinitialiser les aperçus quand on ouvre les modales
+        function openAddCategoryModal() {
+            document.getElementById('add-cat-image').value = '';
+            document.getElementById('add-cat-preview').style.display = 'none';
+            document.getElementById('add-cat-placeholder').style.display = 'block';
+            
+            const modal = document.getElementById('add-category-modal');
+            modal.classList.add('active');
+            const input = modal.querySelector('input[name="nom"]');
+            if (input) setTimeout(() => input.focus(), 120);
+        }
+
+        // (Ta fonction openEditCategory existante, ajoute juste la réinitialisation de l'image)
+        function openEditCategory(element) {
+            document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
+            document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
+            
+            // Reset l'image preview
+            document.getElementById('edit-cat-image').value = '';
+            document.getElementById('edit-cat-preview').style.display = 'none';
+            document.getElementById('edit-cat-placeholder').style.display = 'block';
+
+            const modal = document.getElementById('edit-category-modal');
+            modal.classList.add('active');
+            const input = document.getElementById('edit-cat-name');
+            if (input) setTimeout(() => input.focus(), 120);
+        }
     </script>
+    
 </body>
 </html>
