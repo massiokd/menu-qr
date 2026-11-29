@@ -584,6 +584,13 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     }
                     pwaBanner.classList.add('show');
                 }, 3000);
+                
+            }
+            
+  // RETIRER LE FOCUS DU CHAMP DE RECHERCHE
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) {
+                searchInput.blur(); // Enlève le focus
             }
         });
 
