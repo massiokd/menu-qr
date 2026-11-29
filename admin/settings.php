@@ -57,6 +57,7 @@ $fonts = [
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
+    <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>

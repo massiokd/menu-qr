@@ -1958,3 +1958,13 @@ textarea.form-control {
         font-size: 0.6rem; /* Légèrement plus petit pour que tout rentre */
     }
 }
+/* Barre de progression Turbo */
+.turbo-progress-bar {
+    height: 3px;
+    background-color: var(--brand-color);
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+    transition: width 300ms ease-out, opacity 150ms ease-in 150ms;
+}

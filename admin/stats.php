@@ -169,7 +169,14 @@ for ($i = 6; $i >= 0; $i--) {
                     }
                 });
             }
-
+            // Nettoyage avant de quitter la page pour libérer la mémoire
+            document.addEventListener("turbo:before-cache", function () {
+                if (window.myScansChart) {
+                    window.myScansChart.destroy();
+                    window.myScansChart = null;
+                }
+            });
+            
             waitForChart();
         });
     </script>

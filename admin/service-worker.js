@@ -6,7 +6,8 @@ const ASSETS_TO_CACHE = [
   'subscription.php',
   '../assets/css/admin.css',
   'https://cdn.tailwindcss.com',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+  'https://cdn.jsdelivr.net/npm/chart.js'
 ];
 
 // 1. Installation : on met les fichiers en cache
