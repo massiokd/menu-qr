@@ -64,37 +64,6 @@ $stmtScan->execute([$resto['id']]);
 $stmtCount = $pdo->prepare("UPDATE restaurants SET scan_count = scan_count + 1 WHERE id = ?");
 $stmtCount->execute([$resto['id']]);
 $resto['scan_count']++; 
-// Calcul du statut Ouvert / Fermé
-date_default_timezone_set('Africa/Algiers');
-$jours_en = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-$jours_fr = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-$current_day_en = strtolower(date('D')); // 'mon', 'tue', etc.
-$current_day_index = date('N') - 1; // 0 pour Lundi, 6 pour Dimanche
-$current_time = date('H:i');
-
-$hours = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
-$is_open = false;
-$today_hours_text = "Fermé aujourd'hui";
-
-if (isset($hours[$current_day_en])) {
-    $open_time = $hours[$current_day_en]['open'];
-    $close_time = $hours[$current_day_en]['close'];
-    $today_hours_text = $open_time . " - " . $close_time;
-    
-    // Vérification simple (si ça ne passe pas minuit)
-    if ($current_time >= $open_time && $current_time <= $close_time) {
-        $is_open = true;
-    }
-    // Si l'établissement ferme après minuit (ex: ouvre à 18h, ferme à 02h)
-    elseif ($close_time < $open_time) {
-        if ($current_time >= $open_time || $current_time <= $close_time) {
-            $is_open = true;
-        }
-    }
-}
-
-// Préparation des téléphones
-$telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
 
 // 2. Récupérer les catégories
 $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? AND is_active = true ORDER BY ordre ASC");
@@ -133,6 +102,34 @@ if (!empty($promo_items)) {
 }
 
 $first_category_id = 'tout';
+
+// --- LOGIQUE HORAIRES / OUVERT-FERMÉ ---
+date_default_timezone_set('Africa/Algiers');
+$current_day_en = strtolower(date('D')); 
+$current_time = date('H:i');
+
+$hours = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
+$has_hours = !empty($hours);
+$is_open = false;
+
+if ($has_hours && isset($hours[$current_day_en])) {
+    $open_time = $hours[$current_day_en]['open'];
+    $close_time = $hours[$current_day_en]['close'];
+    
+    // Vérification simple
+    if ($current_time >= $open_time && $current_time <= $close_time) {
+        $is_open = true;
+    }
+    // Si ferme après minuit
+    elseif ($close_time < $open_time) {
+        if ($current_time >= $open_time || $current_time <= $close_time) {
+            $is_open = true;
+        }
+    }
+}
+
+// Préparation des téléphones
+$telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -156,14 +153,17 @@ $first_category_id = 'tout';
         <?php if($resto['logo_url']): ?>
             <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="restaurant-logo">
         <?php endif; ?>
+        
         <h1 class="restaurant-name"><?= htmlspecialchars($resto['nom']) ?></h1>
         
         <!-- Badges : Ouvert + Catégories -->
         <div class="header-badges">
-            <?php if ($is_open): ?>
-                <span class="status-badge open"><span class="dot"></span> Ouvert</span>
-            <?php else: ?>
-                <span class="status-badge closed"><span class="dot"></span> Fermé</span>
+            <?php if ($has_hours): ?>
+                <?php if ($is_open): ?>
+                    <span class="status-badge open"><span class="dot"></span> Ouvert</span>
+                <?php else: ?>
+                    <span class="status-badge closed"><span class="dot"></span> Fermé</span>
+                <?php endif; ?>
             <?php endif; ?>
             
             <?php if (!empty($resto['category_tags'])): ?>
@@ -188,8 +188,8 @@ $first_category_id = 'tout';
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($resto['adresse'])): ?>
-                <a href="https://www.google.com/maps/search/?api=1&query=<?= urlencode($resto['adresse']) ?>" target="_blank" class="contact-icon-item">
+            <?php if (!empty($resto['google_maps_url'])): ?>
+                <a href="<?= htmlspecialchars($resto['google_maps_url']) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-solid fa-location-dot"></i></div>
                     <span>Itinéraire</span>
                 </a>
@@ -221,7 +221,7 @@ $first_category_id = 'tout';
     <div class="sticky-container" id="stickyHeader">
         <div class="client-search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" id="clientSearch" placeholder="Rechercher un plat..." onkeyup="filterMenu()">
+            <input type="text" id="clientSearch" placeholder="Rechercher un plat ou un ingrédient..." onkeyup="filterMenu()">
             <button type="button" onclick="clearSearch()" id="clearBtn" style="display:none;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
@@ -282,7 +282,6 @@ $first_category_id = 'tout';
         ?>
             <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
                 
-                <!-- EN-TÊTE DE LA CATÉGORIE AVEC LES BOUTONS DE BASCULE -->
                 <div class="category-header-row">
                     <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
                     
@@ -296,7 +295,7 @@ $first_category_id = 'tout';
                     </div>
                 </div>
 
-                <!-- La classe view-list est ajoutée par défaut -->
+                <!-- La classe view-list est par défaut -->
                 <div class="items-list view-list">
                     <?php foreach ($items as $item): ?>
                         <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>">
@@ -304,7 +303,6 @@ $first_category_id = 'tout';
                             <?php if($item['image_url']): ?>
                                 <div class="item-image-container">
                                     <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars($item['nom']) ?>" onload="this.style.opacity='1'">
-                                    <!-- Le bouton "+" a été retiré ici -->
                                 </div>
                             <?php endif; ?>
 
@@ -351,7 +349,7 @@ $first_category_id = 'tout';
     <script>
         let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
 
-        // 1. GESTION DU SCROLL (Cacher les images de catégories)
+        // 1. GESTION DU SCROLL
         window.addEventListener('scroll', function() {
             const header = document.getElementById('stickyHeader');
             if (window.scrollY > 80) {
@@ -361,10 +359,20 @@ $first_category_id = 'tout';
             }
         });
 
-        // 2. GESTION DU MODE D'AFFICHAGE (Liste / Grille)
+        // 2. MENU TELEPHONE
+        function togglePhoneMenu(e) {
+            e.stopPropagation();
+            const dropdown = document.getElementById('phoneDropdown');
+            dropdown.classList.toggle('show');
+        }
+        document.addEventListener('click', function() {
+            const dropdown = document.getElementById('phoneDropdown');
+            if (dropdown) dropdown.classList.remove('show');
+        });
+
+        // 3. MODE D'AFFICHAGE (LISTE / GRILLE)
         function setViewMode(mode) {
             const lists = document.querySelectorAll('.items-list');
-            // On cible TOUS les boutons sur la page pour les mettre à jour
             const allBtnsList = document.querySelectorAll('.btn-list');
             const allBtnsGrid = document.querySelectorAll('.btn-grid');
 
@@ -381,13 +389,12 @@ $first_category_id = 'tout';
             }
         }
 
-        // Restaurer le mode au chargement
         document.addEventListener("DOMContentLoaded", () => {
             const savedMode = localStorage.getItem('menuViewMode');
             if (savedMode) setViewMode(savedMode);
         });
 
-        // 3. NAVIGATION ET RECHERCHE
+        // 4. NAVIGATION ET RECHERCHE
         function switchTab(catId) {
             currentCategoryId = catId;
             const searchInput = document.getElementById('clientSearch');
@@ -486,18 +493,6 @@ $first_category_id = 'tout';
             else { backToTopBtn.classList.remove("show"); }
         });
         backToTopBtn.addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); });
-
-                function togglePhoneMenu(e) {
-            e.stopPropagation(); // Empêche la fermeture immédiate
-            const dropdown = document.getElementById('phoneDropdown');
-            dropdown.classList.toggle('show');
-        }
-
-        // Fermer le menu si on clique ailleurs
-        document.addEventListener('click', function() {
-            const dropdown = document.getElementById('phoneDropdown');
-            if (dropdown) dropdown.classList.remove('show');
-        });
     </script>
 </body>
 </html>

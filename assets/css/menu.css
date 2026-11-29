@@ -34,11 +34,31 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(5%, 5%) scale(1.1); } }
 .noise-overlay { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .03; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
-/* EN-TETE */
-.header { padding: calc(2.5rem + env(safe-area-inset-top, 0px)) 1.5rem 1.5rem; text-align: center; position: relative; }
-.restaurant-logo { width: 7.5rem; height: 7.5rem; border-radius: 50%; object-fit: contain; border: 4px solid var(--card); box-shadow: 0 20px 40px -10px rgba(0, 0, 0, .18); margin-bottom: 1.25rem; background: #fff; padding: 0; transform: scale(1.1); transition: transform .3s; }
-.restaurant-name { font-family: var(--font-title) !important; font-size: clamp(1.9rem, 7vw, 2.6rem); font-weight: 700; letter-spacing: -.02em; margin-bottom: .5rem; line-height: 1.1; color: var(--text); }
-.restaurant-subtitle { font-size: .8rem; color: var(--gray); font-weight: 700; text-transform: uppercase; letter-spacing: .15em; }
+/* EN-TETE (Style UberEats) */
+.header { padding: calc(2rem + env(safe-area-inset-top, 0px)) 1rem 1rem; text-align: center; display: flex; flex-direction: column; align-items: center; position: relative; }
+.restaurant-logo { width: 6rem; height: 6rem; border-radius: 50%; object-fit: contain; border: 3px solid var(--card); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); margin-bottom: 1rem; background: #fff; padding: 0; transform: scale(1.05); transition: transform .3s; }
+.restaurant-name { font-family: var(--font-title) !important; font-size: clamp(1.8rem, 6vw, 2.4rem); font-weight: 700; letter-spacing: -.02em; margin-bottom: 0.5rem; line-height: 1.1; color: var(--text); }
+
+/* Badges (Ouvert / Tags) */
+.header-badges { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.status-badge { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+.status-badge.open { background: rgba(16, 185, 129, 0.15); color: #10b981; }
+.status-badge.closed { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
+.status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.category-tags { font-size: 0.85rem; color: var(--gray); font-weight: 600; }
+
+/* Icônes Contact */
+.contact-icons-row { display: flex; align-items: flex-start; justify-content: center; gap: 1.25rem; flex-wrap: wrap; width: 100%; max-width: 32rem; margin-bottom: 1.5rem; }
+.contact-icon-item { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; text-decoration: none; color: var(--gray); font-size: 0.7rem; font-weight: 700; position: relative; cursor: pointer; }
+.icon-circle { width: 48px; height: 48px; border-radius: 50%; background: var(--card); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: var(--text); transition: all 0.2s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+.contact-icon-item:hover .icon-circle, .contact-icon-item.active .icon-circle { background: var(--brand); color: #fff; border-color: var(--brand); transform: translateY(-2px); }
+
+/* Menu déroulant téléphones */
+.phone-dropdown { position: absolute; top: 100%; left: 50%; transform: translateX(-50%) translateY(10px); background: var(--card); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 1rem; padding: 0.5rem; box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: none; flex-direction: column; gap: 0.25rem; min-width: 180px; z-index: 100; }
+.phone-dropdown.show { display: flex; animation: fadeUp 0.2s ease; }
+.phone-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 700; border-radius: 0.5rem; transition: background 0.2s; }
+.phone-link:hover { background: rgba(0,0,0,0.05); }
+.phone-link i { color: var(--brand); }
 
 /* RECHERCHE + ONGLETS COLLANTS */
 .sticky-container { position: sticky; top: 0; z-index: 50; background: var(--bg); padding-top: max(.5rem, env(safe-area-inset-top, 0px)); border-bottom: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0, 0, 0, .04); }
@@ -54,7 +74,7 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .category-tabs-wrapper::-webkit-scrollbar { display: none; }
 .category-tabs { display: flex; gap: 0.4rem; padding: .4rem 1rem .75rem; width: max-content; align-items: flex-start; }
 
-/* LE BOUTON CATÉGORIE (Taille fixe pour éviter le décalage) */
+/* LE BOUTON CATÉGORIE */
 .tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center; transition: all .2s; }
 .tab-img-wrapper { width: 55px; height: 55px; border-radius: 50%; overflow: hidden; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; flex-shrink: 0; }
 .tab-btn.active .tab-img-wrapper { border-color: var(--brand); transform: scale(1.05); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
@@ -62,12 +82,12 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .tab-name { font-size: 0.72rem; font-weight: 600; color: var(--gray); transition: color 0.2s; text-align: center !important; white-space: normal !important; line-height: 1.15; width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tab-btn.active .tab-name { color: var(--brand); font-weight: 800; }
 
-/* EFFET AU SCROLL (On cache les images et on repasse en pilule) */
-.sticky-container.is-scrolled .tab-btn { width: auto !important; min-width: 0 !important; max-width: none !important; flex-direction: row; background: var(--card) !important; border: 1px solid var(--border) !important; border-radius: 999px !important; padding: 0.4rem 1rem !important; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important; }
+/* EFFET AU SCROLL (Images disparaissent, boutons deviennent des pilules) */
+.sticky-container.is-scrolled .tab-btn { width: auto !important; min-width: auto !important; max-width: none !important; flex-direction: row !important; background: var(--card) !important; border: 1px solid var(--border) !important; border-radius: 999px !important; padding: 0.4rem 1rem !important; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important; gap: 0.5rem !important; }
 .sticky-container.is-scrolled .tab-btn.active { background: var(--brand) !important; border-color: var(--brand) !important; }
 .sticky-container.is-scrolled .tab-btn.active .tab-name { color: #fff; }
-.sticky-container.is-scrolled .tab-name { white-space: nowrap !important; display: block; }
-.sticky-container.is-scrolled .tab-img-wrapper { display: none; } /* On cache complètement l'image au scroll */
+.sticky-container.is-scrolled .tab-name { white-space: nowrap !important; display: block; width: auto !important; -webkit-line-clamp: initial !important; }
+.sticky-container.is-scrolled .tab-img-wrapper { display: none !important; }
 
 /* CONTENU & TITRES DE CATÉGORIES */
 .main-content { max-width: 32rem; margin: 0 auto; padding: 1.5rem 1rem 5rem; }
@@ -126,26 +146,21 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
    OPTIMISATION TABLETTE & PC (GRANDS ÉCRANS)
    ==================================================== */
 @media (min-width: 768px) {
-    /* On élargit le conteneur principal */
     .main-content, .client-search, .category-tabs-wrapper { max-width: 56rem; }
     .category-tabs-wrapper { -webkit-mask-image: none; mask-image: none; }
     .category-tabs { width: auto; justify-content: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.5rem 1rem; }
     .header { padding-top: 3.5rem; }
     
-    /* On désactive le scroll horizontal sur PC car tout rentre à l'écran */
     .sticky-container.is-scrolled .tab-btn { padding: 0.5rem 1.25rem !important; font-size: 0.95rem; }
 
-    /* Mode Liste sur PC : On affiche en 2 colonnes */
     .items-list.view-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
     .items-list.view-list .menu-card { margin-bottom: 0; }
     
-    /* Mode Grille sur PC : On affiche en 3 colonnes */
     .items-list.view-grid { grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
     .items-list.view-grid .item-name { font-size: 1.05rem; }
 }
 
 @media (min-width: 1024px) {
-    /* Mode Grille sur Grand PC : On affiche en 4 colonnes */
     .items-list.view-grid { grid-template-columns: repeat(4, 1fr); }
 }
 
@@ -158,175 +173,4 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     * { animation: none !important; transition: none !important; }
     .reveal { opacity: 1; transform: none; }
     html { scroll-behavior: auto; }
-}
-
-/* ====================================================
-   PRO UPLOAD ZONE (Normalement pour l'admin, gardé ici au cas où)
-   ==================================================== */
-.pro-upload-zone { width: 100%; min-height: 120px; background: var(--surface-muted); border: 2px dashed #d4d4d8; border-radius: 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease; overflow: hidden; position: relative; }
-.pro-upload-zone:hover { border-color: var(--brand-color); background: rgba(194, 65, 12, 0.04); }
-#add-cat-placeholder, #edit-cat-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-gray); font-size: 0.85rem; font-weight: 600; padding: 1rem; }
-.upload-preview-img { width: 100%; height: 120px; object-fit: cover; border-radius: 0.85rem; animation: fadeUp 0.3s ease; }
-
-/* ====================================================
-   NOUVEAU HEADER CLIENT (Style UberEats / Photo)
-   ==================================================== */
-.header {
-    padding: calc(2rem + env(safe-area-inset-top, 0px)) 1rem 1rem;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-.restaurant-logo {
-    width: 6rem;
-    height: 6rem;
-    margin-bottom: 1rem;
-    border: 3px solid var(--card);
-    box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
-    background: #fff;
-}
-
-.restaurant-name {
-    font-size: clamp(1.8rem, 6vw, 2.4rem);
-    margin-bottom: 0.5rem;
-}
-
-/* Ligne des Badges (Ouvert + Tags) */
-.header-badges {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    margin-bottom: 1.5rem;
-    flex-wrap: wrap;
-}
-
-.status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.75rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.status-badge.open {
-    background: rgba(16, 185, 129, 0.15);
-    color: #10b981;
-}
-
-.status-badge.closed {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
-}
-
-.status-badge .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-}
-
-.category-tags {
-    font-size: 0.85rem;
-    color: var(--gray);
-    font-weight: 600;
-}
-
-/* Ligne des Icônes (Contact / Réseaux) */
-.contact-icons-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 1.25rem;
-    flex-wrap: wrap;
-    width: 100%;
-    max-width: 32rem;
-    margin-bottom: 1.5rem;
-}
-
-.contact-icon-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.4rem;
-    text-decoration: none;
-    color: var(--gray);
-    font-size: 0.7rem;
-    font-weight: 700;
-    position: relative;
-    cursor: pointer;
-}
-
-.icon-circle {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: var(--card);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.2rem;
-    color: var(--text);
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-}
-
-.contact-icon-item:hover .icon-circle,
-.contact-icon-item.active .icon-circle {
-    background: var(--brand);
-    color: #fff;
-    border-color: var(--brand);
-    transform: translateY(-2px);
-}
-
-/* Menu déroulant des téléphones */
-.phone-dropdown {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%) translateY(10px);
-    background: var(--card);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    padding: 0.5rem;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
-    display: none;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 180px;
-    z-index: 100;
-}
-
-.phone-dropdown.show {
-    display: flex;
-    animation: fadeUp 0.2s ease;
-}
-
-.phone-link {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 0.8rem;
-    color: var(--text);
-    text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 700;
-    border-radius: 0.5rem;
-    transition: background 0.2s;
-}
-
-.phone-link:hover {
-    background: var(--surface-muted, rgba(0,0,0,0.05));
-}
-
-.phone-link i {
-    color: var(--brand);
 }
