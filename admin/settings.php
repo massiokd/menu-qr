@@ -104,7 +104,7 @@ $fonts = [
             </div>
         <?php endif; ?>
 
-               <!-- PROFIL -->
+              <!-- PROFIL -->
         <?php if ($tab === 'profil'): ?>
             <div class="app-card">
                 <div class="app-card-header">
@@ -114,7 +114,7 @@ $fonts = [
 
                 <form action="../actions/update_profile.php" method="POST" class="stack-form">
                     
-                    <!-- SECTION 1 : INFOS GÉNÉRALES (Ouvert par défaut) -->
+                    <!-- SECTION 1 : INFOS GÉNÉRALES -->
                     <details open class="form-section">
                         <summary>Informations générales</summary>
                         <div class="section-content">
@@ -129,7 +129,36 @@ $fonts = [
                         </div>
                     </details>
 
-                    <!-- ... (Garde les sections Contact et Réseaux Sociaux telles quelles) ... -->
+                    <!-- SECTION 2 : CONTACT & LOCALISATION -->
+                    <details class="form-section">
+                        <summary>Contact & Localisation</summary>
+                        <div class="section-content">
+                            <div class="field-group"><label class="field-label">Téléphone 1</label><input type="tel" name="telephone" value="<?= htmlspecialchars($resto['telephone'] ?? '') ?>" class="form-control"></div>
+                            <div class="field-group"><label class="field-label">Téléphone 2 (Optionnel)</label><input type="tel" name="telephone_2" value="<?= htmlspecialchars($resto['telephone_2'] ?? '') ?>" class="form-control"></div>
+                            <div class="field-group"><label class="field-label">Téléphone 3 (Optionnel)</label><input type="tel" name="telephone_3" value="<?= htmlspecialchars($resto['telephone_3'] ?? '') ?>" class="form-control"></div>
+                            
+                            <div class="field-group" style="background:var(--surface-muted); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
+                                <label class="field-label">Lien Google Maps</label>
+                                <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.5rem;">
+                                    1. Ouvrez Google Maps.<br>
+                                    2. Cherchez votre restaurant.<br>
+                                    3. Cliquez sur "Partager" puis "Copier le lien".<br>
+                                    4. Collez le lien ici.
+                                </p>
+                                <input type="url" name="google_maps_url" value="<?= htmlspecialchars($resto['google_maps_url'] ?? '') ?>" class="form-control" placeholder="https://maps.app.goo.gl/...">
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- SECTION 3 : RÉSEAUX SOCIAUX -->
+                    <details class="form-section">
+                        <summary>Réseaux Sociaux</summary>
+                        <div class="section-content">
+                            <div class="field-group"><label class="field-label">Instagram</label><input type="url" name="instagram_url" value="<?= htmlspecialchars($resto['instagram_url'] ?? '') ?>" class="form-control" placeholder="https://instagram.com/..."></div>
+                            <div class="field-group"><label class="field-label">Facebook</label><input type="url" name="facebook_url" value="<?= htmlspecialchars($resto['facebook_url'] ?? '') ?>" class="form-control" placeholder="https://facebook.com/..."></div>
+                            <div class="field-group"><label class="field-label">TikTok</label><input type="url" name="tiktok_url" value="<?= htmlspecialchars($resto['tiktok_url'] ?? '') ?>" class="form-control" placeholder="https://tiktok.com/@..."></div>
+                        </div>
+                    </details>
 
                     <!-- SECTION 4 : HORAIRES -->
                     <details class="form-section">
@@ -147,7 +176,6 @@ $fonts = [
                             foreach($days_fr as $key => $day): 
                                 $open = $hours[$key]['open'] ?? '';
                                 $close = $hours[$key]['close'] ?? '';
-                                // Si le jour n'est pas dans le tableau JSON, c'est qu'il est fermé (ou pas configuré)
                                 $is_closed = ($open === '' && $close === '');
                             ?>
                             <div class="time-row">
@@ -176,9 +204,29 @@ $fonts = [
                     
                     const days = ['tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
                     days.forEach(day => {
-                        document.getElementById('open-' + day).value = monOpen;
-                        document.getElementById('close-' + day).value = monClose;
+                        const openInput = document.getElementById('open-' + day);
+                        const closeInput = document.getElementById('close-' + day);
+                        // On ne copie que si le jour n'est pas coché "Fermé"
+                        if (!openInput.disabled) {
+                            openInput.value = monOpen;
+                            closeInput.value = monClose;
+                        }
                     });
+                }
+
+                function toggleDayOff(dayKey, isClosed) {
+                    const openInput = document.getElementById('open-' + dayKey);
+                    const closeInput = document.getElementById('close-' + dayKey);
+                    
+                    if (isClosed) {
+                        openInput.value = '';
+                        closeInput.value = '';
+                        openInput.disabled = true;
+                        closeInput.disabled = true;
+                    } else {
+                        openInput.disabled = false;
+                        closeInput.disabled = false;
+                    }
                 }
             </script>
         <?php endif; ?>
@@ -443,20 +491,6 @@ $fonts = [
             }
         }
 
-                function toggleDayOff(dayKey, isClosed) {
-            const openInput = document.getElementById('open-' + dayKey);
-            const closeInput = document.getElementById('close-' + dayKey);
-            
-            if (isClosed) {
-                openInput.value = '';
-                closeInput.value = '';
-                openInput.disabled = true;
-                closeInput.disabled = true;
-            } else {
-                openInput.disabled = false;
-                closeInput.disabled = false;
-            }
-        }
     </script>
 </body>
 </html>
