@@ -130,25 +130,24 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
 .old-price { font-size: 0.85rem; text-decoration: line-through; color: var(--gray); margin-left: 0.5rem; font-weight: 600; }
 
 /* ====================================================
-   NOUVEAU : ONGLETS CATÉGORIES AVEC IMAGES
+   CORRECTION DÉCALAGE ONGLETS CATÉGORIES
    ==================================================== */
-.category-tabs {
-    align-items: flex-start; 
-}
-
 .tab-btn {
-    flex-direction: column; 
-    padding: 0.5rem !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0.5rem 0.25rem !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    gap: 0.4rem !important; /* Un peu plus d'espace entre l'image et le texte */
+    gap: 0.35rem !important;
     border-radius: 1rem !important;
     
-    /* C'est ici que ça se joue : on force le centrage */
-    align-items: center !important; 
-    justify-content: flex-start !important;
-    min-width: 75px; /* Assure une largeur minimum pour les petits mots */
+    /* LA SOLUTION EST ICI : On force une largeur fixe (ex: 80px) */
+    width: 85px !important; 
+    min-width: 85px !important;
+    max-width: 85px !important;
 }
 
 .tab-img-wrapper {
@@ -162,7 +161,7 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
     justify-content: center;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     border: 2px solid transparent;
-    flex-shrink: 0; /* Empêche l'image de rétrécir si le texte est long */
+    flex-shrink: 0;
 }
 
 .tab-btn.active .tab-img-wrapper {
@@ -178,17 +177,20 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
 }
 
 .tab-name {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 600;
     color: var(--gray);
     transition: color 0.2s;
-    
-    /* On force le texte à rester centré et sur une seule ligne */
     text-align: center !important;
-    white-space: nowrap;
-    display: block;
+    
+    /* LA SOLUTION EST ICI : On autorise le retour à la ligne (max 2 lignes) */
+    white-space: normal !important; 
+    line-height: 1.15;
     width: 100%;
-    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2; /* Coupe le texte après 2 lignes max */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .tab-btn.active .tab-name {
@@ -197,18 +199,13 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
 }
 
 /* ====================================================
-   EFFET SCROLL : RÉDUCTION DES IMAGES
+   ANNULATION DES LARGEURS FIXES QUAND ON SCROLL
    ==================================================== */
-.sticky-container.is-scrolled .tab-img-wrapper {
-    width: 0;
-    height: 0;
-    opacity: 0;
-    margin: 0;
-    transform: scale(0);
-}
-
 .sticky-container.is-scrolled .tab-btn {
-    flex-direction: row; 
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex-direction: row;
     background: var(--card) !important;
     border: 1px solid var(--border) !important;
     border-radius: 999px !important;
@@ -223,6 +220,11 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
 
 .sticky-container.is-scrolled .tab-btn.active .tab-name {
     color: #fff;
+}
+
+.sticky-container.is-scrolled .tab-name {
+    white-space: nowrap !important; /* Quand on scroll, on remet sur une ligne */
+    display: block;
 }
 
 /* ====================================================
