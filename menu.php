@@ -106,16 +106,6 @@ if (!empty($promo_items)) {
 
 // 3. L'onglet actif par défaut sera "Tout"
 $first_category_id = 'tout';
-// -----------------------------------------------
-
-// 5. Préparer la première catégorie active
-$first_category_id = null;
-foreach ($categories as $cat) {
-    if (!empty($items_by_category[$cat['id']])) {
-        $first_category_id = $cat['id'];
-        break;
-    }
-}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -193,7 +183,7 @@ foreach ($categories as $cat) {
             // Sinon, on n'active que celle qui correspond à l'ID cliqué.
             $is_active = ($first_category_id === 'tout' || $first_category_id == $cat['id']) ? 'active' : '';
         ?>
-            <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $first_category_id == $cat['id'] ? 'active' : '' ?>">
+            <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
                 <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
 
                 <div class="items-list">
@@ -250,9 +240,7 @@ foreach ($categories as $cat) {
     </button>
 
     <script>
-        let currentCategoryId = "<?= $first_category_id ?? 'null' ?>";
-
-                // On s'assure de mettre des guillemets pour "tout"
+        // On s'assure de mettre des guillemets pour "tout"
         let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
 
         function switchTab(catId) {
