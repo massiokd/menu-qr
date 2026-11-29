@@ -1,7 +1,7 @@
 <?php
 require 'config/db.php';
 
-// Fonction globale pour afficher une erreur propre
+// Fonction globale pour afficher une erreur propre (garde ton code existant)
 function showError($message) {
     ?>
     <!DOCTYPE html>
@@ -87,6 +87,26 @@ foreach ($all_items as $item) {
     $items_by_category[$item['cat_id']][] = $item;
 }
 
+// --- DÉTECTION DES TRADUCTIONS ---
+$has_translations = false;
+// On vérifie le restaurant
+if (!empty($resto['nom_ar']) || !empty($resto['nom_en'])) $has_translations = true;
+// On vérifie les catégories (en ignorant les virtuelles)
+foreach ($categories as $cat) {
+    if ($cat['id'] !== 'tout' && $cat['id'] !== 'promo') {
+        if (!empty($cat['nom_ar']) || !empty($cat['nom_en'])) { $has_translations = true; break; }
+    }
+}
+// On vérifie les items
+if (!$has_translations) {
+    foreach ($all_items as $item) {
+        if (!empty($item['nom_ar']) || !empty($item['nom_en']) || !empty($item['description_ar']) || !empty($item['description_en'])) {
+            $has_translations = true;
+            break;
+        }
+    }
+}
+
 // --- GESTION DES CATÉGORIES VIRTUELLES ---
 $tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'nom_ar' => 'الكل', 'nom_en' => 'All', 'image_url' => null];
 array_unshift($categories, $tout_cat); 
@@ -126,7 +146,6 @@ if ($has_hours && isset($hours[$current_day_en])) {
     }
 }
 
-// Préparation des téléphones
 $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
 
 // --- LOGIQUE MULTILINGUE ---
@@ -134,14 +153,12 @@ $lang = $_GET['lang'] ?? 'fr';
 if (!in_array($lang, ['fr', 'ar', 'en'])) { $lang = 'fr'; }
 $dir = ($lang === 'ar') ? 'rtl' : 'ltr';
 
-// Fonction d'assistance pour récupérer la bonne traduction (avec fallback FR)
 function __t($obj, $field, $lang) {
     if ($lang === 'fr') return $obj[$field] ?? '';
     $field_lang = $field . '_' . $lang;
     return !empty($obj[$field_lang]) ? $obj[$field_lang] : ($obj[$field] ?? '');
 }
 
-// Traductions de l'interface
 $ui_texts = [
     'fr' => [
         'open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat ou un ingrédient...', 
@@ -183,12 +200,15 @@ $t = $ui_texts[$lang];
     <div class="noise-overlay"></div>
 
     <header class="header">
-        <!-- SÉLECTEUR DE LANGUE -->
-        <div class="lang-switcher">
-            <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>">FR</a>
-            <a href="?slug=<?= urlencode($slug) ?>&lang=ar" class="<?= $lang === 'ar' ? 'active' : '' ?>">AR</a>
-            <a href="?slug=<?= urlencode($slug) ?>&lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>">EN</a>
-        </div>
+        
+        <!-- SÉLECTEUR DE LANGUE : Affiché UNIQUEMENT si le resto a des traductions -->
+        <?php if ($has_translations): ?>
+            <div class="lang-switcher">
+                <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>">FR</a>
+                <a href="?slug=<?= urlencode($slug) ?>&lang=ar" class="<?= $lang === 'ar' ? 'active' : '' ?>">AR</a>
+                <a href="?slug=<?= urlencode($slug) ?>&lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>">EN</a>
+            </div>
+        <?php endif; ?>
 
         <?php if($resto['logo_url']): ?>
             <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="restaurant-logo">
@@ -196,7 +216,6 @@ $t = $ui_texts[$lang];
         
         <h1 class="restaurant-name"><?= htmlspecialchars(__t($resto, 'nom', $lang)) ?></h1>
         
-        <!-- Badges : Ouvert + Catégories -->
         <div class="header-badges">
             <?php if ($has_hours): ?>
                 <?php if ($is_open): ?>
@@ -207,7 +226,6 @@ $t = $ui_texts[$lang];
             <?php endif; ?>
         </div>
 
-        <!-- Icônes de contact / réseaux -->
         <div class="contact-icons-row">
             <?php if (!empty($telephones)): ?>
                 <div class="contact-icon-item" onclick="togglePhoneMenu(event)">
@@ -330,7 +348,6 @@ $t = $ui_texts[$lang];
                     </div>
                 </div>
 
-                <!-- La classe view-list est par défaut -->
                 <div class="items-list view-list">
                     <?php foreach ($items as $item): ?>
                         <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>">
@@ -346,7 +363,6 @@ $t = $ui_texts[$lang];
                                 <p class="item-desc"><?= htmlspecialchars(__t($item, 'description', $lang)) ?></p>
                                 <div class="item-bottom">
                                     
-                                    <!-- CORRECTION DES CHIFFRES EN ARABE (dir="ltr") -->
                                     <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
                                         <span class="item-price price-promo" dir="ltr">
                                             <?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span>
@@ -386,7 +402,6 @@ $t = $ui_texts[$lang];
     <script>
         let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
 
-        // 1. GESTION DU SCROLL
         window.addEventListener('scroll', function() {
             const header = document.getElementById('stickyHeader');
             if (window.scrollY > 80) {
@@ -396,7 +411,6 @@ $t = $ui_texts[$lang];
             }
         });
 
-        // 2. MENU TELEPHONE
         function togglePhoneMenu(e) {
             e.stopPropagation();
             const dropdown = document.getElementById('phoneDropdown');
@@ -407,7 +421,6 @@ $t = $ui_texts[$lang];
             if (dropdown) dropdown.classList.remove('show');
         });
 
-        // 3. MODE D'AFFICHAGE (LISTE / GRILLE)
         function setViewMode(mode) {
             const lists = document.querySelectorAll('.items-list');
             const allBtnsList = document.querySelectorAll('.btn-list');
@@ -431,7 +444,6 @@ $t = $ui_texts[$lang];
             if (savedMode) setViewMode(savedMode);
         });
 
-        // 4. NAVIGATION ET RECHERCHE
         function switchTab(catId) {
             currentCategoryId = catId;
             const searchInput = document.getElementById('clientSearch');

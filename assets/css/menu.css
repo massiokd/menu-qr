@@ -206,7 +206,7 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 }
 
 /* ====================================================
-   SÉLECTEUR DE LANGUE
+   SÉLECTEUR DE LANGUE (Plus grand et accessible)
    ==================================================== */
 .lang-switcher {
     position: absolute;
@@ -215,10 +215,13 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     display: flex;
     gap: 0.25rem;
     background: var(--card);
-    padding: 0.2rem;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 0.35rem;
     border-radius: 999px;
     border: 1px solid var(--border);
-    z-index: 10;
+    z-index: 100;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
 }
 
 [dir="rtl"] .lang-switcher {
@@ -228,17 +231,22 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 
 .lang-switcher a {
     text-decoration: none;
-    font-size: 0.7rem;
+    font-size: 0.85rem;
     font-weight: 800;
     color: var(--gray);
-    padding: 0.3rem 0.6rem;
+    padding: 0.5rem 0.9rem;
     border-radius: 999px;
     transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px; /* Zone tactile très large */
 }
 
 .lang-switcher a.active {
     background: var(--brand);
     color: #fff;
+    box-shadow: 0 2px 8px rgba(194, 65, 12, 0.4);
 }
 
 /* ====================================================
