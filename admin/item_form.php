@@ -18,7 +18,11 @@ $item = [
     'description' => '',
     'prix' => '',
     'image_url' => '',
-    'category_id' => $cat_id
+    'category_id' => $cat_id,
+    'nom_ar' => '',
+    'description_ar' => '',
+    'nom_en' => '',
+    'description_en' => ''
 ];
 
 if ($item_id) {
@@ -66,7 +70,7 @@ $categories = $stmtCat->fetchAll();
             </div>
         <?php endif; ?>
 
-        <form id="item-form" action="../actions/save_item.php" method="POST" enctype="multipart/form-data" class="app-card stack-form">
+        <form id="item-form" action="../actions/save_item.php" method="POST" enctype="multipart/form-data" class="app-card stack-form" data-turbo="false">
 
             <?php if ($item_id): ?>
                 <input type="hidden" name="item_id" value="<?= (int)$item_id ?>">
@@ -84,13 +88,36 @@ $categories = $stmtCat->fetchAll();
             </div>
 
             <div class="field-group">
-                <label class="field-label" for="nom">Nom du plat</label>
+                <label class="field-label" for="nom">Nom du plat (FR)</label>
                 <input type="text" id="nom" name="nom" class="form-control" value="<?= htmlspecialchars($item['nom']) ?>" required placeholder="Ex. : Pizza Margherita">
             </div>
 
             <div class="field-group">
-                <label class="field-label" for="description">Description</label>
+                <label class="field-label" for="description">Description (FR)</label>
                 <textarea id="description" name="description" class="form-control" placeholder="Ingrédients, accompagnement..."><?= htmlspecialchars($item['description']) ?></textarea>
+            </div>
+
+            <!-- NOUVEAU : TRADUCTIONS DU PLAT -->
+            <div style="background:var(--surface-muted); padding:1rem; border-radius:0.75rem; margin-top:1rem; margin-bottom:0.5rem;">
+                <p style="font-weight:800; font-size:0.9rem; margin-bottom:0.75rem; color:var(--brand-color);">Traductions (Optionnel)</p>
+                
+                <div class="field-group" style="margin-bottom:0.75rem;">
+                    <label class="field-label">Nom en Arabe (العربية)</label>
+                    <input type="text" name="nom_ar" class="form-control" value="<?= htmlspecialchars($item['nom_ar'] ?? '') ?>" placeholder="Ex: بيتزا مارغريتا">
+                </div>
+                <div class="field-group" style="margin-bottom:0.75rem;">
+                    <label class="field-label">Description en Arabe</label>
+                    <textarea name="description_ar" class="form-control" placeholder="وصف الطبق..."><?= htmlspecialchars($item['description_ar'] ?? '') ?></textarea>
+                </div>
+
+                <div class="field-group" style="margin-bottom:0.75rem;">
+                    <label class="field-label">Nom en Anglais (English)</label>
+                    <input type="text" name="nom_en" class="form-control" value="<?= htmlspecialchars($item['nom_en'] ?? '') ?>" placeholder="Ex: Margherita Pizza">
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Description en Anglais</label>
+                    <textarea name="description_en" class="form-control" placeholder="Dish description..."><?= htmlspecialchars($item['description_en'] ?? '') ?></textarea>
+                </div>
             </div>
 
             <div class="field-group">

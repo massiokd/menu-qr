@@ -15,7 +15,6 @@ $stmtResto = $pdo->prepare("SELECT * FROM restaurants WHERE id = ?");
 $stmtResto->execute([$resto_id]);
 $resto = $stmtResto->fetch();
 
-// Calcul des jours restants d'abonnement
 $days_left = null;
 if ($resto['plan'] !== 'lifetime' && !empty($resto['expires_at'])) {
     $days_left = ceil((strtotime($resto['expires_at']) - time()) / 86400);
@@ -25,7 +24,6 @@ $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? ORDER
 $stmtCat->execute([$resto_id]);
 $categories = $stmtCat->fetchAll();
 
-// Récupérer tous les items en une fois pour éviter le N+1
 $stmtAllItems = $pdo->prepare("
     SELECT items.*, categories.id as cat_id
     FROM items
@@ -41,7 +39,6 @@ foreach ($all_items as $item) {
     $items_by_category[$item['cat_id']][] = $item;
 }
 
-// Catégorie active : soit celle passée dans l'URL, soit la première par défaut
 if (isset($_GET['cat_id']) && !empty($_GET['cat_id'])) {
     $first_category_id = (int)$_GET['cat_id'];
 } else {
@@ -61,7 +58,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
-    <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
 </head>
@@ -75,52 +71,37 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
         <div class="header-actions">
             <?php if (isset($_SESSION['impersonated_by'])): ?>
-                <a href="../actions/stop_impersonate.php" class="btn-impersonate">
-                    Retour Admin
-                </a>
+                <a href="../actions/stop_impersonate.php" class="btn-impersonate">Retour Admin</a>
             <?php endif; ?>
 
             <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener" class="btn-ghost-icon" title="Voir le menu client" aria-label="Voir le menu client">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             </a>
-
             <a href="../logout.php" class="btn-logout">Déconnexion</a>
         </div>
     </header>
 
-    <!-- Navigation principale (Barre supérieure sur desktop, Bottom Nav sur mobile) -->
     <nav class="admin-tabs" aria-label="Navigation principale">
-                <a href="accueil.php">Accueil</a>
+        <a href="accueil.php">Accueil</a>
         <a href="admin.php" class="active">Gérer le Menu</a>
         <a href="stats.php">Statistiques</a>
         <a href="settings.php">Paramètres</a>
         <a href="subscription.php">Abonnement</a>
     </nav>
 
-    <!-- ZONE STICKY : Alertes + Recherche + Catégories + Barre d'actions -->
     <div class="admin-sticky-container">
-
         <?php if ($resto['subscription_status'] === 'pending_verification' || ($days_left !== null && $days_left <= 7)): ?>
             <div class="admin-alerts">
                 <?php if ($resto['subscription_status'] === 'pending_verification'): ?>
-                    <div class="alert-banner alert-info">
-                        <span>⏳ Paiement en vérification — menu actif.</span>
-                    </div>
+                    <div class="alert-banner alert-info"><span>⏳ Paiement en vérification — menu actif.</span></div>
                 <?php elseif ($days_left !== null && $days_left > 0 && $days_left <= 7): ?>
-                    <div class="alert-banner alert-warning">
-                        <span>⚠️ Expire dans <strong><?= $days_left ?> j</strong>.</span>
-                        <a href="subscription.php">Renouveler</a>
-                    </div>
+                    <div class="alert-banner alert-warning"><span>⚠️ Expire dans <strong><?= $days_left ?> j</strong>.</span><a href="subscription.php">Renouveler</a></div>
                 <?php elseif ($days_left !== null && $days_left <= 0): ?>
-                    <div class="alert-banner alert-danger">
-                        <span>🚨 Abonnement expiré.</span>
-                        <a href="subscription.php">Réactiver</a>
-                    </div>
+                    <div class="alert-banner alert-danger"><span>🚨 Abonnement expiré.</span><a href="subscription.php">Réactiver</a></div>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
 
-        <!-- Recherche -->
         <div class="search-bar-container">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <input type="text" id="searchInput" placeholder="Rechercher un plat ou une boisson..." oninput="filterItems()" autocomplete="off">
@@ -129,7 +110,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             </button>
         </div>
 
-        <!-- Onglets de catégories (navigation uniquement) -->
         <div class="admin-tabs-wrapper" id="adminTabsWrapper">
             <div class="admin-category-tabs">
                 <?php foreach ($categories as $cat): ?>
@@ -143,7 +123,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             </div>
         </div>
 
-        <!-- Barre d'actions séparée pour la structure du menu -->
         <div class="catalog-toolbar">
             <button type="button" class="toolbar-btn toolbar-btn-primary" onclick="openAddCategoryModal()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -155,11 +134,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 Réorganiser
             </a>
         </div>
-
     </div>
 
     <main class="container">
-
         <div id="noResultsMsg" class="no-results">
             <p>Aucun plat ne correspond à votre recherche.</p>
             <button type="button" class="btn-secondary-sm" onclick="clearSearch()">Réinitialiser</button>
@@ -177,7 +154,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             $items = $items_by_category[$cat['id']] ?? [];
         ?>
             <div id="cat-<?= $cat['id'] ?>" class="category-block <?= $first_category_id == $cat['id'] ? 'active-category' : '' ?>">
-
                 <div class="category-header-container">
                     <div class="category-title-wrap">
                         <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
@@ -193,18 +169,18 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         <button type="button"
                                 data-id="<?= $cat['id'] ?>"
                                 data-nom="<?= htmlspecialchars($cat['nom']) ?>"
+                                data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '') ?>"
+                                data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '') ?>"
                                 onclick="openEditCategory(this)"
                                 class="icon-btn edit"
-                                title="Modifier la catégorie"
-                                aria-label="Modifier la catégorie">
+                                title="Modifier la catégorie">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                         </button>
 
                         <button type="button"
                                 onclick="openDeleteModal('../actions/delete_category.php?id=<?= $cat['id'] ?>', 'Voulez-vous vraiment supprimer la catégorie <?= htmlspecialchars(addslashes($cat['nom'])) ?> ? Tous les plats qu\'elle contient seront effacés.')"
                                 class="icon-btn delete"
-                                title="Supprimer la catégorie"
-                                aria-label="Supprimer la catégorie">
+                                title="Supprimer la catégorie">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         </button>
                     </div>
@@ -212,9 +188,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
                 <div class="items-list-container">
                     <?php if (empty($items)): ?>
-                        <div class="empty-category-box">
-                            <p>Aucun plat dans cette catégorie pour le moment.</p>
-                        </div>
+                        <div class="empty-category-box"><p>Aucun plat dans cette catégorie pour le moment.</p></div>
                     <?php endif; ?>
 
                     <?php foreach ($items as $item): ?>
@@ -222,20 +196,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                             <div class="item-row-header">
                                 <div class="item-title-group">
                                     <span class="item-row-name item-search-name"><?= htmlspecialchars($item['nom']) ?></span>
-                                    <span class="item-state-pill <?= $item['disponible'] ? 'is-on' : 'is-off' ?>">
-                                        <?= $item['disponible'] ? 'En ligne' : 'Épuisé' ?>
-                                    </span>
+                                    <span class="item-state-pill <?= $item['disponible'] ? 'is-on' : 'is-off' ?>"><?= $item['disponible'] ? 'En ligne' : 'Épuisé' ?></span>
                                 </div>
 
                                 <div class="item-actions">
-                                    <a href="item_form.php?id=<?= $item['id'] ?>" class="icon-btn edit" title="Modifier le plat" aria-label="Modifier le plat">
+                                    <a href="item_form.php?id=<?= $item['id'] ?>" class="icon-btn edit" title="Modifier le plat">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                                     </a>
                                     <button type="button"
                                             onclick="openDeleteModal('../actions/delete_item.php?id=<?= $item['id'] ?>', 'Voulez-vous vraiment supprimer le plat <?= htmlspecialchars(addslashes($item['nom'])) ?> ?')"
-                                            class="icon-btn delete"
-                                            title="Supprimer le plat"
-                                            aria-label="Supprimer le plat">
+                                            class="icon-btn delete" title="Supprimer le plat">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                     </button>
                                 </div>
@@ -274,11 +244,15 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <p class="sheet-subtitle">Organisez votre carte par famille de produits.</p>
             
             <form action="../actions/add_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
-                <input type="text" name="nom" class="form-control sheet-input" placeholder="Ex. : Burgers, Café & Boissons, Desserts..." required>
+                <input type="text" name="nom" class="form-control sheet-input" placeholder="Nom en Français (ex: Burgers...)" required>
                 
-                <div class="field-group" style="text-align:left; margin-bottom:1.5rem;">
-                    <label class="field-label" style="margin-bottom:0.5rem; display:block;">Image de la catégorie (Optionnel)</label>
-                    
+                <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+                    <input type="text" name="nom_ar" class="form-control" placeholder="Nom en Arabe (Optionnel)">
+                    <input type="text" name="nom_en" class="form-control" placeholder="Nom en Anglais (Optionnel)">
+                </div>
+
+                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
+                    <label class="field-label">Image de la catégorie (Optionnel)</label>
                     <div class="pro-upload-zone" onclick="document.getElementById('add-cat-image').click()">
                         <div id="add-cat-placeholder">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom:0.5rem; color:var(--text-gray);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
@@ -305,11 +279,15 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             
             <form action="../actions/update_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
                 <input type="hidden" name="category_id" id="edit-cat-id">
-                <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" required>
+                <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" placeholder="Nom en Français" required>
                 
-                <div class="field-group" style="text-align:left; margin-bottom:1.5rem;">
-                    <label class="field-label" style="margin-bottom:0.5rem; display:block;">Changer l'image (Optionnel)</label>
-                    
+                <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+                    <input type="text" name="nom_ar" id="edit-cat-name-ar" class="form-control" placeholder="Nom en Arabe (Optionnel)">
+                    <input type="text" name="nom_en" id="edit-cat-name-en" class="form-control" placeholder="Nom en Anglais (Optionnel)">
+                </div>
+                
+                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
+                    <label class="field-label">Changer l'image (Optionnel)</label>
                     <div class="pro-upload-zone" onclick="document.getElementById('edit-cat-image').click()">
                         <div id="edit-cat-placeholder">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom:0.5rem; color:var(--text-gray);"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
@@ -325,22 +303,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     <button type="submit" class="btn-primary sheet-submit">Enregistrer</button>
                 </div>
             </form>
-        </div>
-    </div>
-
-    <!-- BOTTOM SHEET : SUPPRESSION -->
-    <div id="delete-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
-        <div class="modal-box sheet-box">
-            <div class="sheet-handle" aria-hidden="true"></div>
-            <div class="modal-icon">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-            </div>
-            <h2 id="delete-modal-title" class="modal-title">Confirmer la suppression</h2>
-            <p class="modal-message" id="modal-message">Êtes-vous sûr ?</p>
-            <div class="modal-actions">
-                <button type="button" class="btn-cancel" onclick="closeModal()">Annuler</button>
-                <a href="#" id="modal-confirm-btn" class="btn-confirm">Supprimer</a>
-            </div>
         </div>
     </div>
 
@@ -458,6 +420,12 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         function openAddCategoryModal() {
             const modal = document.getElementById('add-category-modal');
             modal.classList.add('active');
+            
+            // Reset image preview
+            document.getElementById('add-cat-image').value = '';
+            document.getElementById('add-cat-preview').style.display = 'none';
+            document.getElementById('add-cat-placeholder').style.display = 'block';
+
             const input = modal.querySelector('input[name="nom"]');
             if (input) setTimeout(() => input.focus(), 120);
         }
@@ -469,6 +437,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         function openEditCategory(element) {
             document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
             document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
+            
+            // NOUVEAU : Remplissage des traductions
+            document.getElementById('edit-cat-name-ar').value = element.getAttribute('data-nom-ar') || '';
+            document.getElementById('edit-cat-name-en').value = element.getAttribute('data-nom-en') || '';
+            
+            // Reset l'image preview
+            document.getElementById('edit-cat-image').value = '';
+            document.getElementById('edit-cat-preview').style.display = 'none';
+            document.getElementById('edit-cat-placeholder').style.display = 'block';
+
             const modal = document.getElementById('edit-category-modal');
             modal.classList.add('active');
             const input = document.getElementById('edit-cat-name');
@@ -574,6 +552,23 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             }
         }
 
+        // Fonction pour l'aperçu des images de catégories
+        function previewCategoryImage(input, placeholderId, previewId) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById(previewId);
+                    const placeholder = document.getElementById(placeholderId);
+                    
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                    placeholder.style.display = 'none';
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
@@ -615,13 +610,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     }
                     pwaBanner.classList.add('show');
                 }, 3000);
-                
             }
             
-  // RETIRER LE FOCUS DU CHAMP DE RECHERCHE
             const searchInput = document.getElementById('searchInput');
             if (searchInput) {
-                searchInput.blur(); // Enlève le focus
+                searchInput.blur();
             }
         });
 
@@ -643,52 +636,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             if (pwaBanner) pwaBanner.classList.remove('show');
             localStorage.setItem('pwa_dismissed', Date.now());
         };
-
-                // Fonction pour l'aperçu des images de catégories
-        function previewCategoryImage(input, placeholderId, previewId) {
-            const file = input.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const preview = document.getElementById(previewId);
-                    const placeholder = document.getElementById(placeholderId);
-                    
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
-                    placeholder.style.display = 'none';
-                }
-                reader.readAsDataURL(file);
-            }
-        }
-
-        // Réinitialiser les aperçus quand on ouvre les modales
-        function openAddCategoryModal() {
-            document.getElementById('add-cat-image').value = '';
-            document.getElementById('add-cat-preview').style.display = 'none';
-            document.getElementById('add-cat-placeholder').style.display = 'block';
-            
-            const modal = document.getElementById('add-category-modal');
-            modal.classList.add('active');
-            const input = modal.querySelector('input[name="nom"]');
-            if (input) setTimeout(() => input.focus(), 120);
-        }
-
-        // (Ta fonction openEditCategory existante, ajoute juste la réinitialisation de l'image)
-        function openEditCategory(element) {
-            document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
-            document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
-            
-            // Reset l'image preview
-            document.getElementById('edit-cat-image').value = '';
-            document.getElementById('edit-cat-preview').style.display = 'none';
-            document.getElementById('edit-cat-placeholder').style.display = 'block';
-
-            const modal = document.getElementById('edit-category-modal');
-            modal.classList.add('active');
-            const input = document.getElementById('edit-cat-name');
-            if (input) setTimeout(() => input.focus(), 120);
-        }
     </script>
-    
 </body>
 </html>

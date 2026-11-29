@@ -8,7 +8,18 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non a
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
     $nom = $_POST['nom'] ?? '';
+    $nom_ar = $_POST['nom_ar'] ?? null;
+    $nom_en = $_POST['nom_en'] ?? null;
     $slogan = $_POST['slogan'] ?? '';
+    $slogan_ar = $_POST['slogan_ar'] ?? null;
+    $slogan_en = $_POST['slogan_en'] ?? null;
+    
+    // On nettoie pour mettre NULL si c'est vide
+    $nom_ar = empty($nom_ar) ? null : trim($nom_ar);
+    $nom_en = empty($nom_en) ? null : trim($nom_en);
+    $slogan_ar = empty($slogan_ar) ? null : trim($slogan_ar);
+    $slogan_en = empty($slogan_en) ? null : trim($slogan_en);
+
     $telephone = $_POST['telephone'] ?? '';
     $telephone_2 = $_POST['telephone_2'] ?? '';
     $telephone_3 = $_POST['telephone_3'] ?? '';
@@ -22,22 +33,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hours_clean = [];
     
     foreach ($hours_post as $day => $times) {
-        // Si la case "Fermé" est cochée, on ignore ce jour
         if (isset($times['closed']) && $times['closed'] == '1') {
             continue; 
         }
-        
-        // Si les heures sont remplies et valides
         if (!empty($times['open']) && !empty($times['close'])) {
             $hours_clean[$day] = ['open' => $times['open'], 'close' => $times['close']];
         }
     }
-    
-    // On encode le tableau JSON (les jours fermés n'y seront pas)
     $opening_hours = json_encode($hours_clean);
 
-    $stmt = $pdo->prepare("UPDATE restaurants SET nom=?, slogan=?, telephone=?, telephone_2=?, telephone_3=?, google_maps_url=?, instagram_url=?, facebook_url=?, tiktok_url=?, opening_hours=? WHERE id=?");
-    $stmt->execute([$nom, $slogan, $telephone, $telephone_2, $telephone_3, $google_maps_url, $instagram, $facebook, $tiktok, $opening_hours, $_SESSION['restaurant_id']]);
+    $stmt = $pdo->prepare("UPDATE restaurants SET nom=?, nom_ar=?, nom_en=?, slogan=?, slogan_ar=?, slogan_en=?, telephone=?, telephone_2=?, telephone_3=?, google_maps_url=?, instagram_url=?, facebook_url=?, tiktok_url=?, opening_hours=? WHERE id=?");
+    $stmt->execute([$nom, $nom_ar, $nom_en, $slogan, $slogan_ar, $slogan_en, $telephone, $telephone_2, $telephone_3, $google_maps_url, $instagram, $facebook, $tiktok, $opening_hours, $_SESSION['restaurant_id']]);
 }
 
 header('Location: ../admin/settings.php?success=profile');

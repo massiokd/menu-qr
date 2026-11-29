@@ -57,7 +57,6 @@ $fonts = [
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
-    <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -76,7 +75,7 @@ $fonts = [
     </header>
 
     <nav class="admin-tabs" aria-label="Navigation principale">
-                <a href="accueil.php">Accueil</a>
+        <a href="accueil.php">Accueil</a>
         <a href="admin.php">Gérer le Menu</a>
         <a href="stats.php">Statistiques</a>
         <a href="settings.php" class="active">Paramètres</a>
@@ -94,18 +93,14 @@ $fonts = [
         </div>
 
         <?php if (isset($_GET['success']) && !in_array($_GET['success'], ['email', 'password', 'suggestion'], true)): ?>
-            <div class="feedback-banner feedback-success">
-                Modifications enregistrées.
-            </div>
+            <div class="feedback-banner feedback-success">Modifications enregistrées.</div>
         <?php endif; ?>
 
         <?php if (isset($_GET['success']) && $_GET['success'] === 'suggestion'): ?>
-            <div class="feedback-banner feedback-success">
-                Merci ! Votre suggestion a bien été envoyée.
-            </div>
+            <div class="feedback-banner feedback-success">Merci ! Votre suggestion a bien été envoyée.</div>
         <?php endif; ?>
 
-              <!-- PROFIL -->
+        <!-- PROFIL -->
         <?php if ($tab === 'profil'): ?>
             <div class="app-card">
                 <div class="app-card-header">
@@ -120,12 +115,32 @@ $fonts = [
                         <summary>Informations générales</summary>
                         <div class="section-content">
                             <div class="field-group">
-                                <label class="field-label">Nom du restaurant</label>
+                                <label class="field-label">Nom du restaurant (FR)</label>
                                 <input type="text" name="nom" value="<?= htmlspecialchars($resto['nom']) ?>" class="form-control" required>
                             </div>
                             <div class="field-group">
-                                <label class="field-label">Slogan</label>
+                                <label class="field-label">Slogan (FR)</label>
                                 <input type="text" name="slogan" value="<?= htmlspecialchars($resto['slogan'] ?? 'Découvrez notre carte') ?>" class="form-control" required>
+                            </div>
+                            
+                            <!-- NOUVEAU : TRADUCTIONS RESTAURANT -->
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; background:var(--surface-muted); padding:0.75rem; border-radius:0.5rem;">
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label" style="font-size:0.75rem;">Nom (AR)</label>
+                                    <input type="text" name="nom_ar" value="<?= htmlspecialchars($resto['nom_ar'] ?? '') ?>" class="form-control" placeholder="الاسم بالعربية">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label" style="font-size:0.75rem;">Nom (EN)</label>
+                                    <input type="text" name="nom_en" value="<?= htmlspecialchars($resto['nom_en'] ?? '') ?>" class="form-control" placeholder="Name in English">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label" style="font-size:0.75rem;">Slogan (AR)</label>
+                                    <input type="text" name="slogan_ar" value="<?= htmlspecialchars($resto['slogan_ar'] ?? '') ?>" class="form-control" placeholder="شعار المطعم">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label" style="font-size:0.75rem;">Slogan (EN)</label>
+                                    <input type="text" name="slogan_en" value="<?= htmlspecialchars($resto['slogan_en'] ?? '') ?>" class="form-control" placeholder="Slogan in English">
+                                </div>
                             </div>
                         </div>
                     </details>
@@ -207,7 +222,6 @@ $fonts = [
                     days.forEach(day => {
                         const openInput = document.getElementById('open-' + day);
                         const closeInput = document.getElementById('close-' + day);
-                        // On ne copie que si le jour n'est pas coché "Fermé"
                         if (!openInput.disabled) {
                             openInput.value = monOpen;
                             closeInput.value = monClose;
@@ -438,9 +452,7 @@ $fonts = [
                 </div>
 
                 <?php if (isset($_GET['error']) && $_GET['error'] === 'limit_reached'): ?>
-                    <div class="feedback-banner feedback-danger">
-                        Limite de 3 suggestions par 24h atteinte.
-                    </div>
+                    <div class="feedback-banner feedback-danger">Limite de 3 suggestions par 24h atteinte.</div>
                 <?php endif; ?>
 
                 <form action="../actions/save_suggestion.php" method="POST" class="stack-form">
@@ -491,7 +503,6 @@ $fonts = [
                 iconElement.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
             }
         }
-
     </script>
 </body>
 </html>

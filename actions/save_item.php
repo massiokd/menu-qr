@@ -15,8 +15,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $prix = $_POST['prix'];
     $existing_image = $_POST['existing_image'] ?? '';
     
-    $nom_ar = $_POST['nom_ar'] ?? '';
-    $description_ar = $_POST['description_ar'] ?? '';
+    // Traductions
+    $nom_ar = $_POST['nom_ar'] ?? null;
+    $description_ar = $_POST['description_ar'] ?? null;
+    $nom_en = $_POST['nom_en'] ?? null;
+    $description_en = $_POST['description_en'] ?? null;
+
+    // On nettoie pour mettre NULL si c'est vide (plus propre en BDD)
+    $nom_ar = empty($nom_ar) ? null : trim($nom_ar);
+    $description_ar = empty($description_ar) ? null : trim($description_ar);
+    $nom_en = empty($nom_en) ? null : trim($nom_en);
+    $description_en = empty($description_en) ? null : trim($description_en);
 
     $image_url = $existing_image; 
 
@@ -31,13 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fileToUpload) {
         $new_url = uploadToSupabase($fileToUpload, 'plat');
         if ($new_url) {
-            
             if (!empty($existing_image)) {
                 deleteFromSupabase($existing_image);
             }
             $image_url = $new_url;
         } else {
-            // L'UPLOAD A ÉCHOUÉ : On redirige avec une erreur
             $redirectUrl = $item_id ? "item_form.php?id=$item_id&error=upload_failed" : "item_form.php?cat_id=$category_id&error=upload_failed";
             header("Location: ../admin/$redirectUrl");
             exit;
@@ -46,39 +53,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Sauvegarde en base
     if ($item_id) {
-        // On met à jour le prix. Si le nouveau prix est inférieur à l'ancien, on enregistre l'ancien dans ancien_prix.
-        // Sinon, on remet ancien_prix à NULL (la promo s'arrête).
-        // On récupère l'ancien prix en base pour savoir si une promo est déjà en cours
         $stmtCurrent = $pdo->prepare("SELECT prix, ancien_prix FROM items WHERE id = ?");
         $stmtCurrent->execute([$item_id]);
         $current = $stmtCurrent->fetch();
         $prix_actuel = $current['prix'];
         $ancien_prix_actuel = $current['ancien_prix'];
 
-        // Logique optimisée
         if ($prix < $prix_actuel) {
-            // C'est une baisse de prix
             if (empty($ancien_prix_actuel)) {
-                // Première baisse : on stocke l'ancien prix
                 $nouvel_ancien_prix = $prix_actuel;
             } else {
-                // Promo déjà en cours : on garde l'ancien prix d'origine
                 $nouvel_ancien_prix = $ancien_prix_actuel;
             }
         } else {
-            // Le prix monte ou reste égal : on annule la promo
             $nouvel_ancien_prix = null;
         }
 
-        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=? WHERE id=?");
-        $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $item_id]);
+        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=?, nom_en=?, description_en=? WHERE id=?");
+        $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $item_id]);
     } else {
-        // Pour un nouveau plat, pas de promo par défaut
-        $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar]);
+        $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar, nom_en, description_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en]);
     }
 }
 
-// On redirige vers la catégorie où se trouve le plat (ou la nouvelle catégorie si on l'a changée)
 header('Location: ../admin/admin.php?cat_id=' . $category_id);
 exit;
