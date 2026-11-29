@@ -272,7 +272,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <h2 id="add-cat-title" class="modal-title">Nouvelle catégorie</h2>
             <p class="sheet-subtitle">Organisez votre carte par famille de produits.</p>
             <form action="../actions/add_category.php" method="POST">
-                <input type="text" name="nom" class="form-control sheet-input" placeholder="Ex. : Burgers, Café & Boissons, Desserts..." required autofocus>
+                <input type="text" name="nom" class="form-control sheet-input" placeholder="Ex. : Burgers, Café & Boissons, Desserts..." required>
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeAddCategoryModal()">Annuler</button>
                     <button type="submit" class="btn-primary sheet-submit">Ajouter</button>
