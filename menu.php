@@ -156,7 +156,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
         
         <h1 class="restaurant-name"><?= htmlspecialchars($resto['nom']) ?></h1>
         
-        <!-- Badges : Ouvert + Catégories -->
+        <!-- Badges : Ouvert / Fermé -->
         <div class="header-badges">
             <?php if ($has_hours): ?>
                 <?php if ($is_open): ?>
@@ -164,10 +164,6 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
                 <?php else: ?>
                     <span class="status-badge closed"><span class="dot"></span> Fermé</span>
                 <?php endif; ?>
-            <?php endif; ?>
-            
-            <?php if (!empty($resto['category_tags'])): ?>
-                <span class="category-tags"><?= htmlspecialchars($resto['category_tags']) ?></span>
             <?php endif; ?>
         </div>
 

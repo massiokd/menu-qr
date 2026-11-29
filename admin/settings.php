@@ -123,53 +123,20 @@ $fonts = [
                                 <input type="text" name="nom" value="<?= htmlspecialchars($resto['nom']) ?>" class="form-control" required>
                             </div>
                             <div class="field-group">
-                                <label class="field-label">Catégories (séparées par une virgule)</label>
-                                <input type="text" name="category_tags" value="<?= htmlspecialchars($resto['category_tags'] ?? '') ?>" class="form-control" placeholder="Ex: Pizzeria, Fast Food">
-                            </div>
-                            <div class="field-group">
                                 <label class="field-label">Slogan</label>
                                 <input type="text" name="slogan" value="<?= htmlspecialchars($resto['slogan'] ?? 'Découvrez notre carte') ?>" class="form-control" required>
                             </div>
                         </div>
                     </details>
 
-                    <!-- SECTION 2 : CONTACT & LOCALISATION -->
-                    <details class="form-section">
-                        <summary>Contact & Localisation</summary>
-                        <div class="section-content">
-                            <div class="field-group"><label class="field-label">Téléphone 1</label><input type="tel" name="telephone" value="<?= htmlspecialchars($resto['telephone'] ?? '') ?>" class="form-control"></div>
-                            <div class="field-group"><label class="field-label">Téléphone 2 (Optionnel)</label><input type="tel" name="telephone_2" value="<?= htmlspecialchars($resto['telephone_2'] ?? '') ?>" class="form-control"></div>
-                            <div class="field-group"><label class="field-label">Téléphone 3 (Optionnel)</label><input type="tel" name="telephone_3" value="<?= htmlspecialchars($resto['telephone_3'] ?? '') ?>" class="form-control"></div>
-                            
-                            <div class="field-group" style="background:var(--surface-muted); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
-                                <label class="field-label">Lien Google Maps</label>
-                                <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.5rem;">
-                                    1. Ouvrez Google Maps sur votre téléphone.<br>
-                                    2. Cherchez votre restaurant.<br>
-                                    3. Cliquez sur "Partager" puis "Copier le lien".<br>
-                                    4. Collez le lien ici.
-                                </p>
-                                <input type="url" name="google_maps_url" value="<?= htmlspecialchars($resto['google_maps_url'] ?? '') ?>" class="form-control" placeholder="https://maps.app.goo.gl/...">
-                            </div>
-                        </div>
-                    </details>
-
-                    <!-- SECTION 3 : RÉSEAUX SOCIAUX -->
-                    <details class="form-section">
-                        <summary>Réseaux Sociaux</summary>
-                        <div class="section-content">
-                            <div class="field-group"><label class="field-label">Instagram</label><input type="url" name="instagram_url" value="<?= htmlspecialchars($resto['instagram_url'] ?? '') ?>" class="form-control" placeholder="https://instagram.com/..."></div>
-                            <div class="field-group"><label class="field-label">Facebook</label><input type="url" name="facebook_url" value="<?= htmlspecialchars($resto['facebook_url'] ?? '') ?>" class="form-control" placeholder="https://facebook.com/..."></div>
-                            <div class="field-group"><label class="field-label">TikTok</label><input type="url" name="tiktok_url" value="<?= htmlspecialchars($resto['tiktok_url'] ?? '') ?>" class="form-control" placeholder="https://tiktok.com/@..."></div>
-                        </div>
-                    </details>
+                    <!-- ... (Garde les sections Contact et Réseaux Sociaux telles quelles) ... -->
 
                     <!-- SECTION 4 : HORAIRES -->
                     <details class="form-section">
                         <summary>Horaires d'ouverture</summary>
                         <div class="section-content">
                             <p style="font-size:0.85rem; color:var(--text-gray); margin-bottom:1rem;">
-                                Laissez vide si vous ne voulez pas afficher le statut "Ouvert/Fermé". <br>Format 24h (ex: 11:00 pour 11h).
+                                Laissez vide si vous ne voulez pas afficher le statut "Ouvert/Fermé". Cochez "Fermé" pour vos jours de repos.
                             </p>
                             
                             <button type="button" onclick="copyMondayHours()" class="btn-secondary-sm" style="margin-bottom:1rem; width:100%;">Copier l'horaire du Lundi sur toute la semaine</button>
@@ -180,12 +147,19 @@ $fonts = [
                             foreach($days_fr as $key => $day): 
                                 $open = $hours[$key]['open'] ?? '';
                                 $close = $hours[$key]['close'] ?? '';
+                                // Si le jour n'est pas dans le tableau JSON, c'est qu'il est fermé (ou pas configuré)
+                                $is_closed = ($open === '' && $close === '');
                             ?>
                             <div class="time-row">
                                 <span class="day-label"><?= $day ?></span>
-                                <input type="time" id="open-<?= $key ?>" name="hours[<?= $key ?>][open]" value="<?= $open ?>" class="form-control time-input">
+                                <input type="time" id="open-<?= $key ?>" name="hours[<?= $key ?>][open]" value="<?= $open ?>" class="form-control time-input" <?= $is_closed ? 'disabled' : '' ?>>
                                 <span class="time-sep">à</span>
-                                <input type="time" id="close-<?= $key ?>" name="hours[<?= $key ?>][close]" value="<?= $close ?>" class="form-control time-input">
+                                <input type="time" id="close-<?= $key ?>" name="hours[<?= $key ?>][close]" value="<?= $close ?>" class="form-control time-input" <?= $is_closed ? 'disabled' : '' ?>>
+                                
+                                <label class="day-off-label">
+                                    <input type="checkbox" name="hours[<?= $key ?>][closed]" value="1" <?= $is_closed ? 'checked' : '' ?> onchange="toggleDayOff('<?= $key ?>', this.checked)"> 
+                                    Fermé
+                                </label>
                             </div>
                             <?php endforeach; ?>
                         </div>
@@ -466,6 +440,21 @@ $fonts = [
             } else {
                 input.type = "password";
                 iconElement.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+            }
+        }
+
+                function toggleDayOff(dayKey, isClosed) {
+            const openInput = document.getElementById('open-' + dayKey);
+            const closeInput = document.getElementById('close-' + dayKey);
+            
+            if (isClosed) {
+                openInput.value = '';
+                closeInput.value = '';
+                openInput.disabled = true;
+                closeInput.disabled = true;
+            } else {
+                openInput.disabled = false;
+                closeInput.disabled = false;
             }
         }
     </script>

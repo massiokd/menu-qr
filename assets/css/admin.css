@@ -1866,3 +1866,32 @@ textarea.form-control {
     font-size: 0.8rem;
     color: var(--text-gray);
 }
+
+.day-off-label {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-gray);
+    cursor: pointer;
+    background: var(--surface-muted);
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--border-light);
+    transition: all 0.2s;
+}
+.day-off-label:hover {
+    background: var(--border-light);
+}
+.day-off-label input {
+    accent-color: var(--brand-color);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+.time-input:disabled {
+    opacity: 0.5;
+    background: var(--surface-muted);
+    cursor: not-allowed;
+}
