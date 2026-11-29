@@ -108,8 +108,8 @@ $fonts = [
         <?php if ($tab === 'profil'): ?>
             <div class="app-card">
                 <div class="app-card-header">
-                    <h2>Profil de l'établissement</h2>
-                    <p>Informations affichées sur votre carte numérique.</p>
+                    <h2>Informations de l'établissement</h2>
+                    <p>Ces infos apparaîtront sur votre menu client.</p>
                 </div>
                 <form action="../actions/update_profile.php" method="POST" class="stack-form">
                     <div class="field-group">
@@ -117,22 +117,56 @@ $fonts = [
                         <input type="text" name="nom" value="<?= htmlspecialchars($resto['nom']) ?>" class="form-control" required>
                     </div>
                     <div class="field-group">
+                        <label class="field-label">Catégories (séparées par une virgule)</label>
+                        <input type="text" name="category_tags" value="<?= htmlspecialchars($resto['category_tags'] ?? '') ?>" class="form-control" placeholder="Ex: Pizzeria, Fast Food">
+                    </div>
+                    <div class="field-group">
                         <label class="field-label">Slogan</label>
                         <input type="text" name="slogan" value="<?= htmlspecialchars($resto['slogan'] ?? 'Découvrez notre carte') ?>" class="form-control" required>
                     </div>
+                    
+                    <div class="app-card-header" style="margin-top:1rem;"><h2>Contact & Localisation</h2></div>
                     <div class="field-group">
-                        <label class="field-label">Téléphone (privé)</label>
+                        <label class="field-label">Téléphone 1</label>
                         <input type="tel" name="telephone" value="<?= htmlspecialchars($resto['telephone'] ?? '') ?>" class="form-control">
                     </div>
                     <div class="field-group">
-                        <label class="field-label">Instagram</label>
-                        <input type="url" name="instagram_url" value="<?= htmlspecialchars($resto['instagram_url'] ?? '') ?>" class="form-control" placeholder="https://instagram.com/...">
+                        <label class="field-label">Téléphone 2 (Optionnel)</label>
+                        <input type="tel" name="telephone_2" value="<?= htmlspecialchars($resto['telephone_2'] ?? '') ?>" class="form-control">
                     </div>
                     <div class="field-group">
-                        <label class="field-label">Facebook</label>
-                        <input type="url" name="facebook_url" value="<?= htmlspecialchars($resto['facebook_url'] ?? '') ?>" class="form-control" placeholder="https://facebook.com/...">
+                        <label class="field-label">Téléphone 3 (Optionnel)</label>
+                        <input type="tel" name="telephone_3" value="<?= htmlspecialchars($resto['telephone_3'] ?? '') ?>" class="form-control">
                     </div>
-                    <button type="submit" class="btn-primary">Enregistrer</button>
+                    <div class="field-group">
+                        <label class="field-label">Adresse (pour l'itinéraire)</label>
+                        <input type="text" name="adresse" value="<?= htmlspecialchars($resto['adresse'] ?? '') ?>" class="form-control" placeholder="Ex: 12 Rue Didouche Mourad, Alger">
+                    </div>
+                    
+                    <div class="app-card-header" style="margin-top:1rem;"><h2>Réseaux Sociaux</h2></div>
+                    <div class="field-group"><label class="field-label">Instagram</label><input type="url" name="instagram_url" value="<?= htmlspecialchars($resto['instagram_url'] ?? '') ?>" class="form-control" placeholder="https://instagram.com/..."></div>
+                    <div class="field-group"><label class="field-label">Facebook</label><input type="url" name="facebook_url" value="<?= htmlspecialchars($resto['facebook_url'] ?? '') ?>" class="form-control" placeholder="https://facebook.com/..."></div>
+                    <div class="field-group"><label class="field-label">TikTok</label><input type="url" name="tiktok_url" value="<?= htmlspecialchars($resto['tiktok_url'] ?? '') ?>" class="form-control" placeholder="https://tiktok.com/@..."></div>
+
+                    <div class="app-card-header" style="margin-top:1rem;"><h2>Horaires d'ouverture</h2></div>
+                    <p style="font-size:0.85rem; color:var(--text-gray); margin-bottom:1rem;">Format 24h (ex: 11:00 pour 11h du matin, 23:30 pour 23h30).</p>
+                    
+                    <?php 
+                    $days_fr = ['mon' => 'Lundi', 'tue' => 'Mardi', 'wed' => 'Mercredi', 'thu' => 'Jeudi', 'fri' => 'Vendredi', 'sat' => 'Samedi', 'sun' => 'Dimanche'];
+                    $hours = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
+                    foreach($days_fr as $key => $day): 
+                        $open = $hours[$key]['open'] ?? '';
+                        $close = $hours[$key]['close'] ?? '';
+                    ?>
+                    <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.5rem;">
+                        <span style="width:80px; font-size:0.85rem; font-weight:700;"><?= $day ?></span>
+                        <input type="time" name="hours[<?= $key ?>][open]" value="<?= $open ?>" class="form-control" style="padding:0.4rem;">
+                        <span style="font-size:0.85rem;">à</span>
+                        <input type="time" name="hours[<?= $key ?>][close]" value="<?= $close ?>" class="form-control" style="padding:0.4rem;">
+                    </div>
+                    <?php endforeach; ?>
+
+                    <button type="submit" class="btn-primary" style="margin-top:1rem;">Enregistrer</button>
                 </form>
             </div>
         <?php endif; ?>

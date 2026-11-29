@@ -64,6 +64,37 @@ $stmtScan->execute([$resto['id']]);
 $stmtCount = $pdo->prepare("UPDATE restaurants SET scan_count = scan_count + 1 WHERE id = ?");
 $stmtCount->execute([$resto['id']]);
 $resto['scan_count']++; 
+// Calcul du statut Ouvert / Fermé
+date_default_timezone_set('Africa/Algiers');
+$jours_en = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+$jours_fr = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+$current_day_en = strtolower(date('D')); // 'mon', 'tue', etc.
+$current_day_index = date('N') - 1; // 0 pour Lundi, 6 pour Dimanche
+$current_time = date('H:i');
+
+$hours = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
+$is_open = false;
+$today_hours_text = "Fermé aujourd'hui";
+
+if (isset($hours[$current_day_en])) {
+    $open_time = $hours[$current_day_en]['open'];
+    $close_time = $hours[$current_day_en]['close'];
+    $today_hours_text = $open_time . " - " . $close_time;
+    
+    // Vérification simple (si ça ne passe pas minuit)
+    if ($current_time >= $open_time && $current_time <= $close_time) {
+        $is_open = true;
+    }
+    // Si l'établissement ferme après minuit (ex: ouvre à 18h, ferme à 02h)
+    elseif ($close_time < $open_time) {
+        if ($current_time >= $open_time || $current_time <= $close_time) {
+            $is_open = true;
+        }
+    }
+}
+
+// Préparation des téléphones
+$telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
 
 // 2. Récupérer les catégories
 $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? AND is_active = true ORDER BY ordre ASC");
@@ -126,7 +157,65 @@ $first_category_id = 'tout';
             <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="restaurant-logo">
         <?php endif; ?>
         <h1 class="restaurant-name"><?= htmlspecialchars($resto['nom']) ?></h1>
-        <p class="restaurant-subtitle"><?= htmlspecialchars($resto['slogan'] ?? 'Découvrez notre carte') ?></p>
+        
+        <!-- Badges : Ouvert + Catégories -->
+        <div class="header-badges">
+            <?php if ($is_open): ?>
+                <span class="status-badge open"><span class="dot"></span> Ouvert</span>
+            <?php else: ?>
+                <span class="status-badge closed"><span class="dot"></span> Fermé</span>
+            <?php endif; ?>
+            
+            <?php if (!empty($resto['category_tags'])): ?>
+                <span class="category-tags"><?= htmlspecialchars($resto['category_tags']) ?></span>
+            <?php endif; ?>
+        </div>
+
+        <!-- Icônes de contact / réseaux -->
+        <div class="contact-icons-row">
+            <?php if (!empty($telephones)): ?>
+                <div class="contact-icon-item" onclick="togglePhoneMenu(event)">
+                    <div class="icon-circle"><i class="fa-solid fa-phone"></i></div>
+                    <span>Téléphone</span>
+                    <!-- Menu déroulant des numéros -->
+                    <div class="phone-dropdown" id="phoneDropdown">
+                        <?php foreach ($telephones as $tel): ?>
+                            <a href="tel:<?= htmlspecialchars($tel) ?>" class="phone-link">
+                                <i class="fa-solid fa-phone"></i> <?= htmlspecialchars($tel) ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($resto['adresse'])): ?>
+                <a href="https://www.google.com/maps/search/?api=1&query=<?= urlencode($resto['adresse']) ?>" target="_blank" class="contact-icon-item">
+                    <div class="icon-circle"><i class="fa-solid fa-location-dot"></i></div>
+                    <span>Itinéraire</span>
+                </a>
+            <?php endif; ?>
+
+            <?php if (!empty($resto['facebook_url'])): ?>
+                <a href="<?= htmlspecialchars($resto['facebook_url']) ?>" target="_blank" class="contact-icon-item">
+                    <div class="icon-circle"><i class="fa-brands fa-facebook-f"></i></div>
+                    <span>Facebook</span>
+                </a>
+            <?php endif; ?>
+
+            <?php if (!empty($resto['instagram_url'])): ?>
+                <a href="<?= htmlspecialchars($resto['instagram_url']) ?>" target="_blank" class="contact-icon-item">
+                    <div class="icon-circle"><i class="fa-brands fa-instagram"></i></div>
+                    <span>Instagram</span>
+                </a>
+            <?php endif; ?>
+
+            <?php if (!empty($resto['tiktok_url'])): ?>
+                <a href="<?= htmlspecialchars($resto['tiktok_url']) ?>" target="_blank" class="contact-icon-item">
+                    <div class="icon-circle"><i class="fa-brands fa-tiktok"></i></div>
+                    <span>TikTok</span>
+                </a>
+            <?php endif; ?>
+        </div>
     </header>
 
     <div class="sticky-container" id="stickyHeader">
@@ -397,6 +486,18 @@ $first_category_id = 'tout';
             else { backToTopBtn.classList.remove("show"); }
         });
         backToTopBtn.addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); });
+
+                function togglePhoneMenu(e) {
+            e.stopPropagation(); // Empêche la fermeture immédiate
+            const dropdown = document.getElementById('phoneDropdown');
+            dropdown.classList.toggle('show');
+        }
+
+        // Fermer le menu si on clique ailleurs
+        document.addEventListener('click', function() {
+            const dropdown = document.getElementById('phoneDropdown');
+            if (dropdown) dropdown.classList.remove('show');
+        });
     </script>
 </body>
 </html>

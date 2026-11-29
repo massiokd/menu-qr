@@ -167,3 +167,166 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .pro-upload-zone:hover { border-color: var(--brand-color); background: rgba(194, 65, 12, 0.04); }
 #add-cat-placeholder, #edit-cat-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-gray); font-size: 0.85rem; font-weight: 600; padding: 1rem; }
 .upload-preview-img { width: 100%; height: 120px; object-fit: cover; border-radius: 0.85rem; animation: fadeUp 0.3s ease; }
+
+/* ====================================================
+   NOUVEAU HEADER CLIENT (Style UberEats / Photo)
+   ==================================================== */
+.header {
+    padding: calc(2rem + env(safe-area-inset-top, 0px)) 1rem 1rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.restaurant-logo {
+    width: 6rem;
+    height: 6rem;
+    margin-bottom: 1rem;
+    border: 3px solid var(--card);
+    box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+    background: #fff;
+}
+
+.restaurant-name {
+    font-size: clamp(1.8rem, 6vw, 2.4rem);
+    margin-bottom: 0.5rem;
+}
+
+/* Ligne des Badges (Ouvert + Tags) */
+.header-badges {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-badge.open {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+}
+
+.status-badge.closed {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+.status-badge .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.category-tags {
+    font-size: 0.85rem;
+    color: var(--gray);
+    font-weight: 600;
+}
+
+/* Ligne des Icônes (Contact / Réseaux) */
+.contact-icons-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 32rem;
+    margin-bottom: 1.5rem;
+}
+
+.contact-icon-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: none;
+    color: var(--gray);
+    font-size: 0.7rem;
+    font-weight: 700;
+    position: relative;
+    cursor: pointer;
+}
+
+.icon-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: var(--text);
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+.contact-icon-item:hover .icon-circle,
+.contact-icon-item.active .icon-circle {
+    background: var(--brand);
+    color: #fff;
+    border-color: var(--brand);
+    transform: translateY(-2px);
+}
+
+/* Menu déroulant des téléphones */
+.phone-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--card);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    padding: 0.5rem;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    display: none;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 180px;
+    z-index: 100;
+}
+
+.phone-dropdown.show {
+    display: flex;
+    animation: fadeUp 0.2s ease;
+}
+
+.phone-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 0.5rem;
+    transition: background 0.2s;
+}
+
+.phone-link:hover {
+    background: var(--surface-muted, rgba(0,0,0,0.05));
+}
+
+.phone-link i {
+    color: var(--brand);
+}
