@@ -126,16 +126,5 @@ body[data-theme="minuit"] .back-to-top{color:#0f172a}
     100% { background-position: -200% 0; }
 }
 /* Prix en promotion */
-.price-promo {
-    background: #fee2e2 !important;
-    color: #dc2626 !important;
-}
-
-/* Ancien prix barré */
-.old-price {
-    font-size: 0.85rem;
-    text-decoration: line-through;
-    color: var(--gray);
-    margin-left: 0.5rem;
-    font-weight: 600;
-}
+.price-promo { background: #fee2e2 !important; color: #dc2626 !important; }
+.old-price { font-size: 0.85rem; text-decoration: line-through; color: var(--gray); margin-left: 0.5rem; font-weight: 600; }

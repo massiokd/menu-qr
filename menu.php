@@ -87,6 +87,21 @@ foreach ($all_items as $item) {
     $items_by_category[$item['cat_id']][] = $item;
 }
 
+// --- NOUVEAU : GESTION DE LA CATÉGORIE PROMO ---
+$promo_items = array_filter($all_items, function($item) {
+    return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
+});
+
+if (!empty($promo_items)) {
+    // On crée une catégorie virtuelle
+    $promo_cat = ['id' => 'promo', 'nom' => '🔥 Promotions'];
+    // On l'ajoute tout en haut de la liste des catégories
+    array_unshift($categories, $promo_cat);
+    // On y met les plats en promo
+    $items_by_category['promo'] = $promo_items;
+}
+// -----------------------------------------------
+
 // 5. Préparer la première catégorie active
 $first_category_id = null;
 foreach ($categories as $cat) {
@@ -137,9 +152,9 @@ foreach ($categories as $cat) {
                     $count = count($items_by_category[$cat['id']] ?? []);
                     if ($count === 0) continue;
                 ?>
-                    <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" 
-                            data-id="<?= $cat['id'] ?>"
-                            onclick="switchTab(<?= $cat['id'] ?>)">
+<button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" 
+        data-id="<?= $cat['id'] ?>"
+        onclick="switchTab('<?= $cat['id'] ?>')">
                         <?= htmlspecialchars($cat['nom']) ?> 
                         <span class="tab-count"><?= $count ?></span>
                     </button>
@@ -154,38 +169,6 @@ foreach ($categories as $cat) {
             <p style="font-weight:600; font-size:1.1rem;">Aucun plat ne correspond à votre recherche.</p>
             <button onclick="clearSearch()" style="margin-top:1rem; background:var(--brand); color:white; border:none; padding:0.6rem 1.2rem; border-radius:0.5rem; font-weight:bold; cursor:pointer;">Voir tout le menu</button>
         </div>
-
-        <?php 
-        // On récupère tous les items en promo pour l'affichage spécial en haut
-        $promo_items = array_filter($all_items, function($item) {
-            return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
-        });
-        
-        if (!empty($promo_items)): 
-        ?>
-            <div id="cat-promo" class="category-section active" style="margin-bottom: 2rem;">
-                <h2 class="category-title" style="color: var(--brand); border-left-color: var(--brand);">🔥 Nos promotions</h2>
-                <div class="items-list">
-                    <?php foreach ($promo_items as $item): ?>
-                        <div class="menu-card reveal active">
-                            <div class="item-details">
-                                <h3 class="item-name"><?= htmlspecialchars($item['nom']) ?></h3>
-                                <p class="item-desc"><?= htmlspecialchars($item['description']) ?></p>
-                                <div class="item-bottom">
-                                    <span class="item-price price-promo"><?= number_format($item['prix'], 0, ',', ' ') ?> DZD</span>
-                                    <span class="old-price"><?= number_format($item['ancien_prix'], 0, ',', ' ') ?> DZD</span>
-                                </div>
-                            </div>
-                            <?php if($item['image_url']): ?>
-                                <div class="item-image-container">
-                                    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" width="112" height="112" alt="<?= htmlspecialchars($item['nom']) ?>">
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endif; ?>
 
         <?php foreach ($categories as $cat): 
             $items = $items_by_category[$cat['id']] ?? [];
@@ -248,7 +231,7 @@ foreach ($categories as $cat) {
     </button>
 
     <script>
-        let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
+        let currentCategoryId = "<?= $first_category_id ?? 'null' ?>";
 
         function switchTab(catId) {
             currentCategoryId = catId;
