@@ -87,19 +87,25 @@ foreach ($all_items as $item) {
     $items_by_category[$item['cat_id']][] = $item;
 }
 
-// --- NOUVEAU : GESTION DE LA CATÉGORIE PROMO ---
+// --- GESTION DES CATÉGORIES VIRTUELLES ---
+// 1. On ajoute la catégorie "Tout"
+$tout_cat = ['id' => 'tout', 'nom' => 'Tout'];
+array_unshift($categories, $tout_cat); // On la place tout en haut
+
+// 2. On gère la catégorie "Promotions"
 $promo_items = array_filter($all_items, function($item) {
     return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
 });
 
 if (!empty($promo_items)) {
-    // On crée une catégorie virtuelle
-    $promo_cat = ['id' => 'promo', 'nom' => '🔥 Promotions'];
-    // On l'ajoute tout en haut de la liste des catégories
-    array_unshift($categories, $promo_cat);
-    // On y met les plats en promo
+    $promo_cat = ['id' => 'promo', 'nom' => '🔥 Promos'];
+    // On insère la promo juste après "Tout"
+    array_splice($categories, 1, 0, [$promo_cat]); 
     $items_by_category['promo'] = $promo_items;
 }
+
+// 3. L'onglet actif par défaut sera "Tout"
+$first_category_id = 'tout';
 // -----------------------------------------------
 
 // 5. Préparer la première catégorie active
@@ -146,15 +152,21 @@ foreach ($categories as $cat) {
             </button>
         </div>
 
-               <div class="category-tabs-wrapper" id="tabsWrapper">
+        <div class="category-tabs-wrapper" id="tabsWrapper">
             <div class="category-tabs">
                 <?php foreach ($categories as $cat): 
-                    $count = count($items_by_category[$cat['id']] ?? []);
+                    // Le compteur : si c'est "tout", on compte tous les plats
+                    if ($cat['id'] === 'tout') {
+                        $count = count($all_items);
+                    } else {
+                        $count = count($items_by_category[$cat['id']] ?? []);
+                    }
+                    
                     if ($count === 0) continue;
                 ?>
-<button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" 
-        data-id="<?= $cat['id'] ?>"
-        onclick="switchTab('<?= $cat['id'] ?>')">
+                    <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" 
+                            data-id="<?= $cat['id'] ?>"
+                            onclick="switchTab('<?= $cat['id'] ?>')"> <!-- N'oublie pas les guillemets ici -->
                         <?= htmlspecialchars($cat['nom']) ?> 
                         <span class="tab-count"><?= $count ?></span>
                     </button>
@@ -171,8 +183,15 @@ foreach ($categories as $cat) {
         </div>
 
         <?php foreach ($categories as $cat): 
+            // 1. On ignore la catégorie virtuelle "Tout" (on ne veut pas de section vide)
+            if ($cat['id'] === 'tout') continue; 
+            
             $items = $items_by_category[$cat['id']] ?? [];
             if (empty($items)) continue;
+            
+            // 2. Si on est sur "Tout", on rend TOUTES les sections actives d'un coup.
+            // Sinon, on n'active que celle qui correspond à l'ID cliqué.
+            $is_active = ($first_category_id === 'tout' || $first_category_id == $cat['id']) ? 'active' : '';
         ?>
             <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $first_category_id == $cat['id'] ? 'active' : '' ?>">
                 <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
@@ -233,6 +252,9 @@ foreach ($categories as $cat) {
     <script>
         let currentCategoryId = "<?= $first_category_id ?? 'null' ?>";
 
+                // On s'assure de mettre des guillemets pour "tout"
+        let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
+
         function switchTab(catId) {
             currentCategoryId = catId;
             const searchInput = document.getElementById('clientSearch');
@@ -243,6 +265,7 @@ foreach ($categories as $cat) {
             document.getElementById('tabsWrapper').style.display = 'block';
             document.getElementById('noResultMsg').style.display = 'none';
 
+            // On réinitialise toutes les sections
             document.querySelectorAll('.category-section').forEach(sec => {
                 sec.classList.remove('active');
                 sec.style.display = ''; 
@@ -252,9 +275,18 @@ foreach ($categories as $cat) {
                 });
             });
 
-            const target = document.getElementById('cat-' + catId);
-            if(target) target.classList.add('active');
+            // LA NOUVEAUTÉ : Si on clique sur "Tout", on active TOUTES les sections
+            if (catId === 'tout') {
+                document.querySelectorAll('.category-section').forEach(sec => {
+                    sec.classList.add('active');
+                });
+            } else {
+                // Sinon, on active seulement la catégorie demandée
+                const target = document.getElementById('cat-' + catId);
+                if(target) target.classList.add('active');
+            }
 
+            // Mise à jour des boutons d'onglets
             document.querySelectorAll('.tab-btn').forEach(b => {
                 b.classList.remove('active');
                 if (b.getAttribute('data-id') == catId) {
