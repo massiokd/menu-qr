@@ -48,12 +48,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($item_id) {
         // On met à jour le prix. Si le nouveau prix est inférieur à l'ancien, on enregistre l'ancien dans ancien_prix.
         // Sinon, on remet ancien_prix à NULL (la promo s'arrête).
-        $stmt = $pdo->prepare("
-            UPDATE items 
-            SET category_id = ?, nom = ?, description = ?, prix = ?, ancien_prix = CASE WHEN ? < prix THEN prix ELSE NULL END, image_url = ?, nom_ar = ?, description_ar = ? 
-            WHERE id = ?
-        ");
-        $stmt->execute([$category_id, $nom, $description, $prix, $prix, $image_url, $nom_ar, $description_ar, $item_id]);
+        // On récupère l'ancien prix en base pour savoir si une promo est déjà en cours
+        $stmtCurrent = $pdo->prepare("SELECT prix, ancien_prix FROM items WHERE id = ?");
+        $stmtCurrent->execute([$item_id]);
+        $current = $stmtCurrent->fetch();
+        $prix_actuel = $current['prix'];
+        $ancien_prix_actuel = $current['ancien_prix'];
+
+        // Logique optimisée
+        if ($prix < $prix_actuel) {
+            // C'est une baisse de prix
+            if (empty($ancien_prix_actuel)) {
+                // Première baisse : on stocke l'ancien prix
+                $nouvel_ancien_prix = $prix_actuel;
+            } else {
+                // Promo déjà en cours : on garde l'ancien prix d'origine
+                $nouvel_ancien_prix = $ancien_prix_actuel;
+            }
+        } else {
+            // Le prix monte ou reste égal : on annule la promo
+            $nouvel_ancien_prix = null;
+        }
+
+        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=? WHERE id=?");
+        $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $item_id]);
     } else {
         // Pour un nouveau plat, pas de promo par défaut
         $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar) VALUES (?, ?, ?, ?, ?, ?, ?)");
