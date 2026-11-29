@@ -89,7 +89,7 @@ foreach ($all_items as $item) {
 
 // --- GESTION DES CATÉGORIES VIRTUELLES ---
 // 1. On ajoute la catégorie "Tout"
-$tout_cat = ['id' => 'tout', 'nom' => 'Tout'];
+$tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'image_url' => null];
 array_unshift($categories, $tout_cat); // On la place tout en haut
 
 // 2. On gère la catégorie "Promotions"
@@ -98,7 +98,7 @@ $promo_items = array_filter($all_items, function($item) {
 });
 
 if (!empty($promo_items)) {
-    $promo_cat = ['id' => 'promo', 'nom' => '🔥 Promos'];
+    $promo_cat = ['id' => 'promo', 'nom' => 'Promos', 'image_url' => null];
     // On insère la promo juste après "Tout"
     array_splice($categories, 1, 0, [$promo_cat]); 
     $items_by_category['promo'] = $promo_items;
@@ -133,7 +133,7 @@ $first_category_id = 'tout';
         <p class="restaurant-subtitle"><?= htmlspecialchars($resto['slogan'] ?? 'Découvrez notre carte') ?></p>
     </header>
 
-    <div class="sticky-container">
+    <div class="sticky-container" id="stickyHeader">
         <div class="client-search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <input type="text" id="clientSearch" placeholder="Rechercher un plat..." onkeyup="filterMenu()">
@@ -142,10 +142,20 @@ $first_category_id = 'tout';
             </button>
         </div>
 
+        <!-- BOUTONS MODE D'AFFICHAGE (LISTE / GRILLE) -->
+        <div class="view-toggle-container">
+            <button class="view-btn active" id="btn-list" onclick="setViewMode('list')" aria-label="Vue Liste">
+                <i class="fa-solid fa-list"></i>
+            </button>
+            <button class="view-btn" id="btn-grid" onclick="setViewMode('grid')" aria-label="Vue Grille">
+                <i class="fa-solid fa-table-cells-large"></i>
+            </button>
+        </div>
+
+        <!-- ONGLETS CATÉGORIES AVEC IMAGES -->
         <div class="category-tabs-wrapper" id="tabsWrapper">
             <div class="category-tabs">
                 <?php foreach ($categories as $cat): 
-                    // Le compteur : si c'est "tout", on compte tous les plats
                     if ($cat['id'] === 'tout') {
                         $count = count($all_items);
                     } else {
@@ -156,9 +166,26 @@ $first_category_id = 'tout';
                 ?>
                     <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" 
                             data-id="<?= $cat['id'] ?>"
-                            onclick="switchTab('<?= $cat['id'] ?>')"> <!-- N'oublie pas les guillemets ici -->
-                        <?= htmlspecialchars($cat['nom']) ?> 
-                        <span class="tab-count"><?= $count ?></span>
+                            onclick="switchTab('<?= $cat['id'] ?>')">
+                        
+                        <!-- Affichage de l'image de la catégorie -->
+                        <?php if (!empty($cat['image_url'])): ?>
+                            <div class="tab-img-wrapper">
+                                <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
+                            </div>
+                        <?php else: ?>
+                            <div class="tab-img-wrapper" style="background:var(--brand-light); color:var(--brand);">
+                                <?php if($cat['id'] === 'tout'): ?>
+                                    <i class="fa-solid fa-border-all" style="font-size:1.2rem;"></i>
+                                <?php elseif($cat['id'] === 'promo'): ?>
+                                    <i class="fa-solid fa-fire" style="font-size:1.2rem;"></i>
+                                <?php else: ?>
+                                    <i class="fa-solid fa-utensils" style="font-size:1.2rem;"></i>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                        
+                        <span class="tab-name"><?= htmlspecialchars($cat['nom']) ?></span>
                     </button>
                 <?php endforeach; ?>
             </div>
@@ -173,37 +200,42 @@ $first_category_id = 'tout';
         </div>
 
         <?php foreach ($categories as $cat): 
-            // 1. On ignore la catégorie virtuelle "Tout" (on ne veut pas de section vide)
             if ($cat['id'] === 'tout') continue; 
             
             $items = $items_by_category[$cat['id']] ?? [];
             if (empty($items)) continue;
             
-            // 2. Si on est sur "Tout", on rend TOUTES les sections actives d'un coup.
-            // Sinon, on n'active que celle qui correspond à l'ID cliqué.
             $is_active = ($first_category_id === 'tout' || $first_category_id == $cat['id']) ? 'active' : '';
         ?>
             <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
                 <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
 
-                <div class="items-list">
+                <!-- La classe view-list est ajoutée par défaut, le JS la changera en view-grid au besoin -->
+                <div class="items-list view-list">
                     <?php foreach ($items as $item): ?>
                         <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>">
+                            
+                            <!-- Image du plat (placée en premier pour la vue grille) -->
+                            <?php if($item['image_url']): ?>
+                                <div class="item-image-container">
+                                    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars($item['nom']) ?>" onload="this.style.opacity='1'">
+                                    <button class="btn-add-cart"><i class="fa-solid fa-plus"></i></button>
+                                </div>
+                            <?php endif; ?>
+
+                            <!-- Détails du plat -->
                             <div class="item-details">
                                 <h3 class="item-name"><?= htmlspecialchars($item['nom']) ?></h3>
                                 <p class="item-desc"><?= htmlspecialchars($item['description']) ?></p>
                                 <div class="item-bottom">
                                     <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
-                                        <!-- Nouveau prix -->
                                         <span class="item-price price-promo">
                                             <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
                                         </span>
-                                        <!-- Ancien prix barré -->
                                         <span class="old-price">
                                             <?= number_format($item['ancien_prix'], 0, ',', ' ') ?> DZD
                                         </span>
                                     <?php else: ?>
-                                        <!-- Prix normal -->
                                         <span class="item-price">
                                             <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
                                         </span>
@@ -214,12 +246,6 @@ $first_category_id = 'tout';
                                     <?php endif; ?>
                                 </div>
                             </div>
-
-                            <?php if($item['image_url']): ?>
-<div class="item-image-container">
-    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" width="112" height="112" alt="<?= htmlspecialchars($item['nom']) ?>" onload="this.style.opacity='1'">
-</div>
-                            <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -228,11 +254,10 @@ $first_category_id = 'tout';
     </main>
 
     <footer class="footer">
-    <p style="margin-bottom: 0.75rem;">Propulsé par <strong>FenneTech — Menu Digital</strong></p>
-    <a href="https://fennetech.com/" target="_blank" style="display: inline-block; transition: opacity 0.3s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
-        <img src="assets/images/FenneTechLogo.png" alt="FenneTech" style="height: 40px; width: auto; display: block; margin: 0 auto;">
-    </a>
-</div>
+        <p style="margin-bottom: 0.75rem;">Propulsé par <strong>FenneTech — Menu Digital</strong></p>
+        <a href="https://fennetech.com/" target="_blank" style="display: inline-block; transition: opacity 0.3s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
+            <img src="assets/images/FenneTechLogo.png" alt="FenneTech" style="height: 40px; width: auto; display: block; margin: 0 auto;">
+        </a>
     </footer>
 
     <button id="backToTop" class="back-to-top" aria-label="Retour en haut">
@@ -240,9 +265,50 @@ $first_category_id = 'tout';
     </button>
 
     <script>
-        // On s'assure de mettre des guillemets pour "tout"
         let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
 
+        // ==========================================
+        // 1. GESTION DU SCROLL (Cacher les images de catégories)
+        // ==========================================
+        window.addEventListener('scroll', function() {
+            const header = document.getElementById('stickyHeader');
+            if (window.scrollY > 80) {
+                header.classList.add('is-scrolled');
+            } else {
+                header.classList.remove('is-scrolled');
+            }
+        });
+
+        // ==========================================
+        // 2. GESTION DU MODE D'AFFICHAGE (Liste / Grille)
+        // ==========================================
+        function setViewMode(mode) {
+            const lists = document.querySelectorAll('.items-list');
+            const btnList = document.getElementById('btn-list');
+            const btnGrid = document.getElementById('btn-grid');
+
+            if (mode === 'grid') {
+                lists.forEach(l => { l.classList.remove('view-list'); l.classList.add('view-grid'); });
+                btnGrid.classList.add('active');
+                btnList.classList.remove('active');
+                localStorage.setItem('menuViewMode', 'grid');
+            } else {
+                lists.forEach(l => { l.classList.remove('view-grid'); l.classList.add('view-list'); });
+                btnList.classList.add('active');
+                btnGrid.classList.remove('active');
+                localStorage.setItem('menuViewMode', 'list');
+            }
+        }
+
+        // Restaurer le mode au chargement
+        document.addEventListener("DOMContentLoaded", () => {
+            const savedMode = localStorage.getItem('menuViewMode');
+            if (savedMode) setViewMode(savedMode);
+        });
+
+        // ==========================================
+        // 3. NAVIGATION ET RECHERCHE
+        // ==========================================
         function switchTab(catId) {
             currentCategoryId = catId;
             const searchInput = document.getElementById('clientSearch');
@@ -253,28 +319,24 @@ $first_category_id = 'tout';
             document.getElementById('tabsWrapper').style.display = 'block';
             document.getElementById('noResultMsg').style.display = 'none';
 
-            // On réinitialise toutes les sections
             document.querySelectorAll('.category-section').forEach(sec => {
                 sec.classList.remove('active');
                 sec.style.display = ''; 
                 sec.querySelectorAll('.menu-card').forEach(item => {
-                    item.style.display = 'flex';
+                    item.style.display = 'flex'; // On garde 'flex' pour que le CSS s'applique bien
                     item.classList.add('active');
                 });
             });
 
-            // LA NOUVEAUTÉ : Si on clique sur "Tout", on active TOUTES les sections
             if (catId === 'tout') {
                 document.querySelectorAll('.category-section').forEach(sec => {
                     sec.classList.add('active');
                 });
             } else {
-                // Sinon, on active seulement la catégorie demandée
                 const target = document.getElementById('cat-' + catId);
                 if(target) target.classList.add('active');
             }
 
-            // Mise à jour des boutons d'onglets
             document.querySelectorAll('.tab-btn').forEach(b => {
                 b.classList.remove('active');
                 if (b.getAttribute('data-id') == catId) {
@@ -311,7 +373,7 @@ $first_category_id = 'tout';
                     const desc = item.querySelector('.item-desc').textContent.toLowerCase();
                     
                     if (name.includes(query) || desc.includes(query)) {
-                        item.style.display = 'flex';
+                        item.style.display = 'flex'; // Important pour le mode grille
                         item.classList.add('active'); 
                         sectionHasVisibleItem = true;
                         hasResults = true;
