@@ -266,37 +266,48 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     </main>
 
     <!-- BOTTOM SHEET : AJOUTER UNE CATÉGORIE -->
-<form action="../actions/add_category.php" method="POST" enctype="multipart/form-data">
-    <input type="text" name="nom" class="form-control sheet-input" placeholder="Ex. : Burgers..." required>
-    
-    <div class="field-group" style="text-align:left; margin-bottom:1rem;">
-        <label class="field-label">Image de la catégorie (Optionnel)</label>
-        <input type="file" name="image_cat" accept="image/*" class="form-control" style="padding:0.5rem;">
-    </div>
+    <div id="add-category-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="add-cat-title">
+        <div class="modal-box sheet-box">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <h2 id="add-cat-title" class="modal-title">Nouvelle catégorie</h2>
+            <p class="sheet-subtitle">Organisez votre carte par famille de produits.</p>
+            
+            <form action="../actions/add_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
+                <input type="text" name="nom" class="form-control sheet-input" placeholder="Ex. : Burgers, Café & Boissons, Desserts..." required>
+                
+                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
+                    <label class="field-label">Image de la catégorie (Optionnel)</label>
+                    <input type="file" name="image_cat" accept="image/*" class="form-control" style="padding:0.5rem;">
+                </div>
 
-    <div class="modal-actions">
-        <button type="button" class="btn-cancel" onclick="closeAddCategoryModal()">Annuler</button>
-        <button type="submit" class="btn-primary sheet-submit">Ajouter</button>
-    </div>
-</form>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeAddCategoryModal()">Annuler</button>
+                    <button type="submit" class="btn-primary sheet-submit">Ajouter</button>
+                </div>
+            </form>
         </div>
     </div>
 
     <!-- BOTTOM SHEET : MODIFIER UNE CATÉGORIE -->
-<form action="../actions/update_category.php" method="POST" enctype="multipart/form-data">
-    <input type="hidden" name="category_id" id="edit-cat-id">
-    <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" required>
-    
-    <div class="field-group" style="text-align:left; margin-bottom:1rem;">
-        <label class="field-label">Changer l'image (Optionnel)</label>
-        <input type="file" name="image_cat" accept="image/*" class="form-control" style="padding:0.5rem;">
-    </div>
+    <div id="edit-category-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-cat-title">
+        <div class="modal-box sheet-box">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <h2 id="edit-cat-title" class="modal-title">Modifier la catégorie</h2>
+            
+            <form action="../actions/update_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
+                <input type="hidden" name="category_id" id="edit-cat-id">
+                <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" required>
+                
+                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
+                    <label class="field-label">Changer l'image (Optionnel)</label>
+                    <input type="file" name="image_cat" accept="image/*" class="form-control" style="padding:0.5rem;">
+                </div>
 
-    <div class="modal-actions">
-        <button type="button" class="btn-cancel" onclick="closeEditModal()">Annuler</button>
-        <button type="submit" class="btn-primary sheet-submit">Enregistrer</button>
-    </div>
-</form>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeEditModal()">Annuler</button>
+                    <button type="submit" class="btn-primary sheet-submit">Enregistrer</button>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -88,23 +88,19 @@ foreach ($all_items as $item) {
 }
 
 // --- GESTION DES CATÉGORIES VIRTUELLES ---
-// 1. On ajoute la catégorie "Tout"
 $tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'image_url' => null];
-array_unshift($categories, $tout_cat); // On la place tout en haut
+array_unshift($categories, $tout_cat); 
 
-// 2. On gère la catégorie "Promotions"
 $promo_items = array_filter($all_items, function($item) {
     return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
 });
 
 if (!empty($promo_items)) {
     $promo_cat = ['id' => 'promo', 'nom' => 'Promos', 'image_url' => null];
-    // On insère la promo juste après "Tout"
     array_splice($categories, 1, 0, [$promo_cat]); 
     $items_by_category['promo'] = $promo_items;
 }
 
-// 3. L'onglet actif par défaut sera "Tout"
 $first_category_id = 'tout';
 ?>
 <!DOCTYPE html>
@@ -142,17 +138,6 @@ $first_category_id = 'tout';
             </button>
         </div>
 
-        <!-- BOUTONS MODE D'AFFICHAGE (LISTE / GRILLE) -->
-        <div class="view-toggle-container">
-            <button class="view-btn active" id="btn-list" onclick="setViewMode('list')" aria-label="Vue Liste">
-                <i class="fa-solid fa-list"></i>
-            </button>
-            <button class="view-btn" id="btn-grid" onclick="setViewMode('grid')" aria-label="Vue Grille">
-                <i class="fa-solid fa-table-cells-large"></i>
-            </button>
-        </div>
-
-        <!-- ONGLETS CATÉGORIES AVEC IMAGES -->
         <div class="category-tabs-wrapper" id="tabsWrapper">
             <div class="category-tabs">
                 <?php foreach ($categories as $cat): 
@@ -168,7 +153,6 @@ $first_category_id = 'tout';
                             data-id="<?= $cat['id'] ?>"
                             onclick="switchTab('<?= $cat['id'] ?>')">
                         
-                        <!-- Affichage de l'image de la catégorie -->
                         <?php if (!empty($cat['image_url'])): ?>
                             <div class="tab-img-wrapper">
                                 <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
@@ -208,22 +192,33 @@ $first_category_id = 'tout';
             $is_active = ($first_category_id === 'tout' || $first_category_id == $cat['id']) ? 'active' : '';
         ?>
             <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
-                <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
+                
+                <!-- EN-TÊTE DE LA CATÉGORIE AVEC LES BOUTONS DE BASCULE -->
+                <div class="category-header-row">
+                    <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
+                    
+                    <div class="view-toggle-container">
+                        <button class="view-btn btn-list active" onclick="setViewMode('list')" aria-label="Vue Liste">
+                            <i class="fa-solid fa-list"></i>
+                        </button>
+                        <button class="view-btn btn-grid" onclick="setViewMode('grid')" aria-label="Vue Grille">
+                            <i class="fa-solid fa-table-cells-large"></i>
+                        </button>
+                    </div>
+                </div>
 
-                <!-- La classe view-list est ajoutée par défaut, le JS la changera en view-grid au besoin -->
+                <!-- La classe view-list est ajoutée par défaut -->
                 <div class="items-list view-list">
                     <?php foreach ($items as $item): ?>
                         <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>">
                             
-                            <!-- Image du plat (placée en premier pour la vue grille) -->
                             <?php if($item['image_url']): ?>
                                 <div class="item-image-container">
                                     <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars($item['nom']) ?>" onload="this.style.opacity='1'">
-                                    <button class="btn-add-cart"><i class="fa-solid fa-plus"></i></button>
+                                    <!-- Le bouton "+" a été retiré ici -->
                                 </div>
                             <?php endif; ?>
 
-                            <!-- Détails du plat -->
                             <div class="item-details">
                                 <h3 class="item-name"><?= htmlspecialchars($item['nom']) ?></h3>
                                 <p class="item-desc"><?= htmlspecialchars($item['description']) ?></p>
@@ -267,9 +262,7 @@ $first_category_id = 'tout';
     <script>
         let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
 
-        // ==========================================
         // 1. GESTION DU SCROLL (Cacher les images de catégories)
-        // ==========================================
         window.addEventListener('scroll', function() {
             const header = document.getElementById('stickyHeader');
             if (window.scrollY > 80) {
@@ -279,23 +272,22 @@ $first_category_id = 'tout';
             }
         });
 
-        // ==========================================
         // 2. GESTION DU MODE D'AFFICHAGE (Liste / Grille)
-        // ==========================================
         function setViewMode(mode) {
             const lists = document.querySelectorAll('.items-list');
-            const btnList = document.getElementById('btn-list');
-            const btnGrid = document.getElementById('btn-grid');
+            // On cible TOUS les boutons sur la page pour les mettre à jour
+            const allBtnsList = document.querySelectorAll('.btn-list');
+            const allBtnsGrid = document.querySelectorAll('.btn-grid');
 
             if (mode === 'grid') {
                 lists.forEach(l => { l.classList.remove('view-list'); l.classList.add('view-grid'); });
-                btnGrid.classList.add('active');
-                btnList.classList.remove('active');
+                allBtnsGrid.forEach(b => b.classList.add('active'));
+                allBtnsList.forEach(b => b.classList.remove('active'));
                 localStorage.setItem('menuViewMode', 'grid');
             } else {
                 lists.forEach(l => { l.classList.remove('view-grid'); l.classList.add('view-list'); });
-                btnList.classList.add('active');
-                btnGrid.classList.remove('active');
+                allBtnsList.forEach(b => b.classList.add('active'));
+                allBtnsGrid.forEach(b => b.classList.remove('active'));
                 localStorage.setItem('menuViewMode', 'list');
             }
         }
@@ -306,9 +298,7 @@ $first_category_id = 'tout';
             if (savedMode) setViewMode(savedMode);
         });
 
-        // ==========================================
         // 3. NAVIGATION ET RECHERCHE
-        // ==========================================
         function switchTab(catId) {
             currentCategoryId = catId;
             const searchInput = document.getElementById('clientSearch');
@@ -323,7 +313,7 @@ $first_category_id = 'tout';
                 sec.classList.remove('active');
                 sec.style.display = ''; 
                 sec.querySelectorAll('.menu-card').forEach(item => {
-                    item.style.display = 'flex'; // On garde 'flex' pour que le CSS s'applique bien
+                    item.style.display = 'flex'; 
                     item.classList.add('active');
                 });
             });
@@ -373,7 +363,7 @@ $first_category_id = 'tout';
                     const desc = item.querySelector('.item-desc').textContent.toLowerCase();
                     
                     if (name.includes(query) || desc.includes(query)) {
-                        item.style.display = 'flex'; // Important pour le mode grille
+                        item.style.display = 'flex';
                         item.classList.add('active'); 
                         sectionHasVisibleItem = true;
                         hasResults = true;
