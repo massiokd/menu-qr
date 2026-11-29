@@ -88,7 +88,7 @@ foreach ($all_items as $item) {
 }
 
 // --- GESTION DES CATÉGORIES VIRTUELLES ---
-$tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'image_url' => null];
+$tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'nom_ar' => 'الكل', 'nom_en' => 'All', 'image_url' => null];
 array_unshift($categories, $tout_cat); 
 
 $promo_items = array_filter($all_items, function($item) {
@@ -96,7 +96,7 @@ $promo_items = array_filter($all_items, function($item) {
 });
 
 if (!empty($promo_items)) {
-    $promo_cat = ['id' => 'promo', 'nom' => 'Promos', 'image_url' => null];
+    $promo_cat = ['id' => 'promo', 'nom' => 'Promos', 'nom_ar' => 'عروض', 'nom_en' => 'Offers', 'image_url' => null];
     array_splice($categories, 1, 0, [$promo_cat]); 
     $items_by_category['promo'] = $promo_items;
 }
@@ -116,11 +116,9 @@ if ($has_hours && isset($hours[$current_day_en])) {
     $open_time = $hours[$current_day_en]['open'];
     $close_time = $hours[$current_day_en]['close'];
     
-    // Vérification simple
     if ($current_time >= $open_time && $current_time <= $close_time) {
         $is_open = true;
     }
-    // Si ferme après minuit
     elseif ($close_time < $open_time) {
         if ($current_time >= $open_time || $current_time <= $close_time) {
             $is_open = true;
@@ -130,13 +128,48 @@ if ($has_hours && isset($hours[$current_day_en])) {
 
 // Préparation des téléphones
 $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
+
+// --- LOGIQUE MULTILINGUE ---
+$lang = $_GET['lang'] ?? 'fr'; 
+if (!in_array($lang, ['fr', 'ar', 'en'])) { $lang = 'fr'; }
+$dir = ($lang === 'ar') ? 'rtl' : 'ltr';
+
+// Fonction d'assistance pour récupérer la bonne traduction (avec fallback FR)
+function __t($obj, $field, $lang) {
+    if ($lang === 'fr') return $obj[$field] ?? '';
+    $field_lang = $field . '_' . $lang;
+    return !empty($obj[$field_lang]) ? $obj[$field_lang] : ($obj[$field] ?? '');
+}
+
+// Traductions de l'interface
+$ui_texts = [
+    'fr' => [
+        'open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat ou un ingrédient...', 
+        'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 
+        'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat ne correspond à votre recherche.', 
+        'see_all' => 'Voir tout le menu'
+    ],
+    'ar' => [
+        'open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث عن طبق أو مكون...', 
+        'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 
+        'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق تطابق بحثك.', 
+        'see_all' => 'عرض القائمة كاملة'
+    ],
+    'en' => [
+        'open' => 'Open', 'closed' => 'Closed', 'search' => 'Search for a dish or ingredient...', 
+        'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 
+        'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes match your search.', 
+        'see_all' => 'See full menu'
+    ]
+];
+$t = $ui_texts[$lang];
 ?>
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= $lang ?>" dir="<?= $dir ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Menu - <?= htmlspecialchars($resto['nom']) ?></title>
+    <title><?= htmlspecialchars(__t($resto, 'nom', $lang)) ?> - Menu</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
     <link rel="stylesheet" href="assets/css/menu.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -150,19 +183,26 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
     <div class="noise-overlay"></div>
 
     <header class="header">
+        <!-- SÉLECTEUR DE LANGUE -->
+        <div class="lang-switcher">
+            <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>">FR</a>
+            <a href="?slug=<?= urlencode($slug) ?>&lang=ar" class="<?= $lang === 'ar' ? 'active' : '' ?>">AR</a>
+            <a href="?slug=<?= urlencode($slug) ?>&lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>">EN</a>
+        </div>
+
         <?php if($resto['logo_url']): ?>
             <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="restaurant-logo">
         <?php endif; ?>
         
-        <h1 class="restaurant-name"><?= htmlspecialchars($resto['nom']) ?></h1>
+        <h1 class="restaurant-name"><?= htmlspecialchars(__t($resto, 'nom', $lang)) ?></h1>
         
-        <!-- Badges : Ouvert / Fermé -->
+        <!-- Badges : Ouvert + Catégories -->
         <div class="header-badges">
             <?php if ($has_hours): ?>
                 <?php if ($is_open): ?>
-                    <span class="status-badge open"><span class="dot"></span> Ouvert</span>
+                    <span class="status-badge open"><span class="dot"></span> <?= $t['open'] ?></span>
                 <?php else: ?>
-                    <span class="status-badge closed"><span class="dot"></span> Fermé</span>
+                    <span class="status-badge closed"><span class="dot"></span> <?= $t['closed'] ?></span>
                 <?php endif; ?>
             <?php endif; ?>
         </div>
@@ -172,8 +212,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
             <?php if (!empty($telephones)): ?>
                 <div class="contact-icon-item" onclick="togglePhoneMenu(event)">
                     <div class="icon-circle"><i class="fa-solid fa-phone"></i></div>
-                    <span>Téléphone</span>
-                    <!-- Menu déroulant des numéros -->
+                    <span><?= $t['phone'] ?></span>
                     <div class="phone-dropdown" id="phoneDropdown">
                         <?php foreach ($telephones as $tel): ?>
                             <a href="tel:<?= htmlspecialchars($tel) ?>" class="phone-link">
@@ -187,7 +226,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
             <?php if (!empty($resto['google_maps_url'])): ?>
                 <a href="<?= htmlspecialchars($resto['google_maps_url']) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-solid fa-location-dot"></i></div>
-                    <span>Itinéraire</span>
+                    <span><?= $t['route'] ?></span>
                 </a>
             <?php endif; ?>
 
@@ -217,7 +256,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
     <div class="sticky-container" id="stickyHeader">
         <div class="client-search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" id="clientSearch" placeholder="Rechercher un plat ou un ingrédient..." onkeyup="filterMenu()">
+            <input type="text" id="clientSearch" placeholder="<?= $t['search'] ?>" onkeyup="filterMenu()">
             <button type="button" onclick="clearSearch()" id="clearBtn" style="display:none;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
@@ -240,7 +279,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
                         
                         <?php if (!empty($cat['image_url'])): ?>
                             <div class="tab-img-wrapper">
-                                <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
+                                <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
                             </div>
                         <?php else: ?>
                             <div class="tab-img-wrapper" style="background:var(--brand-light); color:var(--brand);">
@@ -254,7 +293,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
                             </div>
                         <?php endif; ?>
                         
-                        <span class="tab-name"><?= htmlspecialchars($cat['nom']) ?></span>
+                        <span class="tab-name"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></span>
                     </button>
                 <?php endforeach; ?>
             </div>
@@ -264,8 +303,8 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
     <main class="main-content">
         <div id="noResultMsg" style="display:none; text-align:center; padding:3rem 1rem; color:var(--gray);">
             <p style="font-size:3rem; margin-bottom:1rem;">🦊</p>
-            <p style="font-weight:600; font-size:1.1rem;">Aucun plat ne correspond à votre recherche.</p>
-            <button onclick="clearSearch()" style="margin-top:1rem; background:var(--brand); color:white; border:none; padding:0.6rem 1.2rem; border-radius:0.5rem; font-weight:bold; cursor:pointer;">Voir tout le menu</button>
+            <p style="font-weight:600; font-size:1.1rem;"><?= $t['no_result'] ?></p>
+            <button onclick="clearSearch()" style="margin-top:1rem; background:var(--brand); color:white; border:none; padding:0.6rem 1.2rem; border-radius:0.5rem; font-weight:bold; cursor:pointer;"><?= $t['see_all'] ?></button>
         </div>
 
         <?php foreach ($categories as $cat): 
@@ -279,7 +318,7 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
             <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
                 
                 <div class="category-header-row">
-                    <h2 class="category-title"><?= htmlspecialchars($cat['nom']) ?></h2>
+                    <h2 class="category-title"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></h2>
                     
                     <div class="view-toggle-container">
                         <button class="view-btn btn-list active" onclick="setViewMode('list')" aria-label="Vue Liste">
@@ -298,29 +337,31 @@ $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['
                             
                             <?php if($item['image_url']): ?>
                                 <div class="item-image-container">
-                                    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars($item['nom']) ?>" onload="this.style.opacity='1'">
+                                    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
                                 </div>
                             <?php endif; ?>
 
                             <div class="item-details">
-                                <h3 class="item-name"><?= htmlspecialchars($item['nom']) ?></h3>
-                                <p class="item-desc"><?= htmlspecialchars($item['description']) ?></p>
+                                <h3 class="item-name"><?= htmlspecialchars(__t($item, 'nom', $lang)) ?></h3>
+                                <p class="item-desc"><?= htmlspecialchars(__t($item, 'description', $lang)) ?></p>
                                 <div class="item-bottom">
+                                    
+                                    <!-- CORRECTION DES CHIFFRES EN ARABE (dir="ltr") -->
                                     <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
-                                        <span class="item-price price-promo">
-                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
+                                        <span class="item-price price-promo" dir="ltr">
+                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span>
                                         </span>
-                                        <span class="old-price">
-                                            <?= number_format($item['ancien_prix'], 0, ',', ' ') ?> DZD
+                                        <span class="old-price" dir="ltr">
+                                            <?= number_format($item['ancien_prix'], 0, ',', ' ') ?> <?= $t['currency'] ?>
                                         </span>
                                     <?php else: ?>
-                                        <span class="item-price">
-                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span>DZD</span>
+                                        <span class="item-price" dir="ltr">
+                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span>
                                         </span>
                                     <?php endif; ?>
 
                                     <?php if(!$item['disponible']): ?>
-                                        <span class="badge-out">Épuisé</span>
+                                        <span class="badge-out"><?= $t['out_of_stock'] ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>

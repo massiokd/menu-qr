@@ -204,3 +204,96 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .sticky-container.is-scrolled .tab-img-wrapper { 
     display: none !important; 
 }
+
+/* ====================================================
+   SÉLECTEUR DE LANGUE
+   ==================================================== */
+.lang-switcher {
+    position: absolute;
+    top: calc(1rem + env(safe-area-inset-top, 0px));
+    right: 1rem;
+    display: flex;
+    gap: 0.25rem;
+    background: var(--card);
+    padding: 0.2rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    z-index: 10;
+}
+
+[dir="rtl"] .lang-switcher {
+    right: auto;
+    left: 1rem;
+}
+
+.lang-switcher a {
+    text-decoration: none;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--gray);
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    transition: all 0.2s;
+}
+
+.lang-switcher a.active {
+    background: var(--brand);
+    color: #fff;
+}
+
+/* ====================================================
+   GESTION DU RTL (Arabe)
+   ==================================================== */
+[dir="rtl"] .header {
+    text-align: center; /* On garde le centre pour le header */
+}
+
+/* Le titre de la catégorie a une bordure à gauche en FR, on la passe à droite en AR */
+[dir="rtl"] .category-title {
+    border-left: none;
+    border-right: 4px solid var(--brand);
+    padding-left: 0;
+    padding-right: .75rem;
+}
+
+/* En mode Liste, l'image est à droite (row-reverse). En RTL, on veut l'image à gauche. */
+[dir="rtl"] .items-list.view-list .menu-card {
+    flex-direction: row; 
+}
+
+/* Ajustement de la recherche (icône à droite en AR) */
+[dir="rtl"] .client-search svg {
+    margin-right: 0;
+    margin-left: 0.75rem;
+}
+
+/* La flèche "Retour en haut" à gauche en AR */
+[dir="rtl"] .back-to-top {
+    right: auto;
+    left: 1.25rem;
+}
+
+/* Le menu déroulant des téléphones */
+[dir="rtl"] .phone-dropdown {
+    left: auto;
+    right: 50%;
+    transform: translateX(50%) translateY(10px);
+}
+/* ====================================================
+   CORRECTION DE L'AFFICHAGE DES NOMBRES EN ARABE (RTL)
+   ==================================================== */
+.item-price, .old-price, .price-value {
+    /* Force le texte à être isolé et lu de gauche à droite */
+    direction: ltr !important; 
+    unicode-bidi: isolate !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+/* Ajustement pour le mode RTL */
+[dir="rtl"] .item-price {
+    /* En RTL, on s'assure que le prix reste bien collé au bon endroit */
+    margin-right: 0;
+    margin-left: 0.5rem;
+}
