@@ -41,6 +41,16 @@ $new_clients_data = $pdo->query("SELECT TO_CHAR(created_at, 'YYYY-MM') as month,
 $new_clients_labels = []; $new_clients_values = [];
 foreach($new_clients_data as $row) { $new_clients_labels[] = $row['month']; $new_clients_values[] = $row['total']; }
 
+// --- CALCUL DES COMMISSIONS APPORTEURS ---
+$stmtCommissions = $pdo->query("
+    SELECT r.referrer_name, r.commission_percentage, SUM(p.montant) as total_ventes, SUM(p.montant * (r.commission_percentage / 100)) as total_commission
+    FROM payments p 
+    JOIN restaurants r ON p.restaurant_id = r.id 
+    WHERE p.statut = 'valide' AND r.referrer_name IS NOT NULL AND r.referrer_name != '' AND r.is_test = false
+    GROUP BY r.referrer_name, r.commission_percentage
+");
+$commissions_data = $stmtCommissions->fetchAll();
+
 // --- RECHERCHE & PAGINATION ---
 $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $limit = 10;
@@ -66,6 +76,7 @@ $restos = $stmt->fetchAll();
 // --- HISTORIQUE PAIEMENTS ---
 $payments = $pdo->query("SELECT p.*, r.nom as resto_nom FROM payments p JOIN restaurants r ON p.restaurant_id = r.id ORDER BY p.created_at DESC LIMIT 50")->fetchAll();
 $all_restos_for_select = $pdo->query("SELECT id, nom FROM restaurants ORDER BY nom ASC")->fetchAll();
+
 // --- SUGGESTIONS ---
 $stmtSugg = $pdo->query("SELECT s.*, r.nom as resto_nom FROM suggestions s JOIN restaurants r ON s.restaurant_id = r.id ORDER BY s.created_at DESC");
 $suggestions = $stmtSugg->fetchAll();
@@ -135,6 +146,28 @@ $suggestions = $stmtSugg->fetchAll();
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><h3 class="text-lg font-bold text-gray-800 mb-4">Évolution des Revenus</h3><div class="h-64 w-full"><canvas id="revenueChart"></canvas></div></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><h3 class="text-lg font-bold text-gray-800 mb-4">Nouveaux Clients</h3><div class="h-64 w-full"><canvas id="clientsChart"></canvas></div></div>
             </div>
+
+            <!-- NOUVEAU : BLOC COMMISSIONS -->
+            <?php if(!empty($commissions_data)): ?>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8">
+                <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-handshake text-purple-500 mr-2"></i> Commissions des apporteurs d'affaires</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <?php foreach($commissions_data as $comm): ?>
+                        <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex justify-between items-center">
+                            <div>
+                                <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
+                                <p class="text-xs text-gray-500">Sur <?= number_format($comm['total_ventes'], 0, ',', ' ') ?> DZD générés (<?= $comm['commission_percentage'] ?>%)</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-gray-500 uppercase font-bold">À payer</p>
+                                <p class="text-lg font-extrabold text-purple-600"><?= number_format($comm['total_commission'], 0, ',', ' ') ?> DZD</p>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
         </div>
 
         <!-- TAB: RESTAURANTS -->
@@ -167,6 +200,12 @@ $suggestions = $stmtSugg->fetchAll();
                                 <div class="text-xs text-gray-500">/<?= htmlspecialchars($r['slug']) ?></div>
                                 <?php if($r['is_test']): ?><span class="inline-block mt-1 bg-gray-200 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">MODE TEST</span><?php endif; ?>
                                 <?php if($has_pending): ?><span class="inline-block mt-1 bg-yellow-100 text-yellow-700 text-[10px] font-bold px-2 py-0.5 rounded-full">⚠️ Paiement en attente</span><?php endif; ?>
+                                
+                                <?php if(!empty($r['referrer_name'])): ?>
+                                    <span class="inline-block mt-1 bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-0.5 rounded-full" title="Apporteur d'affaires">
+                                        <i class="fa-solid fa-handshake"></i> <?= htmlspecialchars($r['referrer_name']) ?> (<?= $r['commission_percentage'] ?>%)
+                                    </span>
+                                <?php endif; ?>
                             </td>
                             <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md text-xs font-bold uppercase"><?php $plans_fr = ['trial' => 'Essai', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie']; echo $plans_fr[$r['plan']] ?? $r['plan']; ?></span></td>
                             <td class="p-4 text-sm text-gray-600"><?= $r['plan'] === 'lifetime' ? '<span class="text-green-600 font-bold">À vie</span>' : ($r['expires_at'] ? date('d/m/Y', strtotime($r['expires_at'])) : 'Non défini') ?></td>
@@ -309,6 +348,18 @@ $suggestions = $stmtSugg->fetchAll();
                     <p class="text-xs text-gray-500 mt-1">Le gérant pourra modifier ce mot de passe plus tard.</p>
                 </div>
 
+                <!-- NOUVEAU : INFOS APPORTEUR -->
+                <div class="grid grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Apporteur d'affaires</label>
+                        <input type="text" name="referrer_name" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" placeholder="Ex: Karim">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Commission (%)</label>
+                        <input type="number" name="commission_percentage" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" placeholder="Ex: 15" step="0.1" min="0" max="100">
+                    </div>
+                </div>
+
                 <div class="flex items-center gap-2 mt-2">
                     <input type="checkbox" name="is_test" id="add_is_test" value="1" class="w-4 h-4 text-orange-600 rounded focus:ring-orange-500">
                     <label for="add_is_test" class="text-sm font-bold text-gray-700">C'est un restaurant de test (ne pas compter dans les stats)</label>
@@ -331,6 +382,19 @@ $suggestions = $stmtSugg->fetchAll();
                 <input type="hidden" name="resto_id" id="edit-resto-id">
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Nom</label><input type="text" name="nom" id="edit-resto-nom" required class="w-full border border-gray-300 rounded-lg p-2"></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Plan</label><select name="plan" id="edit-resto-plan" class="w-full border border-gray-300 rounded-lg p-2"><option value="trial">Essai</option><option value="monthly">Mensuel</option><option value="yearly">Annuel</option><option value="lifetime">À vie</option></select></div>
+                
+                <!-- NOUVEAU : INFOS APPORTEUR (EDIT) -->
+                <div class="grid grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Apporteur d'affaires</label>
+                        <input type="text" name="referrer_name" id="edit-referrer-name" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Commission (%)</label>
+                        <input type="number" name="commission_percentage" id="edit-commission" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" step="0.1" min="0" max="100">
+                    </div>
+                </div>
+
                 <div class="flex items-center gap-2 mt-2">
                     <input type="checkbox" name="is_test" id="edit_is_test" value="1" class="w-4 h-4 text-orange-600 rounded focus:ring-orange-500">
                     <label for="edit_is_test" class="text-sm font-bold text-gray-700">Mode Test (Ignorer dans les stats)</label>
@@ -393,7 +457,7 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 7. REJECT MODAL (C'était le manquant !) -->
+    <!-- 7. REJECT MODAL -->
     <div id="reject-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-red-600 mb-2">Refuser le paiement</h2>
@@ -424,13 +488,20 @@ $suggestions = $stmtSugg->fetchAll();
         }
         function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
         function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+        
         function openEditModal(resto) {
             document.getElementById('edit-resto-id').value = resto.id;
             document.getElementById('edit-resto-nom').value = resto.nom;
             document.getElementById('edit-resto-plan').value = resto.plan;
             document.getElementById('edit_is_test').checked = resto.is_test;
+            
+            // NOUVEAU : Remplissage des champs de commission
+            document.getElementById('edit-referrer-name').value = resto.referrer_name || '';
+            document.getElementById('edit-commission').value = resto.commission_percentage || 0;
+            
             openModal('edit-resto-modal');
         }
+
         function openRejectModal(id) { document.getElementById('reject-payment-id').value = id; openModal('reject-modal'); }
         function openEmailModal(id) { document.getElementById('email-resto-id').value = id; openModal('email-modal'); }
         function openDeleteModal(id, name) { document.getElementById('delete-resto-id').value = id; document.getElementById('delete-resto-name').innerText = name; openModal('delete-modal'); }
@@ -466,29 +537,24 @@ $suggestions = $stmtSugg->fetchAll();
             const isCurrentlyTest = btn.innerText.trim() === 'TEST';
             const newIsTest = !isCurrentlyTest;
             
-            // On change le bouton visuellement tout de suite
             btn.innerText = newIsTest ? 'TEST' : 'RÉEL';
             btn.className = newIsTest 
                 ? 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-800 text-white' 
                 : 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-200 text-gray-600 hover:bg-gray-300';
 
-            // On envoie la requête au serveur
             const formData = new FormData();
             formData.append('resto_id', restoId);
             formData.append('is_test', newIsTest ? 'true' : 'false');
 
             try {
                 await fetch('actions/toggle_test_mode.php', { method: 'POST', body: formData });
-                // On recharge la page pour appliquer le fond gris sur la ligne si besoin
                 window.location.reload();
             } catch (e) {
                 alert('Erreur de connexion.');
-                // En cas d'erreur, on remet le bouton comme avant
                 btn.innerText = isCurrentlyTest ? 'TEST' : 'RÉEL';
             }
         }
 
-                // Fonction pour voir/cacher le mot de passe
         function togglePassword(inputId, iconElement) {
             const input = document.getElementById(inputId);
             if (input.type === "password") {
