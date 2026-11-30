@@ -54,7 +54,6 @@ $fonts = [
     'Lora' => 'Classique'
 ];
 
-// Initiales pour l'avatar
 $initiales = strtoupper(substr($resto['nom'], 0, 2));
 ?>
 <!DOCTYPE html>
@@ -83,6 +82,9 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
             <h1><?= $tab === 'index' ? 'Paramètres' : 'Modifier' ?></h1>
         </div>
         <div class="header-actions">
+            <!-- BOUTON MODE SOMBRE -->
+            <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Mode sombre" id="theme-toggle-btn"></button>
+            
             <a href="../logout.php" class="btn-logout">Déconnexion</a>
         </div>
     </header>
@@ -90,11 +92,9 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
     <main class="container">
 
         <!-- ========================================== -->
-        <!-- VUE 1 : INDEX DES PARAMÈTRES (MENU LISTE)  -->
+        <!-- VUE 1 : INDEX DES PARAMÈTRES               -->
         <!-- ========================================== -->
         <?php if ($tab === 'index'): ?>
-
-            <!-- Carte Profil Gérant -->
             <div class="settings-profile-card">
                 <div class="settings-avatar"><?= $initiales ?></div>
                 <div class="settings-profile-info">
@@ -107,7 +107,6 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </div>
             </div>
 
-            <!-- Carte Restaurant (Abonnement) -->
             <div class="settings-resto-card">
                 <div class="settings-resto-header">
                     <img src="<?= !empty($resto['logo_url']) ? htmlspecialchars($resto['logo_url']) : 'icons/1android-chrome-192x192.png' ?>" alt="Logo" class="settings-resto-logo">
@@ -125,7 +124,6 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </div>
             </div>
 
-            <!-- Section : Paramètres -->
             <p class="settings-section-title">PARAMÈTRES</p>
             <div class="settings-list">
                 <a href="?tab=profil" class="settings-item">
@@ -150,7 +148,6 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </a>
             </div>
 
-            <!-- Section : Informations -->
             <p class="settings-section-title">INFORMATIONS</p>
             <div class="settings-list">
                 <a href="?tab=guide" class="settings-item">
@@ -164,18 +161,17 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     <i class="fa-solid fa-chevron-right settings-arrow"></i>
                 </a>
             </div>
-
         <?php endif; ?>
 
 
         <!-- ========================================== -->
-        <!-- VUE 2 : PROFIL                             -->
+        <!-- VUE 2 : PROFIL (Infos & Horaires)          -->
         <!-- ========================================== -->
         <?php if ($tab === 'profil'): ?>
             <div class="app-card">
                 <div class="app-card-header">
                     <h2>Profil de l'établissement</h2>
-                    <p>Modifiez vos informations en ouvrant les sections ci-dessous.</p>
+                    <p>Modifiez vos informations en ouvrant les sections.</p>
                 </div>
                 <form action="../actions/update_profile.php" method="POST" class="stack-form">
                     
@@ -199,6 +195,14 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                                     <label class="field-label" style="font-size:0.75rem;">Nom (EN)</label>
                                     <input type="text" name="nom_en" value="<?= htmlspecialchars($resto['nom_en'] ?? '') ?>" class="form-control">
                                 </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label" style="font-size:0.75rem;">Slogan (AR)</label>
+                                    <input type="text" name="slogan_ar" value="<?= htmlspecialchars($resto['slogan_ar'] ?? '') ?>" class="form-control">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label" style="font-size:0.75rem;">Slogan (EN)</label>
+                                    <input type="text" name="slogan_en" value="<?= htmlspecialchars($resto['slogan_en'] ?? '') ?>" class="form-control">
+                                </div>
                             </div>
                         </div>
                     </details>
@@ -211,6 +215,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                             <div class="field-group"><label class="field-label">Téléphone 3</label><input type="tel" name="telephone_3" value="<?= htmlspecialchars($resto['telephone_3'] ?? '') ?>" class="form-control"></div>
                             <div class="field-group" style="background:var(--surface-muted); padding:1rem; border-radius:0.5rem;">
                                 <label class="field-label">Lien Google Maps</label>
+                                <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.5rem;">1. Ouvrez Google Maps.<br>2. Cherchez votre restaurant.<br>3. Cliquez sur "Partager" -> "Copier le lien".<br>4. Collez le lien ici.</p>
                                 <input type="url" name="google_maps_url" value="<?= htmlspecialchars($resto['google_maps_url'] ?? '') ?>" class="form-control" placeholder="https://maps.app.goo.gl/...">
                             </div>
                         </div>
@@ -228,6 +233,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     <details class="form-section">
                         <summary>Horaires d'ouverture</summary>
                         <div class="section-content">
+                            <p style="font-size:0.85rem; color:var(--text-gray); margin-bottom:1rem;">Laissez vide si vous ne voulez pas afficher "Ouvert/Fermé".</p>
                             <button type="button" onclick="copyMondayHours()" class="btn-secondary-sm" style="margin-bottom:1rem; width:100%;">Copier l'horaire du Lundi</button>
                             <?php 
                             $days_fr = ['mon' => 'Lundi', 'tue' => 'Mardi', 'wed' => 'Mercredi', 'thu' => 'Jeudi', 'fri' => 'Vendredi', 'sat' => 'Samedi', 'sun' => 'Dimanche'];
@@ -423,7 +429,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     <div class="guide-icon"><i class="fa-solid fa-utensils"></i></div>
                     <div>
                         <h3>1. Créer votre carte</h3>
-                        <p>Allez dans l'onglet <strong>Gérer le Menu</strong>. Cliquez sur <strong>+ Catégorie</strong> (ex: Pizzas, Boissons), puis sur <strong>+ Plat</strong> pour ajouter vos produits, photos et prix.</p>
+                        <p>Allez dans l'onglet <strong>Gérer le Menu</strong>. Cliquez sur <strong>+ Catégorie</strong>, puis sur <strong>+ Plat</strong> pour ajouter vos produits, photos et prix.</p>
                     </div>
                 </div>
 
@@ -452,7 +458,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </div>
                 
                 <div style="margin-top: 1.5rem; text-align: center;">
-                    <a href="../assets/guide_fennetech.pdf" target="_blank" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; gap:0.5rem;"><i class="fa-solid fa-file-pdf"></i> Télécharger le guide PDF (Bientôt)</a>
+                    <a href="https://wa.me/213559322518" target="_blank" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; gap:0.5rem;"><i class="fa-brands fa-whatsapp"></i> Besoin d'aide ? Contactez-nous</a>
                 </div>
             </div>
         <?php endif; ?>
@@ -474,7 +480,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
 
     </main>
 
-    <!-- MODALE DE CONFIRMATION : SUPPRESSION DU LOGO -->
+    <!-- MODALE : SUPPRESSION DU LOGO -->
     <div id="delete-logo-modal" class="modal-overlay" role="dialog" aria-modal="true">
         <div class="modal-box sheet-box">
             <div class="sheet-handle"></div>
@@ -490,6 +496,28 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
     
     <script>
         function openDeleteLogoModal() { document.getElementById('delete-logo-modal').classList.add('active'); }
+
+        // ==========================================
+        // GESTION DU MODE SOMBRE (DARK MODE)
+        // ==========================================
+        function applyTheme() {
+            const isDark = localStorage.getItem('admin_theme') === 'dark';
+            const btn = document.getElementById('theme-toggle-btn');
+            if (isDark) {
+                document.body.setAttribute('data-mode', 'dark');
+                if (btn) btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+            } else {
+                document.body.removeAttribute('data-mode');
+                if (btn) btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+            }
+        }
+        function toggleDarkMode() {
+            const isDark = localStorage.getItem('admin_theme') === 'dark';
+            localStorage.setItem('admin_theme', isDark ? 'light' : 'dark');
+            applyTheme();
+        }
+        document.addEventListener("DOMContentLoaded", applyTheme);
+        document.addEventListener("turbo:load", applyTheme);
     </script>
 </body>
 </html>
