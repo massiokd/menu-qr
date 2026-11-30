@@ -1,0 +1,37 @@
+<?php
+session_name('FENNEC_ADMIN');
+session_start();
+require '../config/db.php';
+
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') { die("Non autorisé"); }
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $resto_id = $_POST['resto_id'] ?? 0;
+    $days = (int)($_POST['days'] ?? 0);
+    
+    if ($resto_id > 0 && $days > 0) {
+        $pdo = getDB();
+        
+        // 1. Récupérer la date actuelle
+        $stmt = $pdo->prepare("SELECT expires_at FROM restaurants WHERE id = ?");
+        $stmt->execute([$resto_id]);
+        $current_expiry = $stmt->fetchColumn();
+
+        // 2. Logique de calcul
+        // Si la date existe et est dans le futur, on ajoute à partir de cette date.
+        // Sinon (expiré ou jamais défini), on repart d'aujourd'hui.
+        if ($current_expiry && strtotime($current_expiry) > time()) {
+            $base_date = $current_expiry;
+        } else {
+            $base_date = date('Y-m-d H:i:s');
+        }
+
+        $new_expiry = date('Y-m-d H:i:s', strtotime($base_date . " +$days days"));
+
+        // 3. Mise à jour
+        $stmtUpdate = $pdo->prepare("UPDATE restaurants SET expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
+        $stmtUpdate->execute([$new_expiry, $resto_id]);
+    }
+}
+header('Location: ../super_admin.php?success=days_added');
+exit;

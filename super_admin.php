@@ -221,6 +221,10 @@ $suggestions = $stmtSugg->fetchAll();
                                 <button onclick="openStatsModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
                                 <button onclick="openEmailModal(<?= $r['id'] ?>)" class="text-gray-400 hover:text-indigo-600 p-2" title="Envoyer un email"><i class="fa-solid fa-envelope"></i></button>
                                 <form action="actions/reset_password_admin.php" method="POST" class="inline" onsubmit="return confirm('Réinitialiser le mot de passe à Fennec2026 ?')"><input type="hidden" name="resto_id" value="<?= $r['id'] ?>"><button type="submit" class="text-gray-400 hover:text-yellow-600 p-2" title="Reset mot de passe"><i class="fa-solid fa-key"></i></button></form>
+                                
+                                <!-- NOUVEAU BOUTON AJOUTER DES JOURS -->
+                                <button onclick="openAddDaysModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>', '<?= $r['expires_at'] ? $r['expires_at'] : '' ?>')" class="text-gray-400 hover:text-green-600 p-2" title="Ajouter des jours manuellement"><i class="fa-solid fa-calendar-plus"></i></button>
+                                
                                 <button onclick="openEditModal(<?= htmlspecialchars(json_encode($r)) ?>)" class="text-gray-400 hover:text-orange-600 p-2" title="Modifier"><i class="fa-solid fa-pen"></i></button>
                                 <button onclick="openDeleteModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-gray-400 hover:text-red-600 p-2" title="Supprimer"><i class="fa-solid fa-trash"></i></button>
                             </td>
@@ -472,7 +476,37 @@ $suggestions = $stmtSugg->fetchAll();
             </form>
         </div>
     </div>
+    <!-- 8. Ajouter des jours modal -->
+    <div id="add-days-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+            <h2 class="text-xl font-bold text-gray-800 mb-2">Ajouter des jours</h2>
+            <p class="text-sm text-gray-500 mb-4">Restaurant : <strong id="days-resto-name" class="text-gray-800"></strong></p>
+            
+            <div class="bg-blue-50 text-blue-800 p-3 rounded-lg mb-4 text-sm" id="current-expiry-box">
+                Expire actuellement le : <strong id="current-expiry-date">-</strong>
+            </div>
 
+            <form action="actions/add_days.php" method="POST" class="flex flex-col gap-4">
+                <input type="hidden" name="resto_id" id="days-resto-id">
+                
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Nombre de jours à ajouter</label>
+                    <input type="number" name="days" min="1" value="7" required class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-green-500 outline-none">
+                </div>
+
+                <div class="flex gap-2 text-xs">
+                    <button type="button" onclick="document.querySelector('#add-days-modal input[name=\'days\']').value = 7" class="bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg font-bold text-gray-600">+7 jours</button>
+                    <button type="button" onclick="document.querySelector('#add-days-modal input[name=\'days\']').value = 15" class="bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg font-bold text-gray-600">+15 jours</button>
+                    <button type="button" onclick="document.querySelector('#add-days-modal input[name=\'days\']').value = 30" class="bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg font-bold text-gray-600">+30 jours</button>
+                </div>
+
+                <div class="flex gap-2 mt-2">
+                    <button type="button" onclick="closeModal('add-days-modal')" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Annuler</button>
+                    <button type="submit" class="flex-1 bg-green-600 text-white py-2.5 rounded-lg font-bold hover:bg-green-700">Confirmer</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <script>
         function showTab(tabName) {
             ['dashboard', 'restaurants', 'payments', 'settings', 'suggestions'].forEach(tab =>{
@@ -565,7 +599,26 @@ $suggestions = $stmtSugg->fetchAll();
                 iconElement.innerHTML = '<i class="fa-solid fa-eye"></i>';
             }
         }
+        function openAddDaysModal(id, name, currentExpiry) {
+            document.getElementById('days-resto-id').value = id;
+            document.getElementById('days-resto-name').innerText = name;
+            
+            const expiryBox = document.getElementById('current-expiry-box');
+            const expiryDate = document.getElementById('current-expiry-date');
+            
+            if (currentExpiry && currentExpiry !== '') {
+                // On formate la date pour l'affichage
+                const dateObj = new Date(currentExpiry);
+                const options = { day: '2-digit', month: '2-digit', year: 'numeric' };
+                expiryDate.innerText = dateObj.toLocaleDateString('fr-FR', options);
+                expiryBox.style.display = 'block';
+            } else {
+                // Si pas de date (ex: plan à vie)
+                expiryBox.style.display = 'none';
+            }
 
+            openModal('add-days-modal');
+        }
     </script>
 </body>
 </html>

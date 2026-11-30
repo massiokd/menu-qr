@@ -2209,3 +2209,228 @@ body[data-mode="dark"] .price-input-group input {
     /* On autorise les clics uniquement quand le message est visible (optionnel) */
     pointer-events: auto !important;
 }
+
+/* ====================================================
+   DESIGN DU MENU PARAMÈTRES (Style App Mobile)
+   ==================================================== */
+
+/* Carte Profil Gérant */
+.settings-profile-card {
+    background: var(--surface);
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.settings-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--brand-color);
+    color: white;
+    font-size: 1.5rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.settings-profile-info h2 {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    margin: 0;
+}
+
+.badge-gerant {
+    background: var(--brand-light);
+    color: var(--brand-color);
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+}
+
+.settings-profile-info p {
+    font-size: 0.85rem;
+    color: var(--text-gray);
+    margin-top: 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* Carte Restaurant */
+.settings-resto-card {
+    background: var(--surface);
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.settings-resto-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.settings-resto-logo {
+    width: 50px;
+    height: 50px;
+    border-radius: 0.75rem;
+    object-fit: cover;
+}
+
+.settings-resto-header h2 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    margin: 0;
+}
+
+.settings-resto-header p {
+    font-size: 0.8rem;
+    color: var(--text-gray);
+    margin: 0;
+}
+
+.settings-plan-box {
+    background: #f0fdf4; /* Vert clair */
+    border: 1px solid #bbf7d0;
+    border-radius: 0.75rem;
+    padding: 0.85rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.settings-plan-box.plan-warning {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.plan-box-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #166534;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.settings-plan-box.plan-warning .plan-box-left {
+    color: #991b1b;
+}
+
+.btn-plan-action {
+    background: white;
+    border: 1px solid #166534;
+    color: #166534;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+/* Titres des sections */
+.settings-section-title {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--text-gray);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 1.5rem 0 0.5rem 0.5rem;
+}
+
+/* Liste des paramètres */
+.settings-list {
+    background: var(--surface);
+    border-radius: 1.25rem;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 1rem;
+}
+
+.settings-item {
+    display: flex;
+    align-items: center;
+    padding: 1rem 1.25rem;
+    text-decoration: none;
+    border-bottom: 1px solid var(--border-light);
+    transition: background 0.2s;
+    cursor: pointer;
+}
+
+.settings-item:last-child { border-bottom: none; }
+.settings-item:hover { background: var(--surface-muted); }
+
+.settings-item-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 0.5rem;
+    background: var(--brand-light);
+    color: var(--brand-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    margin-right: 1rem;
+    flex-shrink: 0;
+}
+
+.settings-item-text {
+    flex: 1;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text-dark);
+}
+
+.settings-arrow {
+    color: var(--text-gray);
+    font-size: 0.9rem;
+}
+
+/* Guide d'utilisation */
+.guide-step {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.guide-step:last-child { border-bottom: none; }
+
+.guide-icon {
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    background: var(--brand-light);
+    color: var(--brand-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.guide-step h3 {
+    font-size: 1rem;
+    font-weight: 800;
+    margin-bottom: 0.25rem;
+    color: var(--text-dark);
+}
+
+.guide-step p {
+    font-size: 0.85rem;
+    color: var(--text-gray);
+    line-height: 1.5;
+    margin: 0;
+}
