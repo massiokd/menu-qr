@@ -1968,3 +1968,9 @@ textarea.form-control {
     z-index: 9999;
     transition: width 300ms ease-out, opacity 150ms ease-in 150ms;
 }
+
+/* Bouton dupliquer */
+.icon-btn.duplicate:hover {
+    color: #2563eb;
+    background: #eff6ff;
+}

@@ -190,6 +190,14 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         </a>
 
                         <button type="button"
+                                onclick="openDuplicateModal('../actions/duplicate_category.php?id=<?= $cat['id'] ?>', 'Voulez-vous dupliquer la catégorie <strong><?= htmlspecialchars(addslashes($cat['nom'])) ?></strong> et tous ses plats ?')"
+                                class="icon-btn duplicate"
+                                title="Dupliquer la catégorie"
+                                aria-label="Dupliquer la catégorie">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        </button>
+
+                        <button type="button"
                                 data-id="<?= $cat['id'] ?>"
                                 data-nom="<?= htmlspecialchars($cat['nom']) ?>"
                                 data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '') ?>"
@@ -230,9 +238,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                 </div>
 
                                 <div class="item-actions">
+                                    <button type="button"
+                                            onclick="openDuplicateModal('../actions/duplicate_item.php?id=<?= $item['id'] ?>', 'Voulez-vous dupliquer le plat <strong><?= htmlspecialchars(addslashes($item['nom'])) ?></strong> ?')"
+                                            class="icon-btn duplicate" title="Dupliquer le plat" aria-label="Dupliquer le plat">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                    </button>
+
                                     <a href="item_form.php?id=<?= $item['id'] ?>" class="icon-btn edit" title="Modifier le plat" aria-label="Modifier le plat">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                                     </a>
+
                                     <button type="button"
                                             onclick="openDeleteModal('../actions/delete_item.php?id=<?= $item['id'] ?>', 'Voulez-vous vraiment supprimer le plat <?= htmlspecialchars(addslashes($item['nom'])) ?> ?')"
                                             class="icon-btn delete"
@@ -358,6 +373,22 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeModal()">Annuler</button>
                 <a href="#" id="modal-confirm-btn" class="btn-confirm">Supprimer</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET : DUPLICATION -->
+    <div id="duplicate-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="duplicate-modal-title">
+        <div class="modal-box sheet-box">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="modal-icon" style="background:#e0f2fe; color:#0284c7;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </div>
+            <h2 id="duplicate-modal-title" class="modal-title">Dupliquer l'élément</h2>
+            <p class="modal-message" id="duplicate-modal-message">Voulez-vous créer une copie ?</p>
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeDuplicateModal()">Annuler</button>
+                <a href="#" id="duplicate-confirm-btn" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">Dupliquer</a>
             </div>
         </div>
     </div>
@@ -536,13 +567,23 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }
 
         function openDeleteModal(url, message) {
-            document.getElementById('modal-message').innerText = message;
+            document.getElementById('modal-message').innerHTML = message;
             document.getElementById('modal-confirm-btn').href = url;
             document.getElementById('delete-modal').classList.add('active');
         }
 
         function closeModal() {
             document.getElementById('delete-modal').classList.remove('active');
+        }
+
+        function openDuplicateModal(url, message) {
+            document.getElementById('duplicate-modal-message').innerHTML = message;
+            document.getElementById('duplicate-confirm-btn').href = url;
+            document.getElementById('duplicate-modal').classList.add('active');
+        }
+
+        function closeDuplicateModal() {
+            document.getElementById('duplicate-modal').classList.remove('active');
         }
 
         function showToast(message) {
