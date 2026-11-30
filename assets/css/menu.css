@@ -75,7 +75,7 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .category-tabs { display: flex; gap: 0.4rem; padding: .4rem 1rem .75rem; width: max-content; align-items: flex-start; }
 
 /* LE BOUTON CATÉGORIE (Taille fixe) */
-.tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center; transition: all .2s; }
+.tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center;    transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
 .tab-img-wrapper { width: 55px; height: 55px; border-radius: 50%; overflow: hidden; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; flex-shrink: 0; }
 .tab-btn.active .tab-img-wrapper { border-color: var(--brand); transform: scale(1.05); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
 .tab-img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
@@ -181,6 +181,7 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important; 
     gap: 0.5rem !important; 
     height: auto !important;
+    transition: none !important;
 }
 
 .sticky-container.is-scrolled .tab-btn.active { 
