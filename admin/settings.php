@@ -123,7 +123,7 @@ $fonts = [
                                 <input type="text" name="slogan" value="<?= htmlspecialchars($resto['slogan'] ?? 'Découvrez notre carte') ?>" class="form-control" required>
                             </div>
                             
-                            <!-- NOUVEAU : TRADUCTIONS RESTAURANT -->
+                            <!-- TRADUCTIONS RESTAURANT -->
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; background:var(--surface-muted); padding:0.75rem; border-radius:0.5rem;">
                                 <div class="field-group" style="margin-bottom:0;">
                                     <label class="field-label" style="font-size:0.75rem;">Nom (AR)</label>
@@ -248,7 +248,7 @@ $fonts = [
 
         <!-- APPARENCE -->
         <?php if ($tab === 'branding'): ?>
-             <div class="app-card">
+            <div class="app-card">
                 <div class="logo-row">
                     <div style="flex: 1;">
                         <div class="app-card-header" style="margin-bottom:0.75rem;">
@@ -267,11 +267,14 @@ $fonts = [
                                 </label>
                             </form>
 
-                            <!-- Formulaire de suppression -->
+                            <!-- Formulaire caché de suppression -->
+                            <form id="delete-logo-form" action="../actions/delete_logo.php" method="POST" style="display:none;"></form>
+                            
+                            <!-- Bouton qui ouvre la modale -->
                             <?php if (!empty($resto['logo_url'])): ?>
-                                <form action="../actions/delete_logo.php" method="POST" onsubmit="return confirm('Supprimer votre logo ?');">
-                                    <button type="submit" class="btn-delete-pill">Supprimer le logo</button>
-                                </form>
+                                <button type="button" class="btn-delete-pill" onclick="openDeleteLogoModal()">
+                                    Supprimer le logo
+                                </button>
                             <?php endif; ?>
                             
                         </div>
@@ -479,6 +482,25 @@ $fonts = [
 
     </main>
 
+    <!-- MODALE DE CONFIRMATION : SUPPRESSION DU LOGO -->
+    <div id="delete-logo-modal" class="modal-overlay" role="dialog" aria-modal="true">
+        <div class="modal-box sheet-box">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            
+            <div class="modal-icon" style="background: #fee2e2; color: #ef4444;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            </div>
+            
+            <h2 class="modal-title">Supprimer le logo ?</h2>
+            <p class="modal-message">Cette action supprimera définitivement votre logo de nos serveurs. Votre menu s'affichera sans image.</p>
+            
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeDeleteLogoModal()">Annuler</button>
+                <button type="button" class="btn-confirm" onclick="submitDeleteLogo()">Oui, supprimer</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite">Mis à jour</div>
 
     <script>
@@ -518,6 +540,29 @@ $fonts = [
                 iconElement.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
             }
         }
+
+        // GESTION DE LA MODALE DE SUPPRESSION DU LOGO
+        function openDeleteLogoModal() {
+            document.getElementById('delete-logo-modal').classList.add('active');
+        }
+
+        function closeDeleteLogoModal() {
+            document.getElementById('delete-logo-modal').classList.remove('active');
+        }
+
+        function submitDeleteLogo() {
+            document.getElementById('delete-logo-form').submit();
+        }
+
+        // Fermer la modale si on clique en dehors de la boîte
+        document.addEventListener("turbo:load", function () {
+            const modal = document.getElementById('delete-logo-modal');
+            if (modal) {
+                modal.addEventListener('click', function (e) {
+                    if (e.target === this) closeDeleteLogoModal();
+                });
+            }
+        });
     </script>
 </body>
 </html>
