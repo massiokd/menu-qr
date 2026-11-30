@@ -1974,3 +1974,63 @@ textarea.form-control {
     color: #2563eb;
     background: #eff6ff;
 }
+/* ====================================================
+   BOUTONS D'ACTION DU LOGO (Apparence)
+   ==================================================== */
+.logo-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap; /* Permet à l'image de passer en dessous sur très petit écran */
+}
+
+.btn-delete-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #fee2e2; /* Rouge très clair */
+    color: #dc2626; /* Rouge texte */
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 0.65rem 1rem;
+    min-height: 42px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.86rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 0.65rem; /* Aligne avec la marge du btn-upload-pill si wrap */
+}
+
+@media (min-width: 480px) {
+    .btn-delete-pill {
+        margin-top: 0.65rem; /* Garde l'alignement */
+    }
+}
+
+.btn-delete-pill:hover {
+    background: #fecaca;
+    color: #b91c1c;
+}
+
+/* Ajustement pour mobile : les boutons prennent 100% de la largeur s'ils sont seuls */
+@media (max-width: 400px) {
+    .logo-row > div:first-child {
+        width: 100%;
+        margin-bottom: 1rem;
+    }
+    
+    .logo-row form {
+        width: 100%;
+    }
+    
+    .btn-upload-pill, .btn-delete-pill {
+        width: 100%;
+        margin-top: 0 !important;
+    }
+    
+    .logo-preview-circle {
+        margin: 0 auto;
+    }
+}
