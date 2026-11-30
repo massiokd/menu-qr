@@ -2160,3 +2160,52 @@ body[data-mode="dark"] .bottom-nav {
     color: var(--brand-color);
     background: var(--brand-light);
 }
+
+/* ====================================================
+   CORRECTION 1 : BOUTONS EN MODE SOMBRE
+   ==================================================== */
+
+/* Bouton "OK" à côté du prix */
+body[data-mode="dark"] .btn-save-price {
+    background: var(--brand-color) !important;
+    color: #ffffff !important;
+}
+body[data-mode="dark"] .btn-save-price:active {
+    background: var(--brand-hover) !important;
+}
+
+/* Bouton "Ajouter un plat dans..." en bas */
+body[data-mode="dark"] .btn-add-item {
+    background: var(--surface-muted) !important;
+    color: var(--text-dark) !important;
+    border-color: var(--border-light) !important;
+}
+body[data-mode="dark"] .btn-add-item:hover, 
+body[data-mode="dark"] .btn-add-item:active {
+    border-color: var(--brand-color) !important;
+    color: var(--brand-color) !important;
+    background: rgba(194, 65, 12, 0.1) !important;
+}
+
+/* Ajustement des champs de prix en mode sombre pour que ça soit plus joli */
+body[data-mode="dark"] .price-input-group {
+    background: #2c2c2c !important;
+    border-color: #3f3f46 !important;
+}
+body[data-mode="dark"] .price-input-group input {
+    color: #ffffff !important;
+}
+
+
+/* ====================================================
+   CORRECTION 2 : LE TOAST INVISIBLE QUI BLOQUE LES CLICS
+   ==================================================== */
+.toast {
+    /* Empêche l'élément invisible de bloquer les clics sur la barre de navigation */
+    pointer-events: none !important; 
+}
+
+.toast.show {
+    /* On autorise les clics uniquement quand le message est visible (optionnel) */
+    pointer-events: auto !important;
+}
