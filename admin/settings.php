@@ -492,7 +492,7 @@ $fonts = [
             </div>
             
             <h2 class="modal-title">Supprimer le logo ?</h2>
-            <p class="modal-message">Cette action supprimera définitivement votre logo de nos serveurs. Votre menu s'affichera sans image.</p>
+            <p class="modal-message">Cette action supprimera votre logo.</p>
             
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeDeleteLogoModal()">Annuler</button>

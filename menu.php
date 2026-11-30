@@ -479,7 +479,14 @@ $t = $ui_texts[$lang];
                     b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
                 }
             });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        // NOUVEAU : Scroll intelligent (ne remonte pas jusqu'au logo)
+            const stickyHeader = document.getElementById('stickyHeader');
+            if (stickyHeader) {
+                const headerPosition = stickyHeader.getBoundingClientRect().top + window.scrollY;
+                window.scrollTo({ top: headerPosition, behavior: 'smooth' });
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         }
 
         function filterMenu() {
