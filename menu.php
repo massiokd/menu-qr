@@ -479,14 +479,29 @@ $t = $ui_texts[$lang];
                     b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
                 }
             });
-                        // NOUVEAU : Scroll intelligent (ne remonte pas jusqu'au logo)
-            const stickyHeader = document.getElementById('stickyHeader');
-            if (stickyHeader) {
-                const headerPosition = stickyHeader.getBoundingClientRect().top + window.scrollY;
-                window.scrollTo({ top: headerPosition, behavior: 'smooth' });
-            } else {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
+            // NOUVEAU : Scroll intelligent (s'arrête en haut de la catégorie, pas au logo)
+            setTimeout(() => {
+                let targetElement;
+                
+                if (catId === 'tout') {
+                    // Si on clique sur "Tout", on cible le début du contenu
+                    targetElement = document.querySelector('.main-content');
+                } else {
+                    // Sinon, on cible la section de la catégorie cliquée
+                    targetElement = document.getElementById('cat-' + catId);
+                }
+
+                if (targetElement) {
+                    const stickyHeader = document.getElementById('stickyHeader');
+                    // On récupère la hauteur de la barre de recherche + onglets
+                    const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
+                    
+                    // On calcule la position exacte (Position de la catégorie - Hauteur du menu - 20px de marge)
+                    const targetPosition = targetElement.getBoundingClientRect().top + window.scrollY - stickyHeight - 20;
+                    
+                    window.scrollTo({ top: targetPosition, behavior: 'smooth' });
+                }
+            }, 50); // Le petit délai de 50ms laisse le temps à l'affichage de se mettre à jour
         }
 
         function filterMenu() {
