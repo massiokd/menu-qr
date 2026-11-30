@@ -23,7 +23,7 @@ $item = [
     'description_ar' => '',
     'nom_en' => '',
     'description_en' => '',
-    'tags' => '' // <-- Ajouté ici pour éviter les erreurs sur un nouveau plat
+    'tags' => ''
 ];
 
 if ($item_id) {
@@ -98,69 +98,67 @@ $categories = $stmtCat->fetchAll();
                 <textarea id="description" name="description" class="form-control" placeholder="Ingrédients, accompagnement..."><?= htmlspecialchars($item['description']) ?></textarea>
             </div>
 
-            <!-- TRADUCTIONS DU PLAT -->
-            <div style="background:var(--surface-muted); padding:1rem; border-radius:0.75rem; margin-top:1rem; margin-bottom:0.5rem;">
-                <p style="font-weight:800; font-size:0.9rem; margin-bottom:0.75rem; color:var(--brand-color);">Traductions (Optionnel)</p>
-                
-                <div class="field-group" style="margin-bottom:0.75rem;">
-                    <label class="field-label">Nom en Arabe (العربية)</label>
-                    <input type="text" name="nom_ar" class="form-control" value="<?= htmlspecialchars($item['nom_ar'] ?? '') ?>" placeholder="Ex: بيتزا مارغريتا">
-                </div>
-                <div class="field-group" style="margin-bottom:0.75rem;">
-                    <label class="field-label">Description en Arabe</label>
-                    <textarea name="description_ar" class="form-control" placeholder="وصف الطبق..."><?= htmlspecialchars($item['description_ar'] ?? '') ?></textarea>
-                </div>
+            <!-- SECTION PLIABLE : TRADUCTIONS -->
+            <details class="form-section">
+                <summary>Traductions (Optionnel)</summary>
+                <div class="section-content" style="background:#fff; padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
+                    
+                    <div class="field-group" style="margin-bottom:0.75rem;">
+                        <label class="field-label">Nom en Arabe (العربية)</label>
+                        <input type="text" name="nom_ar" class="form-control" value="<?= htmlspecialchars($item['nom_ar'] ?? '') ?>" placeholder="Ex: بيتزا مارغريتا">
+                    </div>
+                    <div class="field-group" style="margin-bottom:0.75rem;">
+                        <label class="field-label">Description en Arabe</label>
+                        <textarea name="description_ar" class="form-control" placeholder="وصف الطبق..."><?= htmlspecialchars($item['description_ar'] ?? '') ?></textarea>
+                    </div>
 
-                <div class="field-group" style="margin-bottom:0.75rem;">
-                    <label class="field-label">Nom en Anglais (English)</label>
-                    <input type="text" name="nom_en" class="form-control" value="<?= htmlspecialchars($item['nom_en'] ?? '') ?>" placeholder="Ex: Margherita Pizza">
+                    <div class="field-group" style="margin-bottom:0.75rem;">
+                        <label class="field-label">Nom en Anglais (English)</label>
+                        <input type="text" name="nom_en" class="form-control" value="<?= htmlspecialchars($item['nom_en'] ?? '') ?>" placeholder="Ex: Margherita Pizza">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Description en Anglais</label>
+                        <textarea name="description_en" class="form-control" placeholder="Dish description..."><?= htmlspecialchars($item['description_en'] ?? '') ?></textarea>
+                    </div>
                 </div>
-                <div class="field-group">
-                    <label class="field-label">Description en Anglais</label>
-                    <textarea name="description_en" class="form-control" placeholder="Dish description..."><?= htmlspecialchars($item['description_en'] ?? '') ?></textarea>
-                </div>
-            </div>
+            </details>
 
-            <!-- TAGS & BADGES (Design Pro) -->
-            <div style="background:var(--surface-muted); padding:1.25rem; border-radius:1rem; margin-top:1rem; border: 1px solid var(--border-light);">
-                <div style="margin-bottom:1rem;">
-                    <p style="font-weight:800; font-size:0.95rem; color:var(--text-dark); margin:0;">Caractéristiques du plat</p>
-                    <p style="font-size:0.75rem; color:var(--text-gray); margin:0;">Ajoutez des badges pour aider vos clients à choisir (Optionnel).</p>
-                </div>
-                
-                <?php 
-                // On récupère les tags existants du plat (sous forme de tableau)
-                $current_tags = !empty($item['tags']) ? explode(',', $item['tags']) : [];
-                
-                // Liste des badges disponibles avec leurs icônes FontAwesome
-                $available_tags = [
-                    'nouveau' => ['label' => 'Nouveau', 'icon' => 'fa-solid fa-star'],
-                    'best-seller' => ['label' => 'Best-seller', 'icon' => 'fa-solid fa-fire'],
-                    'epice' => ['label' => 'Épicé', 'icon' => 'fa-solid fa-pepper-hot'],
-                    'fait-maison' => ['label' => 'Fait maison', 'icon' => 'fa-solid fa-utensils'],
-                    'sans-gluten' => ['label' => 'Sans gluten', 'icon' => 'fa-solid fa-wheat-awn-circle-exclamation'],
-                    'vegetarien' => ['label' => 'Végétarien', 'icon' => 'fa-solid fa-leaf'],
-                    'sans-porc' => ['label' => 'Sans porc', 'icon' => 'fa-solid fa-ban'],
-                    'contient-fruits-a-coque' => ['label' => 'Fruits à coque', 'icon' => 'fa-solid fa-triangle-exclamation']
-                ];
-                ?>
-
-                <div class="tags-container">
-                    <?php foreach($available_tags as $key => $tag): 
-                        $is_checked = in_array($key, $current_tags);
+            <!-- SECTION PLIABLE : TAGS & BADGES -->
+            <details class="form-section">
+                <summary>Caractéristiques du plat (Badges)</summary>
+                <div class="section-content" style="background:#fff; padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
+                    <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.75rem;">Ajoutez des badges pour aider vos clients à choisir (Optionnel).</p>
+                    
+                    <?php 
+                    $current_tags = !empty($item['tags']) ? explode(',', $item['tags']) : [];
+                    
+                    $available_tags = [
+                        'nouveau' => ['label' => 'Nouveau', 'icon' => 'fa-solid fa-star'],
+                        'best-seller' => ['label' => 'Best-seller', 'icon' => 'fa-solid fa-fire'],
+                        'epice' => ['label' => 'Épicé', 'icon' => 'fa-solid fa-pepper-hot'],
+                        'fait-maison' => ['label' => 'Fait maison', 'icon' => 'fa-solid fa-utensils'],
+                        'sans-gluten' => ['label' => 'Sans gluten', 'icon' => 'fa-solid fa-wheat-awn-circle-exclamation'],
+                        'vegetarien' => ['label' => 'Végétarien', 'icon' => 'fa-solid fa-leaf'],
+                        'sans-porc' => ['label' => 'Sans porc', 'icon' => 'fa-solid fa-ban'],
+                        'contient-fruits-a-coque' => ['label' => 'Fruits à coque', 'icon' => 'fa-solid fa-triangle-exclamation']
+                    ];
                     ?>
-                        <div class="tag-checkbox-wrapper">
-                            <!-- L'input est caché visuellement grâce au CSS -->
-                            <input type="checkbox" id="tag-<?= $key ?>" name="tags[]" value="<?= $key ?>" <?= $is_checked ? 'checked' : '' ?>>
-                            <!-- Le label est ce que l'utilisateur voit et clique -->
-                            <label for="tag-<?= $key ?>" class="tag-pill">
-                                <i class="<?= $tag['icon'] ?>"></i>
-                                <?= $tag['label'] ?>
-                            </label>
-                        </div>
-                    <?php endforeach; ?>
+
+                    <div class="tags-container">
+                        <?php foreach($available_tags as $key => $tag): 
+                            $is_checked = in_array($key, $current_tags);
+                        ?>
+                            <div class="tag-checkbox-wrapper">
+                                <input type="checkbox" id="tag-<?= $key ?>" name="tags[]" value="<?= $key ?>" <?= $is_checked ? 'checked' : '' ?>>
+                                <label for="tag-<?= $key ?>" class="tag-pill">
+                                    <i class="<?= $tag['icon'] ?>"></i>
+                                    <?= $tag['label'] ?>
+                                </label>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
-            </div>
+            </details>
 
             <div class="field-group">
                 <label class="field-label" for="prix">Prix (DZD)</label>
@@ -174,13 +172,11 @@ $categories = $stmtCat->fetchAll();
                     <img id="image-preview" src="<?= htmlspecialchars($item['image_url'] ?: '') ?>" alt="Aperçu du plat" style="display: <?= !empty($item['image_url']) ? 'block' : 'none' ?>;">
                     <span id="no-image-text" class="image-preview-text" style="display: <?= !empty($item['image_url']) ? 'none' : 'inline' ?>;">Aucune image sélectionnée</span>
                     
-                    <!-- BOUTON SUPPRIMER L'IMAGE -->
                     <button type="button" id="btn-delete-img" onclick="deleteItemImage()" style="display: <?= !empty($item['image_url']) ? 'flex' : 'none' ?>; position: absolute; top: 10px; right: 10px; background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 10;" title="Supprimer la photo">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                     </button>
                 </div>
 
-                <!-- Champ caché pour indiquer au serveur de supprimer l'image -->
                 <input type="hidden" name="delete_image" id="delete_image_flag" value="0">
 
                 <div class="photo-action-center">
@@ -200,15 +196,11 @@ $categories = $stmtCat->fetchAll();
 
     <script>
         function deleteItemImage() {
-            // On cache l'image et on affiche le texte
             document.getElementById('image-preview').src = '';
             document.getElementById('image-preview').style.display = 'none';
             document.getElementById('no-image-text').style.display = 'inline';
             document.getElementById('btn-delete-img').style.display = 'none';
-            
-            // On dit au serveur de supprimer
             document.getElementById('delete_image_flag').value = '1';
-            // On vide l'input file au cas où
             document.querySelector('input[name="image_camera"]').value = '';
         }
         
