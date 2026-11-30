@@ -57,13 +57,32 @@ $resto = $stmt->fetch();
 
 if (!$resto) { showError("Ce menu n'existe pas, a été déplacé, ou l'abonnement du restaurant a expiré."); }
 
-// 1. Enregistrer le scan
-$stmtScan = $pdo->prepare("INSERT INTO menu_scans (restaurant_id) VALUES (?)");
-$stmtScan->execute([$resto['id']]);
+// ==========================================
+// NOUVEAU : COMPTEUR DE SCANS INTELLIGENT
+// ==========================================
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+$bot_keywords = ['bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'whatsapp', 'telegram', 'preview', 'discord', 'slack', 'skype', 'twitterbot', 'linkedinbot', 'pinterest', 'embedly', 'quora link preview', 'applebot', 'yahoo'];
+$is_bot = false;
+foreach ($bot_keywords as $bot) {
+    if (stripos($user_agent, $bot) !== false) { $is_bot = true; break; }
+}
+$scan_session_key = 'scanned_resto_' . $resto['id'];
+$time_now = time();
+$cooldown = 15 * 60;
+$already_scanned = false;
+if (isset($_SESSION[$scan_session_key]) && ($time_now - $_SESSION[$scan_session_key]) < $cooldown) { $already_scanned = true; }
 
-$stmtCount = $pdo->prepare("UPDATE restaurants SET scan_count = scan_count + 1 WHERE id = ?");
-$stmtCount->execute([$resto['id']]);
-$resto['scan_count']++; 
+if (!$is_bot && !$already_scanned) {
+    $stmtScan = $pdo->prepare("INSERT INTO menu_scans (restaurant_id) VALUES (?)");
+    $stmtScan->execute([$resto['id']]);
+    $stmtCount = $pdo->prepare("UPDATE restaurants SET scan_count = scan_count + 1 WHERE id = ?");
+    $stmtCount->execute([$resto['id']]);
+    $resto['scan_count']++; 
+    $_SESSION[$scan_session_key] = $time_now;
+}
 
 // 2. Récupérer les catégories
 $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? AND is_active = true ORDER BY ordre ASC");
@@ -89,20 +108,16 @@ foreach ($all_items as $item) {
 
 // --- DÉTECTION DES TRADUCTIONS ---
 $has_translations = false;
-// On vérifie le restaurant
 if (!empty($resto['nom_ar']) || !empty($resto['nom_en'])) $has_translations = true;
-// On vérifie les catégories (en ignorant les virtuelles)
 foreach ($categories as $cat) {
     if ($cat['id'] !== 'tout' && $cat['id'] !== 'promo') {
         if (!empty($cat['nom_ar']) || !empty($cat['nom_en'])) { $has_translations = true; break; }
     }
 }
-// On vérifie les items
 if (!$has_translations) {
     foreach ($all_items as $item) {
         if (!empty($item['nom_ar']) || !empty($item['nom_en']) || !empty($item['description_ar']) || !empty($item['description_en'])) {
-            $has_translations = true;
-            break;
+            $has_translations = true; break;
         }
     }
 }
@@ -127,7 +142,6 @@ $first_category_id = 'tout';
 date_default_timezone_set('Africa/Algiers');
 $current_day_en = strtolower(date('D')); 
 $current_time = date('H:i');
-
 $hours = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
 $has_hours = !empty($hours);
 $is_open = false;
@@ -135,15 +149,8 @@ $is_open = false;
 if ($has_hours && isset($hours[$current_day_en])) {
     $open_time = $hours[$current_day_en]['open'];
     $close_time = $hours[$current_day_en]['close'];
-    
-    if ($current_time >= $open_time && $current_time <= $close_time) {
-        $is_open = true;
-    }
-    elseif ($close_time < $open_time) {
-        if ($current_time >= $open_time || $current_time <= $close_time) {
-            $is_open = true;
-        }
-    }
+    if ($current_time >= $open_time && $current_time <= $close_time) { $is_open = true; }
+    elseif ($close_time < $open_time) { if ($current_time >= $open_time || $current_time <= $close_time) { $is_open = true; } }
 }
 
 $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
@@ -160,24 +167,9 @@ function __t($obj, $field, $lang) {
 }
 
 $ui_texts = [
-    'fr' => [
-        'open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat ou un ingrédient...', 
-        'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 
-        'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat ne correspond à votre recherche.', 
-        'see_all' => 'Voir tout le menu'
-    ],
-    'ar' => [
-        'open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث عن طبق أو مكون...', 
-        'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 
-        'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق تطابق بحثك.', 
-        'see_all' => 'عرض القائمة كاملة'
-    ],
-    'en' => [
-        'open' => 'Open', 'closed' => 'Closed', 'search' => 'Search for a dish or ingredient...', 
-        'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 
-        'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes match your search.', 
-        'see_all' => 'See full menu'
-    ]
+    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !'],
+    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!'],
+    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!']
 ];
 $t = $ui_texts[$lang];
 ?>
@@ -193,15 +185,16 @@ $t = $ui_texts[$lang];
 </head>
 <body data-theme="<?= htmlspecialchars($resto['theme'] ?? 'classique') ?>" data-font="<?= htmlspecialchars($resto['font_family'] ?? 'Plus Jakarta Sans') ?>">
 
-    <div class="bg-aurora">
-        <div class="blob blob-1"></div>
-        <div class="blob blob-2"></div>
-    </div>
+    <div class="bg-aurora"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
     <div class="noise-overlay"></div>
 
     <header class="header">
-        
-        <!-- SÉLECTEUR DE LANGUE : Affiché UNIQUEMENT si le resto a des traductions -->
+        <!-- BOUTON PARTAGER -->
+        <button type="button" class="share-btn" onclick="shareMenu()" aria-label="Partager">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+        </button>
+
+        <!-- SÉLECTEUR DE LANGUE -->
         <?php if ($has_translations): ?>
             <div class="lang-switcher">
                 <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>">FR</a>
@@ -283,18 +276,10 @@ $t = $ui_texts[$lang];
         <div class="category-tabs-wrapper" id="tabsWrapper">
             <div class="category-tabs">
                 <?php foreach ($categories as $cat): 
-                    if ($cat['id'] === 'tout') {
-                        $count = count($all_items);
-                    } else {
-                        $count = count($items_by_category[$cat['id']] ?? []);
-                    }
-                    
+                    if ($cat['id'] === 'tout') { $count = count($all_items); } else { $count = count($items_by_category[$cat['id']] ?? []); }
                     if ($count === 0) continue;
                 ?>
-                    <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" 
-                            data-id="<?= $cat['id'] ?>"
-                            onclick="switchTab('<?= $cat['id'] ?>')">
-                        
+                    <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
                         <?php if (!empty($cat['image_url'])): ?>
                             <div class="tab-img-wrapper">
                                 <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
@@ -310,7 +295,6 @@ $t = $ui_texts[$lang];
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>
-                        
                         <span class="tab-name"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></span>
                     </button>
                 <?php endforeach; ?>
@@ -325,97 +309,115 @@ $t = $ui_texts[$lang];
             <button onclick="clearSearch()" class="btn-clear-search"><?= $t['see_all'] ?></button>
         </div>
 
-        <?php foreach ($categories as $cat): 
-            if ($cat['id'] === 'tout') continue; 
-            
-            $items = $items_by_category[$cat['id']] ?? [];
-            if (empty($items)) continue;
-            
-            $is_active = ($first_category_id === 'tout' || $first_category_id == $cat['id']) ? 'active' : '';
-        ?>
-            <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
-                
-                <div class="category-header-row">
-                    <h2 class="category-title"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></h2>
-                    
-                    <div class="view-toggle-container">
-                        <button class="view-btn btn-list active" onclick="setViewMode('list')" aria-label="Vue Liste">
-                            <i class="fa-solid fa-list"></i>
-                        </button>
-                        <button class="view-btn btn-grid" onclick="setViewMode('grid')" aria-label="Vue Grille">
-                            <i class="fa-solid fa-table-cells-large"></i>
-                        </button>
+        <!-- NOUVEAU : ÉTAT VIDE SI AUCUN PLAT -->
+        <?php if (empty($all_items)): ?>
+            <div class="empty-menu-state">
+                <div class="empty-icon">👨‍🍳</div>
+                <h2><?= $t['empty_title'] ?></h2>
+                <p><?= $t['empty_desc'] ?></p>
+            </div>
+        <?php else: ?>
+
+            <?php foreach ($categories as $cat): 
+                if ($cat['id'] === 'tout') continue; 
+                $items = $items_by_category[$cat['id']] ?? [];
+                if (empty($items)) continue;
+                $is_active = ($first_category_id === 'tout' || $first_category_id == $cat['id']) ? 'active' : '';
+            ?>
+                <div id="cat-<?= $cat['id'] ?>" class="category-section <?= $is_active ?>">
+                    <div class="category-header-row">
+                        <h2 class="category-title"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></h2>
+                        <div class="view-toggle-container">
+                            <button class="view-btn btn-list active" onclick="setViewMode('list')"><i class="fa-solid fa-list"></i></button>
+                            <button class="view-btn btn-grid" onclick="setViewMode('grid')"><i class="fa-solid fa-table-cells-large"></i></button>
+                        </div>
                     </div>
-                </div>
 
-                <div class="items-list view-list">
-                    <?php foreach ($items as $item): ?>
-                        <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>">
-                            
-                            <?php if($item['image_url']): ?>
-                                <div class="item-image-container">
-                                    <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
-                                </div>
-                            <?php endif; ?>
-
-                            <div class="item-details">
+                    <div class="items-list view-list">
+                        <?php foreach ($items as $item): ?>
+                            <!-- NOUVEAU : data-attributes pour la modale -->
+                            <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>" 
+                                 onclick="openItemModal(this)"
+                                 data-name="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>"
+                                 data-desc="<?= htmlspecialchars(__t($item, 'description', $lang)) ?>"
+                                 data-img="<?= htmlspecialchars($item['image_url'] ?? '') ?>"
+                                 data-price="<?= number_format($item['prix'], 0, ',', ' ') ?>"
+                                 data-old-price="<?= !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] ? number_format($item['ancien_prix'], 0, ',', ' ') : '' ?>"
+                                 data-currency="<?= $t['currency'] ?>"
+                                 data-tags="<?= htmlspecialchars($item['tags'] ?? '') ?>"
+                                 data-available="<?= $item['disponible'] ? '1' : '0' ?>">
                                 
-                                <!-- REMPLACE À PARTIR D'ICI -->
-                                <h3 class="item-name"><?= htmlspecialchars(__t($item, 'nom', $lang)) ?></h3>
-                                
-                                <!-- AFFICHAGE DES BADGES -->
-                                <?php if (!empty($item['tags'])): 
-                                    $tags_array = explode(',', $item['tags']);
-                                    $tag_labels = [
-                                        'nouveau' => $lang === 'ar' ? 'جديد' : ($lang === 'en' ? 'New' : 'Nouveau'),
-                                        'best-seller' => $lang === 'ar' ? 'الأكثر مبيعاً' : ($lang === 'en' ? 'Best-seller' : 'Best-seller'),
-                                        'epice' => $lang === 'ar' ? 'حار' : ($lang === 'en' ? 'Spicy' : 'Épicé'),
-                                        'fait-maison' => $lang === 'ar' ? 'منزلي' : ($lang === 'en' ? 'Homemade' : 'Fait maison'),
-                                        'sans-gluten' => $lang === 'ar' ? 'بدون غلوتين' : ($lang === 'en' ? 'Gluten free' : 'Sans gluten'),
-                                        'vegetarien' => $lang === 'ar' ? 'نباتي' : ($lang === 'en' ? 'Vegetarian' : 'Végétarien'),
-                                        'sans-porc' => $lang === 'ar' ? 'بدون لحم خنزير' : ($lang === 'en' ? 'No pork' : 'Sans porc'),
-                                        'contient-fruits-a-coque' => $lang === 'ar' ? 'يحتوي على مكسرات' : ($lang === 'en' ? 'Contains nuts' : 'Fruits à coque')
-                                    ];
-                                ?>
-                                    <div class="item-tags-row">
-                                        <?php foreach($tags_array as $tag): 
-                                            if(isset($tag_labels[$tag])): ?>
-                                                <span class="item-tag tag-<?= $tag ?>"><?= $tag_labels[$tag] ?></span>
-                                            <?php endif; 
-                                        endforeach; ?>
+                                <?php if($item['image_url']): ?>
+                                    <div class="item-image-container">
+                                        <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
                                     </div>
                                 <?php endif; ?>
 
-                                <p class="item-desc"><?= htmlspecialchars(__t($item, 'description', $lang)) ?></p>
-                                <!-- JUSQU'ICI -->
-                                
-                                <div class="item-bottom">
-                                    <!-- ... le prix et les boutons ... -->
+                                <div class="item-details">
+                                    <h3 class="item-name"><?= htmlspecialchars(__t($item, 'nom', $lang)) ?></h3>
                                     
-                                    <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
-                                        <span class="item-price price-promo" dir="ltr">
-                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span>
-                                        </span>
-                                        <span class="old-price" dir="ltr">
-                                            <?= number_format($item['ancien_prix'], 0, ',', ' ') ?> <?= $t['currency'] ?>
-                                        </span>
-                                    <?php else: ?>
-                                        <span class="item-price" dir="ltr">
-                                            <?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span>
-                                        </span>
+                                    <?php if (!empty($item['tags'])): 
+                                        $tags_array = explode(',', $item['tags']);
+                                        $tag_labels = [
+                                            'nouveau' => $lang === 'ar' ? 'جديد' : ($lang === 'en' ? 'New' : 'Nouveau'),
+                                            'best-seller' => $lang === 'ar' ? 'الأكثر مبيعاً' : ($lang === 'en' ? 'Best-seller' : 'Best-seller'),
+                                            'epice' => $lang === 'ar' ? 'حار' : ($lang === 'en' ? 'Spicy' : 'Épicé'),
+                                            'fait-maison' => $lang === 'ar' ? 'منزلي' : ($lang === 'en' ? 'Homemade' : 'Fait maison'),
+                                            'sans-gluten' => $lang === 'ar' ? 'بدون غلوتين' : ($lang === 'en' ? 'Gluten free' : 'Sans gluten'),
+                                            'vegetarien' => $lang === 'ar' ? 'نباتي' : ($lang === 'en' ? 'Vegetarian' : 'Végétarien'),
+                                            'sans-porc' => $lang === 'ar' ? 'بدون لحم خنزير' : ($lang === 'en' ? 'No pork' : 'Sans porc'),
+                                            'contient-fruits-a-coque' => $lang === 'ar' ? 'يحتوي على مكسرات' : ($lang === 'en' ? 'Contains nuts' : 'Fruits à coque')
+                                        ];
+                                    ?>
+                                        <div class="item-tags-row">
+                                            <?php foreach($tags_array as $tag): if(isset($tag_labels[$tag])): ?>
+                                                <span class="item-tag tag-<?= $tag ?>"><?= $tag_labels[$tag] ?></span>
+                                            <?php endif; endforeach; ?>
+                                        </div>
                                     <?php endif; ?>
 
-                                    <?php if(!$item['disponible']): ?>
-                                        <span class="badge-out"><?= $t['out_of_stock'] ?></span>
-                                    <?php endif; ?>
+                                    <p class="item-desc"><?= htmlspecialchars(__t($item, 'description', $lang)) ?></p>
+                                    
+                                    <div class="item-bottom">
+                                        <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
+                                            <span class="item-price price-promo" dir="ltr">
+                                                <?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span>
+                                            </span>
+                                            <span class="old-price" dir="ltr"><?= number_format($item['ancien_prix'], 0, ',', ' ') ?> <?= $t['currency'] ?></span>
+                                        <?php else: ?>
+                                            <span class="item-price" dir="ltr"><?= number_format($item['prix'], 0, ',', ' ') ?> <span><?= $t['currency'] ?></span></span>
+                                        <?php endif; ?>
+                                        <?php if(!$item['disponible']): ?><span class="badge-out"><?= $t['out_of_stock'] ?></span><?php endif; ?>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
-            </div>
-        <?php endforeach; ?>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </main>
+
+    <!-- NOUVEAU : MODALE FICHE PLAT (BOTTOM SHEET) -->
+    <div id="item-modal" class="item-modal-overlay" onclick="closeItemModal(event)">
+        <div class="item-modal-content" onclick="event.stopPropagation()">
+            <button class="close-modal-btn" onclick="closeItemModal()">&times;</button>
+            <div class="modal-img-wrap">
+                <img id="modal-img" src="" alt="Plat">
+            </div>
+            <div class="modal-body">
+                <div class="modal-header-row">
+                    <h2 id="modal-name"></h2>
+                    <div class="modal-price-wrap">
+                        <span id="modal-price" class="modal-price"></span>
+                        <span id="modal-old-price" class="modal-old-price"></span>
+                    </div>
+                </div>
+                <div id="modal-tags-container" class="item-tags-row"></div>
+                <p id="modal-desc"></p>
+            </div>
+        </div>
+    </div>
 
     <footer class="footer">
         <p class="footer-text">Propulsé par <strong>FenneTech — Menu Digital</strong></p>
@@ -429,37 +431,95 @@ $t = $ui_texts[$lang];
     </button>
 
     <script>
+        let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
         let lastScrollState = false;
+
         window.addEventListener('scroll', function() {
             const header = document.getElementById('stickyHeader');
             const isScrolled = window.scrollY > 80;
-            
-            // On ne touche au DOM que si on change d'état (haut <-> bas)
             if (isScrolled !== lastScrollState) {
-                if (isScrolled) {
-                    header.classList.add('is-scrolled');
-                } else {
-                    header.classList.remove('is-scrolled');
-                }
+                if (isScrolled) { header.classList.add('is-scrolled'); } else { header.classList.remove('is-scrolled'); }
                 lastScrollState = isScrolled;
             }
         });
 
-        function togglePhoneMenu(e) {
-            e.stopPropagation();
-            const dropdown = document.getElementById('phoneDropdown');
-            dropdown.classList.toggle('show');
-        }
-        document.addEventListener('click', function() {
-            const dropdown = document.getElementById('phoneDropdown');
-            if (dropdown) dropdown.classList.remove('show');
-        });
+        function togglePhoneMenu(e) { e.stopPropagation(); document.getElementById('phoneDropdown').classList.toggle('show'); }
+        document.addEventListener('click', function() { const d = document.getElementById('phoneDropdown'); if (d) d.classList.remove('show'); });
 
+        // NOUVEAU : PARTAGER LE MENU
+        function shareMenu() {
+            const shareData = {
+                title: "<?= htmlspecialchars(__t($resto, 'nom', $lang)) ?>",
+                text: "<?= $t['share_text'] ?>",
+                url: window.location.href
+            };
+            if (navigator.share) {
+                navigator.share(shareData).catch(console.error);
+            } else {
+                navigator.clipboard.writeText(shareData.url).then(() => {
+                    alert("Lien copié dans le presse-papiers !");
+                }).catch(() => alert("Impossible de copier le lien."));
+            }
+        }
+
+        // NOUVEAU : OUVRIR LA FICHE PLAT
+        function openItemModal(el) {
+            const name = el.getAttribute('data-name');
+            const desc = el.getAttribute('data-desc');
+            const img = el.getAttribute('data-img');
+            const price = el.getAttribute('data-price');
+            const oldPrice = el.getAttribute('data-old-price');
+            const currency = el.getAttribute('data-currency');
+            const tags = el.getAttribute('data-tags');
+            
+            document.getElementById('modal-name').innerText = name;
+            document.getElementById('modal-desc').innerText = desc || "Aucune description fournie.";
+            
+            const modalImg = document.getElementById('modal-img');
+            if (img && img !== '') {
+                modalImg.src = img + '?width=800';
+                modalImg.parentElement.style.display = 'block';
+            } else {
+                modalImg.parentElement.style.display = 'none';
+            }
+            
+            document.getElementById('modal-price').innerHTML = price + ' <span style="font-size:0.8rem;opacity:0.8;">' + currency + '</span>';
+            const modalOldPrice = document.getElementById('modal-old-price');
+            if (oldPrice) {
+                modalOldPrice.innerText = oldPrice + ' ' + currency;
+                modalOldPrice.style.display = 'inline';
+            } else {
+                modalOldPrice.style.display = 'none';
+            }
+            
+            const tagsContainer = document.getElementById('modal-tags-container');
+            tagsContainer.innerHTML = '';
+            if (tags) {
+                const tagMap = {
+                    'nouveau': 'Nouveau', 'best-seller': 'Best-seller', 'epice': 'Épicé',
+                    'fait-maison': 'Fait maison', 'sans-gluten': 'Sans gluten',
+                    'vegetarien': 'Végétarien', 'sans-porc': 'Sans porc', 'contient-fruits-a-coque': 'Fruits à coque'
+                };
+                tags.split(',').forEach(t => {
+                    if(tagMap[t]) tagsContainer.innerHTML += `<span class="item-tag tag-${t}">${tagMap[t]}</span>`;
+                });
+            }
+            
+            document.getElementById('item-modal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeItemModal(e) {
+            if (e && e.target !== e.currentTarget && !e.target.classList.contains('close-modal-btn')) return;
+            document.getElementById('item-modal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // RESTE DU CODE EXISTANT (Vues, switchTab, filter, etc.)
         function setViewMode(mode) {
             const lists = document.querySelectorAll('.items-list');
             const allBtnsList = document.querySelectorAll('.btn-list');
             const allBtnsGrid = document.querySelectorAll('.btn-grid');
-
             if (mode === 'grid') {
                 lists.forEach(l => { l.classList.remove('view-list'); l.classList.add('view-grid'); });
                 allBtnsGrid.forEach(b => b.classList.add('active'));
@@ -481,26 +541,18 @@ $t = $ui_texts[$lang];
         function switchTab(catId) {
             currentCategoryId = catId;
             const searchInput = document.getElementById('clientSearch');
-            if (searchInput.value.trim() !== '') {
-                searchInput.value = '';
-                document.getElementById('clearBtn').style.display = 'none';
-            }
+            if (searchInput.value.trim() !== '') { searchInput.value = ''; document.getElementById('clearBtn').style.display = 'none'; }
             document.getElementById('tabsWrapper').style.display = 'block';
             document.getElementById('noResultMsg').style.display = 'none';
 
             document.querySelectorAll('.category-section').forEach(sec => {
                 sec.classList.remove('active');
                 sec.style.display = ''; 
-                sec.querySelectorAll('.menu-card').forEach(item => {
-                    item.style.display = 'flex'; 
-                    item.classList.add('active');
-                });
+                sec.querySelectorAll('.menu-card').forEach(item => { item.style.display = 'flex'; item.classList.add('active'); });
             });
 
             if (catId === 'tout') {
-                document.querySelectorAll('.category-section').forEach(sec => {
-                    sec.classList.add('active');
-                });
+                document.querySelectorAll('.category-section').forEach(sec => sec.classList.add('active'));
             } else {
                 const target = document.getElementById('cat-' + catId);
                 if(target) target.classList.add('active');
@@ -508,34 +560,18 @@ $t = $ui_texts[$lang];
 
             document.querySelectorAll('.tab-btn').forEach(b => {
                 b.classList.remove('active');
-                if (b.getAttribute('data-id') == catId) {
-                    b.classList.add('active');
-                    b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-                }
+                if (b.getAttribute('data-id') == catId) { b.classList.add('active'); b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
             });
-            // NOUVEAU : Scroll intelligent (s'arrête en haut de la catégorie, pas au logo)
+            
             setTimeout(() => {
-                let targetElement;
-                
-                if (catId === 'tout') {
-                    // Si on clique sur "Tout", on cible le début du contenu
-                    targetElement = document.querySelector('.main-content');
-                } else {
-                    // Sinon, on cible la section de la catégorie cliquée
-                    targetElement = document.getElementById('cat-' + catId);
-                }
-
+                let targetElement = catId === 'tout' ? document.querySelector('.main-content') : document.getElementById('cat-' + catId);
                 if (targetElement) {
                     const stickyHeader = document.getElementById('stickyHeader');
-                    // On récupère la hauteur de la barre de recherche + onglets
                     const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
-                    
-                    // On calcule la position exacte (Position de la catégorie - Hauteur du menu - 20px de marge)
                     const targetPosition = targetElement.getBoundingClientRect().top + window.scrollY - stickyHeight - 20;
-                    
                     window.scrollTo({ top: targetPosition, behavior: 'smooth' });
                 }
-            }, 50); // Le petit délai de 50ms laisse le temps à l'affichage de se mettre à jour
+            }, 50);
         }
 
         function filterMenu() {
@@ -544,58 +580,31 @@ $t = $ui_texts[$lang];
             const tabsWrapper = document.getElementById('tabsWrapper');
             const sections = document.querySelectorAll('.category-section');
             const noResultMsg = document.getElementById('noResultMsg');
-            
             clearBtn.style.display = query.length > 0 ? 'flex' : 'none';
-
-            if (query === '') {
-                switchTab(currentCategoryId);
-                return;
-            }
-
+            if (query === '') { switchTab(currentCategoryId); return; }
             tabsWrapper.style.display = 'none';
             let hasResults = false;
-
             sections.forEach(sec => {
                 let sectionHasVisibleItem = false;
                 const items = sec.querySelectorAll('.menu-card');
-                
                 items.forEach(item => {
                     const name = item.querySelector('.item-name').textContent.toLowerCase();
                     const desc = item.querySelector('.item-desc').textContent.toLowerCase();
-                    
                     if (name.includes(query) || desc.includes(query)) {
-                        item.style.display = 'flex';
-                        item.classList.add('active'); 
-                        sectionHasVisibleItem = true;
-                        hasResults = true;
-                    } else {
-                        item.style.display = 'none';
-                    }
+                        item.style.display = 'flex'; item.classList.add('active'); sectionHasVisibleItem = true; hasResults = true;
+                    } else { item.style.display = 'none'; }
                 });
-
-                if (sectionHasVisibleItem) {
-                    sec.style.display = 'block'; 
-                    sec.classList.remove('active'); 
-                } else {
-                    sec.style.display = 'none';
-                    sec.classList.remove('active');
-                }
+                if (sectionHasVisibleItem) { sec.style.display = 'block'; sec.classList.remove('active'); } else { sec.style.display = 'none'; sec.classList.remove('active'); }
             });
-
             noResultMsg.style.display = hasResults ? 'none' : 'block';
         }
 
-        function clearSearch() {
-            document.getElementById('clientSearch').value = '';
-            filterMenu();
-        }
-
+        function clearSearch() { document.getElementById('clientSearch').value = ''; filterMenu(); }
         document.querySelectorAll('.category-section.active .reveal').forEach(el => el.classList.add('active'));
 
         const backToTopBtn = document.getElementById("backToTop");
         window.addEventListener("scroll", () => {
-            if (window.scrollY > 300) { backToTopBtn.classList.add("show"); } 
-            else { backToTopBtn.classList.remove("show"); }
+            if (window.scrollY > 300) { backToTopBtn.classList.add("show"); } else { backToTopBtn.classList.remove("show"); }
         });
         backToTopBtn.addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); });
     </script>
