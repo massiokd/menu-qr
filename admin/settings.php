@@ -255,12 +255,19 @@ $fonts = [
                             <h2>Logo</h2>
                             <p>Affiché en tête de votre menu client.</p>
                         </div>
-                        <form action="../actions/update_logo.php" method="POST" enctype="multipart/form-data">
-                            <label class="btn-upload-pill">
+                        <form action="../actions/update_logo.php" method="POST" enctype="multipart/form-data" style="display:inline-block;">
+                            <label class="btn-upload-pill" style="margin-top:0.5rem;">
                                 Changer le logo
                                 <input type="file" name="logo" accept="image/*" style="display:none;" onchange="this.form.submit()">
                             </label>
                         </form>
+
+                        <!-- BOUTON SUPPRIMER LE LOGO -->
+                        <?php if (!empty($resto['logo_url'])): ?>
+                            <form action="../actions/delete_logo.php" method="POST" style="display:inline-block; margin-left:0.5rem;" onsubmit="return confirm('Supprimer votre logo ?');">
+                                <button type="submit" class="btn-logout" style="background:#fee2e2; border:none; cursor:pointer; padding:0.6rem 1rem; border-radius:999px; font-size:0.8rem; font-weight:700;">Supprimer le logo</button>
+                            </form>
+                        <?php endif; ?>
                     </div>
                     <?php if (!empty($resto['logo_url'])): ?>
                         <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="logo-preview-circle">

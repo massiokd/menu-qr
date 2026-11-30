@@ -1,0 +1,24 @@
+<?php
+session_name('FENNEC_GERANT');
+session_start();
+require '../config/db.php';
+require 'upload_helper.php';
+
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $pdo = getDB();
+    $resto_id = $_SESSION['restaurant_id'];
+
+    $stmt = $pdo->prepare("SELECT logo_url FROM restaurants WHERE id = ?");
+    $stmt->execute([$resto_id]);
+    $logo = $stmt->fetchColumn();
+
+    if ($logo) {
+        deleteFromSupabase($logo);
+        $stmtUpdate = $pdo->prepare("UPDATE restaurants SET logo_url = NULL WHERE id = ?");
+        $stmtUpdate->execute([$resto_id]);
+    }
+}
+header('Location: ../admin/settings.php?tab=branding');
+exit;

@@ -28,8 +28,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $description_en = empty($description_en) ? null : trim($description_en);
 
     $image_url = $existing_image; 
+    $delete_image = $_POST['delete_image'] ?? 0;
 
-    // Gestion de l'upload
+    // Si le gérant a cliqué sur la corbeille
+    if ($delete_image == 1) {
+        if (!empty($existing_image)) {
+            deleteFromSupabase($existing_image); // On supprime de Supabase
+        }
+        $image_url = null;
+    }
+
+    // Gestion de l'upload (si une nouvelle image est choisie)
     $fileToUpload = null;
     if (isset($_FILES['image_camera']) && $_FILES['image_camera']['size'] > 0) {
         $fileToUpload = $_FILES['image_camera'];
@@ -40,7 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fileToUpload) {
         $new_url = uploadToSupabase($fileToUpload, 'plat');
         if ($new_url) {
-            if (!empty($existing_image)) {
+            // Si on upload une nouvelle image, on supprime l'ancienne si elle existe encore
+            if (!empty($existing_image) && $delete_image == 0) {
                 deleteFromSupabase($existing_image);
             }
             $image_url = $new_url;

@@ -128,10 +128,18 @@ $categories = $stmtCat->fetchAll();
             <div class="field-group">
                 <span class="field-label">Photo</span>
 
-                <div class="image-preview-box">
+                <div class="image-preview-box" style="position: relative;">
                     <img id="image-preview" src="<?= htmlspecialchars($item['image_url'] ?: '') ?>" alt="Aperçu du plat" style="display: <?= !empty($item['image_url']) ? 'block' : 'none' ?>;">
                     <span id="no-image-text" class="image-preview-text" style="display: <?= !empty($item['image_url']) ? 'none' : 'inline' ?>;">Aucune image sélectionnée</span>
+                    
+                    <!-- BOUTON SUPPRIMER L'IMAGE -->
+                    <button type="button" id="btn-delete-img" onclick="deleteItemImage()" style="display: <?= !empty($item['image_url']) ? 'flex' : 'none' ?>; position: absolute; top: 10px; right: 10px; background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 10;" title="Supprimer la photo">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
                 </div>
+
+                <!-- Champ caché pour indiquer au serveur de supprimer l'image -->
+                <input type="hidden" name="delete_image" id="delete_image_flag" value="0">
 
                 <div class="photo-action-center">
                     <label class="btn-upload-pill" style="margin-top:0;">
@@ -149,6 +157,19 @@ $categories = $stmtCat->fetchAll();
     </main>
 
     <script>
+                function deleteItemImage() {
+            // On cache l'image et on affiche le texte
+            document.getElementById('image-preview').src = '';
+            document.getElementById('image-preview').style.display = 'none';
+            document.getElementById('no-image-text').style.display = 'inline';
+            document.getElementById('btn-delete-img').style.display = 'none';
+            
+            // On dit au serveur de supprimer
+            document.getElementById('delete_image_flag').value = '1';
+            // On vide l'input file au cas où
+            document.querySelector('input[name="image_camera"]').value = '';
+        }
+        
         function previewImage(event) {
             const file = event.target.files[0];
             if (!file) return;
