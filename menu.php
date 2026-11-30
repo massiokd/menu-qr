@@ -400,14 +400,19 @@ $t = $ui_texts[$lang];
     </button>
 
     <script>
-        let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
-
+        let lastScrollState = false;
         window.addEventListener('scroll', function() {
             const header = document.getElementById('stickyHeader');
-            if (window.scrollY > 80) {
-                header.classList.add('is-scrolled');
-            } else {
-                header.classList.remove('is-scrolled');
+            const isScrolled = window.scrollY > 80;
+            
+            // On ne touche au DOM que si on change d'état (haut <-> bas)
+            if (isScrolled !== lastScrollState) {
+                if (isScrolled) {
+                    header.classList.add('is-scrolled');
+                } else {
+                    header.classList.remove('is-scrolled');
+                }
+                lastScrollState = isScrolled;
             }
         });
 

@@ -70,12 +70,22 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .client-search button { background: var(--card); border: 1px solid var(--border); border-radius: 50%; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--gray); cursor: pointer; flex-shrink: 0; }
 
 /* ONGLETS CATÉGORIES */
-.category-tabs-wrapper { max-width: 32rem; margin: 0 auto; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); }
+.category-tabs-wrapper { 
+    max-width: 32rem; 
+    margin: 0 auto; 
+    overflow-x: auto; 
+    scrollbar-width: none; 
+    -webkit-overflow-scrolling: touch; 
+    scroll-snap-type: x proximity; 
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); 
+    mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); 
+    transition: none !important; /* <--- AJOUTE CECI */
+}
 .category-tabs-wrapper::-webkit-scrollbar { display: none; }
 .category-tabs { display: flex; gap: 0.4rem; padding: .4rem 1rem .75rem; width: max-content; align-items: flex-start; }
 
 /* LE BOUTON CATÉGORIE (Taille fixe) */
-.tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center;    transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
+.tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center;   transition: background-color 0.2s, color 0.2s, border-color 0.2s !important;  }
 .tab-img-wrapper { width: 55px; height: 55px; border-radius: 50%; overflow: hidden; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; flex-shrink: 0; }
 .tab-btn.active .tab-img-wrapper { border-color: var(--brand); transform: scale(1.05); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
 .tab-img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
@@ -167,8 +177,12 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 }
 
 /* ====================================================
-   CORRECTION DU SCROLL DES CATÉGORIES (Ce bloc est crucial)
+   EFFET AU SCROLL (Images disparaissent, boutons pilules)
    ==================================================== */
+.sticky-container.is-scrolled .category-tabs-wrapper {
+    scroll-snap-type: none !important; /* On désactive l'alignement auto */
+}
+
 .sticky-container.is-scrolled .tab-btn { 
     width: auto !important; 
     min-width: auto !important; 
@@ -177,11 +191,12 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     background: var(--card) !important; 
     border: 1px solid var(--border) !important; 
     border-radius: 999px !important; 
-    padding: 0.6rem 1.2rem !important; /* Plus d'espace pour le confort */
+    padding: 0.4rem 1rem !important; 
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important; 
     gap: 0.5rem !important; 
     height: auto !important;
-    transition: none !important;
+    transition: none !important; /* Changement instantané, pas d'animation */
+    scroll-snap-align: none !important;
 }
 
 .sticky-container.is-scrolled .tab-btn.active { 
@@ -198,7 +213,7 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     display: block; 
     width: auto !important; 
     -webkit-line-clamp: initial !important; 
-    font-size: 0.85rem !important; /* LA TAILLE EST CORRIGÉE ICI */
+    font-size: 0.85rem !important; 
     font-weight: 700 !important;
 }
 
