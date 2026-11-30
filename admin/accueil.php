@@ -156,6 +156,10 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-ghost-icon" title="Voir le menu client" aria-label="Voir le menu client">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             </a>
+                        <!-- Bouton Mode Sombre -->
+            <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
+                <!-- L'icône changera automatiquement via le JS -->
+            </button>
             <a href="../logout.php" class="btn-logout">Déconnexion</a>
         </div>
     </header>
@@ -267,6 +271,37 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
                 });
             }
         });
+
+                function applyTheme() {
+            const isDark = localStorage.getItem('admin_theme') === 'dark';
+            const btn = document.getElementById('theme-toggle-btn');
+            
+            if (isDark) {
+                document.body.setAttribute('data-mode', 'dark');
+                if (btn) {
+                    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'; // Icône Soleil
+                }
+            } else {
+                document.body.removeAttribute('data-mode');
+                if (btn) {
+                    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>'; // Icône Lune
+                }
+            }
+        }
+
+        function toggleDarkMode() {
+            const isDark = localStorage.getItem('admin_theme') === 'dark';
+            if (isDark) {
+                localStorage.setItem('admin_theme', 'light');
+            } else {
+                localStorage.setItem('admin_theme', 'dark');
+            }
+            applyTheme();
+        }
+
+        // Appliquer le thème au chargement et à chaque navigation Turbo
+        document.addEventListener("DOMContentLoaded", applyTheme);
+        document.addEventListener("turbo:load", applyTheme);
     </script>
 </body>
 </html>
