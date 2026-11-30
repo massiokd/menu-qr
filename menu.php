@@ -319,10 +319,10 @@ $t = $ui_texts[$lang];
     </div>
 
     <main class="main-content">
-        <div id="noResultMsg" style="display:none; text-align:center; padding:3rem 1rem; color:var(--gray);">
-            <p style="font-size:3rem; margin-bottom:1rem;">🦊</p>
-            <p style="font-weight:600; font-size:1.1rem;"><?= $t['no_result'] ?></p>
-            <button onclick="clearSearch()" style="margin-top:1rem; background:var(--brand); color:white; border:none; padding:0.6rem 1.2rem; border-radius:0.5rem; font-weight:bold; cursor:pointer;"><?= $t['see_all'] ?></button>
+        <div id="noResultMsg" class="no-result-container">
+            <p class="no-result-icon">🦊</p>
+            <p class="no-result-text"><?= $t['no_result'] ?></p>
+            <button onclick="clearSearch()" class="btn-clear-search"><?= $t['see_all'] ?></button>
         </div>
 
         <?php foreach ($categories as $cat): 
@@ -418,9 +418,9 @@ $t = $ui_texts[$lang];
     </main>
 
     <footer class="footer">
-        <p style="margin-bottom: 0.75rem;">Propulsé par <strong>FenneTech — Menu Digital</strong></p>
-        <a href="https://fennetech.com/" target="_blank" style="display: inline-block; transition: opacity 0.3s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">
-            <img src="assets/images/FenneTechLogo.png" alt="FenneTech" style="height: 40px; width: auto; display: block; margin: 0 auto;">
+        <p class="footer-text">Propulsé par <strong>FenneTech — Menu Digital</strong></p>
+        <a href="https://fennetech.com/" target="_blank" class="footer-logo-link">
+            <img src="assets/images/FenneTechLogo.png" alt="FenneTech" class="footer-logo">
         </a>
     </footer>
 

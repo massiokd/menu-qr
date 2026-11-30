@@ -361,3 +361,62 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     font-size: 0.6rem;
     padding: 0.15rem 0.4rem;
 }
+
+/* ====================================================
+   NETTOYAGE DES STYLES INLINE (NoResult & Footer)
+   ==================================================== */
+
+/* Message "Aucun résultat" */
+.no-result-container {
+    display: none;
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--gray);
+}
+
+.no-result-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+}
+
+.no-result-text {
+    font-weight: 600;
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+}
+
+.btn-clear-search {
+    background: var(--brand);
+    color: white;
+    border: none;
+    padding: 0.6rem 1.2rem;
+    border-radius: 0.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.btn-clear-search:hover {
+    opacity: 0.9;
+}
+
+/* Footer */
+.footer-text {
+    margin-bottom: 0.75rem;
+}
+
+.footer-logo-link {
+    display: inline-block;
+    transition: opacity 0.3s ease;
+}
+
+.footer-logo-link:hover {
+    opacity: 0.7; /* Remplace le onmouseover="this.style.opacity='0.7'" */
+}
+
+.footer-logo {
+    height: 40px;
+    width: auto;
+    display: block;
+    margin: 0 auto;
+}
