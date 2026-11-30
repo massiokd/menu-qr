@@ -359,9 +359,38 @@ $t = $ui_texts[$lang];
                             <?php endif; ?>
 
                             <div class="item-details">
+                                
+                                <!-- REMPLACE À PARTIR D'ICI -->
                                 <h3 class="item-name"><?= htmlspecialchars(__t($item, 'nom', $lang)) ?></h3>
+                                
+                                <!-- AFFICHAGE DES BADGES -->
+                                <?php if (!empty($item['tags'])): 
+                                    $tags_array = explode(',', $item['tags']);
+                                    $tag_labels = [
+                                        'nouveau' => $lang === 'ar' ? 'جديد' : ($lang === 'en' ? 'New' : 'Nouveau'),
+                                        'best-seller' => $lang === 'ar' ? 'الأكثر مبيعاً' : ($lang === 'en' ? 'Best-seller' : 'Best-seller'),
+                                        'epice' => $lang === 'ar' ? 'حار' : ($lang === 'en' ? 'Spicy' : 'Épicé'),
+                                        'fait-maison' => $lang === 'ar' ? 'منزلي' : ($lang === 'en' ? 'Homemade' : 'Fait maison'),
+                                        'sans-gluten' => $lang === 'ar' ? 'بدون غلوتين' : ($lang === 'en' ? 'Gluten free' : 'Sans gluten'),
+                                        'vegetarien' => $lang === 'ar' ? 'نباتي' : ($lang === 'en' ? 'Vegetarian' : 'Végétarien'),
+                                        'sans-porc' => $lang === 'ar' ? 'بدون لحم خنزير' : ($lang === 'en' ? 'No pork' : 'Sans porc'),
+                                        'contient-fruits-a-coque' => $lang === 'ar' ? 'يحتوي على مكسرات' : ($lang === 'en' ? 'Contains nuts' : 'Fruits à coque')
+                                    ];
+                                ?>
+                                    <div class="item-tags-row">
+                                        <?php foreach($tags_array as $tag): 
+                                            if(isset($tag_labels[$tag])): ?>
+                                                <span class="item-tag tag-<?= $tag ?>"><?= $tag_labels[$tag] ?></span>
+                                            <?php endif; 
+                                        endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+
                                 <p class="item-desc"><?= htmlspecialchars(__t($item, 'description', $lang)) ?></p>
+                                <!-- JUSQU'ICI -->
+                                
                                 <div class="item-bottom">
+                                    <!-- ... le prix et les boutons ... -->
                                     
                                     <?php if (!empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix']): ?>
                                         <span class="item-price price-promo" dir="ltr">

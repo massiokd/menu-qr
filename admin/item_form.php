@@ -22,7 +22,8 @@ $item = [
     'nom_ar' => '',
     'description_ar' => '',
     'nom_en' => '',
-    'description_en' => ''
+    'description_en' => '',
+    'tags' => '' // <-- Ajouté ici pour éviter les erreurs sur un nouveau plat
 ];
 
 if ($item_id) {
@@ -97,7 +98,7 @@ $categories = $stmtCat->fetchAll();
                 <textarea id="description" name="description" class="form-control" placeholder="Ingrédients, accompagnement..."><?= htmlspecialchars($item['description']) ?></textarea>
             </div>
 
-            <!-- NOUVEAU : TRADUCTIONS DU PLAT -->
+            <!-- TRADUCTIONS DU PLAT -->
             <div style="background:var(--surface-muted); padding:1rem; border-radius:0.75rem; margin-top:1rem; margin-bottom:0.5rem;">
                 <p style="font-weight:800; font-size:0.9rem; margin-bottom:0.75rem; color:var(--brand-color);">Traductions (Optionnel)</p>
                 
@@ -117,6 +118,47 @@ $categories = $stmtCat->fetchAll();
                 <div class="field-group">
                     <label class="field-label">Description en Anglais</label>
                     <textarea name="description_en" class="form-control" placeholder="Dish description..."><?= htmlspecialchars($item['description_en'] ?? '') ?></textarea>
+                </div>
+            </div>
+
+            <!-- TAGS & BADGES (Design Pro) -->
+            <div style="background:var(--surface-muted); padding:1.25rem; border-radius:1rem; margin-top:1rem; border: 1px solid var(--border-light);">
+                <div style="margin-bottom:1rem;">
+                    <p style="font-weight:800; font-size:0.95rem; color:var(--text-dark); margin:0;">Caractéristiques du plat</p>
+                    <p style="font-size:0.75rem; color:var(--text-gray); margin:0;">Ajoutez des badges pour aider vos clients à choisir (Optionnel).</p>
+                </div>
+                
+                <?php 
+                // On récupère les tags existants du plat (sous forme de tableau)
+                $current_tags = !empty($item['tags']) ? explode(',', $item['tags']) : [];
+                
+                // Liste des badges disponibles avec leurs icônes FontAwesome
+                $available_tags = [
+                    'nouveau' => ['label' => 'Nouveau', 'icon' => 'fa-solid fa-star'],
+                    'best-seller' => ['label' => 'Best-seller', 'icon' => 'fa-solid fa-fire'],
+                    'epice' => ['label' => 'Épicé', 'icon' => 'fa-solid fa-pepper-hot'],
+                    'fait-maison' => ['label' => 'Fait maison', 'icon' => 'fa-solid fa-utensils'],
+                    'sans-gluten' => ['label' => 'Sans gluten', 'icon' => 'fa-solid fa-wheat-awn-circle-exclamation'],
+                    'vegetarien' => ['label' => 'Végétarien', 'icon' => 'fa-solid fa-leaf'],
+                    'sans-porc' => ['label' => 'Sans porc', 'icon' => 'fa-solid fa-ban'],
+                    'contient-fruits-a-coque' => ['label' => 'Fruits à coque', 'icon' => 'fa-solid fa-triangle-exclamation']
+                ];
+                ?>
+
+                <div class="tags-container">
+                    <?php foreach($available_tags as $key => $tag): 
+                        $is_checked = in_array($key, $current_tags);
+                    ?>
+                        <div class="tag-checkbox-wrapper">
+                            <!-- L'input est caché visuellement grâce au CSS -->
+                            <input type="checkbox" id="tag-<?= $key ?>" name="tags[]" value="<?= $key ?>" <?= $is_checked ? 'checked' : '' ?>>
+                            <!-- Le label est ce que l'utilisateur voit et clique -->
+                            <label for="tag-<?= $key ?>" class="tag-pill">
+                                <i class="<?= $tag['icon'] ?>"></i>
+                                <?= $tag['label'] ?>
+                            </label>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
 
@@ -157,7 +199,7 @@ $categories = $stmtCat->fetchAll();
     </main>
 
     <script>
-                function deleteItemImage() {
+        function deleteItemImage() {
             // On cache l'image et on affiche le texte
             document.getElementById('image-preview').src = '';
             document.getElementById('image-preview').style.display = 'none';

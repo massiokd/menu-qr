@@ -321,3 +321,43 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     margin-right: 0;
     margin-left: 0.5rem;
 }
+/* ====================================================
+   BADGES & TAGS DES PLATS
+   ==================================================== */
+.item-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.6rem;
+}
+
+.item-tag {
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.4rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+/* Couleurs spécifiques pour chaque tag */
+.tag-nouveau { background: #e0f2fe; color: #0369a1; }
+.tag-best-seller { background: #ffedd5; color: #c2410c; }
+.tag-epice { background: #fee2e2; color: #b91c1c; }
+.tag-fait-maison { background: #d1fae5; color: #047857; }
+.tag-sans-gluten { background: #fef3c7; color: #b45309; }
+.tag-vegetarien { background: #dcfce7; color: #15803d; }
+.tag-sans-porc { background: #f3f4f6; color: #4b5563; }
+.tag-contient-fruits-a-coque { background: #fef9c3; color: #854d0e; }
+
+/* En mode grille, on cache les descriptions mais on garde les tags */
+.items-list.view-grid .item-tags-row {
+    margin-bottom: 0.4rem;
+}
+.items-list.view-grid .item-tag {
+    font-size: 0.6rem;
+    padding: 0.15rem 0.4rem;
+}

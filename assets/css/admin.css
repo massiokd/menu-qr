@@ -2034,3 +2034,57 @@ textarea.form-control {
         margin: 0 auto;
     }
 }
+/* ====================================================
+   DESIGN DES BADGES / TAGS (Formulaire Plat)
+   ==================================================== */
+.tags-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.tag-checkbox-wrapper input[type="checkbox"] {
+    display: none; /* On cache la case à cocher moche */
+}
+
+.tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.9rem;
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-gray);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    user-select: none;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+}
+
+.tag-pill i {
+    font-size: 0.85rem;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+/* Effet au survol */
+.tag-pill:hover {
+    border-color: var(--brand-color);
+    color: var(--brand-color);
+    background: var(--brand-light);
+}
+
+/* QUAND LA CASE EST COCHÉE (Le bouton devient plein) */
+.tag-checkbox-wrapper input[type="checkbox"]:checked + .tag-pill {
+    background: var(--brand-color);
+    border-color: var(--brand-color);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(194, 65, 12, 0.3);
+}
+
+.tag-checkbox-wrapper input[type="checkbox"]:checked + .tag-pill i {
+    opacity: 1; /* L'icône redevient bien blanche */
+}

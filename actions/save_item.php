@@ -21,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom_en = $_POST['nom_en'] ?? null;
     $description_en = $_POST['description_en'] ?? null;
 
+        $tags = isset($_POST['tags']) ? implode(',', $_POST['tags']) : null;
     // On nettoie pour mettre NULL si c'est vide (plus propre en BDD)
     $nom_ar = empty($nom_ar) ? null : trim($nom_ar);
     $description_ar = empty($description_ar) ? null : trim($description_ar);
@@ -79,11 +80,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nouvel_ancien_prix = null;
         }
 
-        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=?, nom_en=?, description_en=? WHERE id=?");
-        $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $item_id]);
+        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=?, nom_en=?, description_en=?, tags=? WHERE id=?");
+        $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags, $item_id]);
     } else {
-        $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar, nom_en, description_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en]);
+        $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar, nom_en, description_en, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags]);
     }
 }
 
