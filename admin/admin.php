@@ -311,7 +311,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Image (Optionnel)</label>
                     <div id="edit-cat-existing-img-box" style="display:none; position:relative; margin-bottom:0.5rem; width:fit-content;">
-                        <img id="edit-cat-existing-img" src="" style="height:80px; border-radius:0.5rem; object-fit:cover;">
+                        <img id="edit-cat-existing-img" src="" style="width: 80px; height: 80px; border-radius:0.5rem; object-fit:cover;">
                         <button type="button" onclick="deleteCatImage()" style="position:absolute; top:-5px; right:-5px; background:#ef4444; color:#fff; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:12px; box-shadow:0 2px 5px rgba(0,0,0,0.3);"><i class="fa-solid fa-xmark"></i></button>
                     </div>
 
@@ -320,7 +320,8 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                             <i class="fa-solid fa-camera" style="margin-bottom:0.5rem; color:var(--text-gray);"></i>
                             <span>Choisir une nouvelle image</span>
                         </div>
-                        <img id="edit-cat-preview" class="upload-preview-img" style="display:none;" alt="Aperçu">
+                        <img id="edit-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 150px; object-fit: contain; border-radius: 0.5rem; background: var(--surface-muted);" alt="Aperçu">
+
                         <input type="file" id="edit-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
                     </div>
                     <input type="hidden" name="delete_image" id="edit-cat-delete-flag" value="0">
@@ -584,11 +585,33 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
     function previewCategoryImage(input, placeholderId, previewId) {
         if (input.files && input.files[0]) {
+            
+            // 1. Vérification de sécurité : est-ce bien une image ?
+            if (!input.files[0].type.startsWith('image/')) {
+                alert("Veuillez sélectionner un fichier image valide (JPG, PNG, WEBP, etc.).");
+                input.value = ''; // On vide l'input
+                return;
+            }
+
             const reader = new FileReader();
             reader.onload = function(e) {
-                document.getElementById(previewId).src = e.target.result;
-                document.getElementById(previewId).style.display = 'block';
+                const imgPreview = document.getElementById(previewId);
+                
+                // 2. On applique l'image et on force le redimensionnement
+                imgPreview.src = e.target.result;
+                imgPreview.style.display = 'block';
+                imgPreview.style.width = '100%';         // Prend toute la largeur dispo
+                imgPreview.style.maxHeight = '150px';    // Mais ne dépasse pas 150px de haut
+                imgPreview.style.objectFit = 'contain';  // Garde les proportions sans couper
+                imgPreview.style.borderRadius = '0.5rem';
+                imgPreview.style.background = 'var(--surface-muted)';
+                imgPreview.style.border = '1px solid var(--border-light)';
+                imgPreview.style.padding = '0.5rem';
+                
+                // 3. On cache le texte "Cliquez pour choisir une image"
                 document.getElementById(placeholderId).style.display = 'none';
+                
+                // 4. On cache l'ancienne image (si on est en train de modifier une catégorie)
                 const existingBox = document.getElementById('edit-cat-existing-img-box');
                 if (existingBox) existingBox.style.display = 'none';
             }

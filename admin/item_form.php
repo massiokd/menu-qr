@@ -150,7 +150,7 @@ $categories = $stmtCat->fetchAll();
 
             <div class="field-group">
                 <label class="field-label" for="prix">Prix (DZD)</label>
-                <input type="number" id="prix" name="prix" class="form-control" value="<?= htmlspecialchars($item['prix']) ?>" required placeholder="Ex. : 800" step="50" inputmode="numeric">
+                <input type="number" id="prix" name="prix" class="form-control" value="<?= htmlspecialchars($item['prix']) ?>" required placeholder="Ex. : 800" min="0" step="1" inputmode="numeric">
             </div>
 
             <div class="field-group">
@@ -178,7 +178,9 @@ $categories = $stmtCat->fetchAll();
                 <input type="hidden" name="existing_image" value="<?= htmlspecialchars($item['image_url']) ?>">
             </div>
 
-            <button type="submit" class="btn-primary btn-block">Enregistrer le plat</button>
+            <button type="submit" class="btn-primary btn-block">
+    <?= $item_id ? 'Enregistrer les modifications' : 'Enregistrer le plat' ?>
+</button>
         </form>
     </div>
 

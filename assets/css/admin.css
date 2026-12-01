@@ -2892,3 +2892,48 @@ input:checked + .slider:before { transform: translateX(18px); }
     max-width: 44rem; /* Environ 700px */
     margin: 0 auto;
 }
+/* Correction du menu Kebab coupé */
+.items-list-container {
+    overflow: visible !important; /* Laisse le menu dépasser */
+    border-radius: 1rem;
+}
+
+/* On répare les coins arrondis de la liste */
+.item-compact-row:first-child { border-radius: 1rem 1rem 0 0; }
+.item-compact-row:last-child { border-radius: 0 0 1rem 1rem; border-bottom: none; }
+
+/* On s'assure que le menu passe au-dessus de tout */
+.kebab-dropdown {
+    z-index: 999 !important;
+}
+
+/* Boutons plus gros sur mobile */
+@media (max-width: 767px) {
+    .btn-kebab {
+        width: 44px !important;
+        height: 44px !important;
+        font-size: 1.4rem !important;
+    }
+    
+    .switch {
+        width: 46px !important;
+        height: 26px !important;
+    }
+    
+    .slider:before {
+        height: 20px !important;
+        width: 20px !important;
+        left: 3px !important;
+        bottom: 3px !important;
+    }
+    
+    input:checked + .slider:before {
+        transform: translateX(20px) !important;
+    }
+
+    /* Agrandir les boutons d'action du menu Kebab */
+    .kebab-dropdown a {
+        padding: 0.85rem 1rem !important;
+        font-size: 1rem !important;
+    }
+}
