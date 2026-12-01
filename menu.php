@@ -435,10 +435,24 @@ $t = $ui_texts[$lang];
         let lastScrollState = false;
 
         window.addEventListener('scroll', function() {
-            const header = document.getElementById('stickyHeader');
-            const isScrolled = window.scrollY > 80;
+            const stickyHeader = document.getElementById('stickyHeader');
+            const mainHeader = document.querySelector('.header'); // Le haut avec le logo et les infos
+            
+            if (!mainHeader || !stickyHeader) return;
+
+            // On récupère la hauteur réelle du header (logo, nom, statut, réseaux...)
+            const headerHeight = mainHeader.offsetHeight;
+            
+            // On active la réduction SEULEMENT quand on a scrollé au-delà du header
+            // (On met -10 pour déclencher pile quand la barre arrive en haut)
+            const isScrolled = window.scrollY >= (headerHeight - 10); 
+            
             if (isScrolled !== lastScrollState) {
-                if (isScrolled) { header.classList.add('is-scrolled'); } else { header.classList.remove('is-scrolled'); }
+                if (isScrolled) { 
+                    stickyHeader.classList.add('is-scrolled'); 
+                } else { 
+                    stickyHeader.classList.remove('is-scrolled'); 
+                }
                 lastScrollState = isScrolled;
             }
         });
