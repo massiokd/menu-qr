@@ -67,9 +67,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     
-    <!-- LA LIGNE MANQUANTE POUR LES ICÔNES -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
@@ -79,17 +77,31 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
 
     <header class="admin-header">
         <div class="header-brand">
-            <?php if ($tab !== 'index'): ?>
-                <a href="settings.php" class="btn-back-pill" style="margin-right:0.75rem;"><i class="fa-solid fa-arrow-left"></i></a>
-            <?php endif; ?>
             <span class="header-eyebrow"><?= htmlspecialchars($resto['nom']) ?></span>
             <h1><?= $tab === 'index' ? 'Paramètres' : 'Modifier' ?></h1>
         </div>
+        
         <div class="header-actions">
+            <!-- Mode Sombre -->
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Mode sombre" id="theme-toggle-btn"></button>
-            <a href="../logout.php" class="btn-logout">Déconnexion</a>
+            
+            <!-- Bouton Retour (visible uniquement sur les sous-pages) -->
+            <?php if ($tab !== 'index'): ?>
+                <a href="settings.php" class="btn-ghost-icon" style="background: var(--brand-color); color: #fff; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-left: 0.5rem;" title="Retour aux paramètres">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+            <?php endif; ?>
         </div>
     </header>
+
+    <!-- NAVIGATION (Barre supérieure sur desktop, Bottom Nav sur mobile) -->
+    <nav class="admin-tabs" aria-label="Navigation principale">
+        <a href="accueil.php">Accueil</a>
+        <a href="admin.php">Gérer le Menu</a>
+        <a href="stats.php">Statistiques</a>
+        <a href="settings.php" class="active">Paramètres</a>
+        <a href="subscription.php">Abonnement</a>
+    </nav>
 
     <main class="container">
 
@@ -102,7 +114,6 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
             <div class="settings-profile-card" style="flex-direction: column; align-items: stretch; gap: 0;">
                 
                 <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
-                    <!-- LOGO OU INITIALES -->
                     <?php if (!empty($resto['logo_url'])): ?>
                         <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="settings-avatar" style="object-fit: cover;">
                     <?php else: ?>
@@ -170,6 +181,13 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     <div class="settings-item-icon"><i class="fa-regular fa-lightbulb"></i></div>
                     <span class="settings-item-text">Boîte à idées (Support)</span>
                     <i class="fa-solid fa-chevron-right settings-arrow"></i>
+                </a>
+            </div>
+
+            <!-- BOUTON DÉCONNEXION TOUT EN BAS -->
+            <div style="margin-top: 2rem; margin-bottom: 2rem; padding: 0 0.5rem;">
+                <a href="../logout.php" style="display: flex; align-items: center; justify-content: center; width: 100%; padding: 1rem; border-radius: 1rem; background: #fee2e2; color: #dc2626; font-weight: 700; text-decoration: none; border: 1px solid #fecaca; transition: background 0.2s;">
+                    <i class="fa-solid fa-arrow-right-from-bracket" style="margin-right: 0.5rem;"></i> Déconnexion
                 </a>
             </div>
         <?php endif; ?>
