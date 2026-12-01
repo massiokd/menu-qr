@@ -2831,3 +2831,64 @@ input:checked + .slider:before { transform: translateX(18px); }
 .search-bar-container {
     margin-top: 0.5rem;
 }
+
+/* ====================================================
+   CORRECTION FINALE DU CENTRAGE (À AJOUTER À LA FIN)
+   ==================================================== */
+
+/* 1. On s'assure que le layout principal prend toute la largeur */
+.app-layout {
+    display: flex;
+    width: 100%;
+    max-width: 100vw;
+}
+
+/* 2. La colonne de gauche prend l'espace et CENTRE son contenu */
+.menu-editor-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center; /* <--- C'EST ÇA QUI CENTRE TOUT */
+    padding: 0 1rem 5rem 1rem;
+}
+
+/* 3. On limite la largeur des blocs pour qu'ils ne s'étirent pas à l'infini */
+.admin-sticky-container,
+.menu-list-container,
+.onboarding-card,
+.no-results {
+    width: 100%;
+    max-width: 44rem; /* Environ 700px, parfait pour lire confortablement */
+    margin: 0 auto;
+}
+
+/* 4. On s'assure que l'aperçu de droite ne bouge pas et ne rétrécit pas */
+.menu-preview-col {
+    width: 450px;
+    flex-shrink: 0; 
+}
+/* ====================================================
+   LAYOUT SANS PREVIEW (PLEINE LARGEUR)
+   ==================================================== */
+.app-layout {
+    display: flex;
+    width: 100%;
+}
+
+.menu-editor-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 1rem 5rem 1rem;
+    width: 100%;
+}
+
+.admin-sticky-container,
+.menu-list-container,
+.onboarding-card,
+.no-results {
+    width: 100%;
+    max-width: 44rem; /* Environ 700px */
+    margin: 0 auto;
+}

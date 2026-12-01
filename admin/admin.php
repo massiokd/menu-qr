@@ -103,10 +103,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         <a href="subscription.php">Abonnement</a>
     </nav>
 
-    <!-- LAYOUT SPLIT SCREEN (Mobile: 1 colonne, Desktop: 2 colonnes) -->
+    <!-- LAYOUT (Une seule colonne centrée) -->
     <div class="app-layout">
         
-        <!-- COLONNE GAUCHE : GESTION DU MENU -->
+        <!-- COLONNE PRINCIPALE : GESTION DU MENU -->
         <main class="menu-editor-col">
             
             <!-- CHECKLIST ONBOARDING -->
@@ -135,7 +135,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
-
 
                 <div class="search-bar-container">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
@@ -253,18 +252,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <?php endforeach; ?>
             </div>
         </main>
-
-        <!-- COLONNE DROITE : PREVIEW (Uniquement sur Desktop) -->
-        <aside class="menu-preview-col">
-            <div class="preview-header">
-                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-                <span class="preview-url"><?= $base_url ?>/menu.php?slug=<?= $resto['slug'] ?></span>
-            </div>
-            <div class="preview-device">
-                <iframe src="<?= htmlspecialchars($menu_url) ?>&preview=1" id="menuPreviewIframe" frameborder="0"></iframe>
-            </div>
-            <p class="preview-hint"><i class="fa-solid fa-circle-info"></i> Aperçu en direct du menu client</p>
-        </aside>
     </div>
 
     <!-- ========================================== -->
@@ -460,7 +447,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 .then(data => {
                     if (data.success) {
                         inputEl.setAttribute('data-old-price', newPrice);
-                        refreshPreview(); // RAFRAICHIT L'APERÇU
                         showToast('Prix enregistré', true, () => {
                             inputEl.value = oldPrice;
                             inputEl.setAttribute('data-old-price', oldPrice);
@@ -484,7 +470,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    refreshPreview(); // RAFRAICHIT L'APERÇU
                     const row = checkboxEl.closest('.item-compact-row');
                     const statusText = row.querySelector('.item-status-text');
                     if (data.new_status) {
@@ -704,20 +689,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         applyTheme();
     }
     
-    // ON FUSIONNE LE TURBO LOAD POUR INCLURE LE RAFRAICHISSEMENT DE L'APERÇU
-    document.addEventListener("turbo:load", function() {
-        applyTheme();
-        refreshPreview(); // Recharge l'aperçu après un ajout/suppression/modif
-    });
-
-    // FONCTION POUR RAFRAICHIR L'APERÇU EN DIRECT
-    function refreshPreview() {
-        const iframe = document.getElementById('menuPreviewIframe');
-        if (iframe) {
-            // On recharge l'iframe pour voir les changements
-            iframe.contentWindow.location.reload();
-        }
-    }
+    document.addEventListener("turbo:load", applyTheme);
 </script>
 </body>
 </html>
