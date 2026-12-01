@@ -430,7 +430,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     let priceSaveTimeout;
     let lastUndoData = null;
 
-    // 1. HEADER INTELLIGENT (LOGIQUE EXACTE DU MENU)
+    // ==========================================
+    // 1. HEADER INTELLIGENT (LOGIQUE EXACTE MENU)
+    // ==========================================
     let lastScrollState = false;
     let isProgrammaticScroll = false; // Le verrou
 
@@ -439,14 +441,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
         const stickyHeader = document.getElementById('smartSticky');
         const mainHeader = document.getElementById('smartHeader'); 
+        const mainNav = document.querySelector('.admin-tabs'); // La barre Accueil/Gérer/...
         
         if (!mainHeader || !stickyHeader) return;
 
-        // On calcule la hauteur du header (logo, nom, boutons)
-        const headerHeight = mainHeader.offsetHeight;
-        
-        // On active le mode texte SEULEMENT quand le header est complètement sorti de l'écran
-        const isScrolled = window.scrollY >= (headerHeight - 20); 
+        // On calcule la hauteur du header + la nav pour savoir quand tout a disparu
+        let totalHeaderHeight = mainHeader.offsetHeight;
+        if (mainNav) totalHeaderHeight += mainNav.offsetHeight;
+
+        // On active le mode texte quand on a scrollé au-delà du header + nav
+        const isScrolled = window.scrollY >= (totalHeaderHeight - 20); 
         
         if (isScrolled !== lastScrollState) {
             if (isScrolled) { 
@@ -457,6 +461,57 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             lastScrollState = isScrolled;
         }
     });
+
+    // ==========================================
+    // 2. CHANGEMENT DE CATÉGORIE (Avec le verrou)
+    // ==========================================
+    function switchTab(catId) {
+        currentCategoryId = catId;
+        document.getElementById('searchInput').value = '';
+        document.getElementById('clearSearchBtn').style.display = 'none';
+        
+        document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
+        const targetElement = document.getElementById('cat-' + catId);
+        if (targetElement) targetElement.classList.add('active-category');
+        
+        document.querySelectorAll('.admin-tab-btn').forEach(b => {
+            b.classList.remove('active');
+            if (b.getAttribute('data-id') == catId) {
+                b.classList.add('active');
+                // On centre le bouton dans la barre horizontale
+                b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
+        });
+
+        // --- LE VERROU OPTIMISÉ ---
+        isProgrammaticScroll = true;
+        const stickyHeader = document.getElementById('smartSticky');
+        
+        // On force le mode image pendant l'animation
+        if (stickyHeader) stickyHeader.classList.remove('is-scrolled');
+        lastScrollState = false;
+
+        setTimeout(() => {
+            if (targetElement) {
+                const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
+                
+                // Calcul de la position avec un offset de 15px pour que ce soit joli
+                const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
+                const targetPosition = elementPosition - stickyHeight - 15;
+                
+                window.scrollTo({
+                    top: targetPosition,
+                    behavior: 'smooth'
+                });
+            }
+
+            // On libère le verrou après 1000ms (le temps que l'animation smooth finisse)
+            clearTimeout(window._adminScrollLockTimer);
+            window._adminScrollLockTimer = setTimeout(() => {
+                isProgrammaticScroll = false;
+            }, 1000);
+        }, 50);
+    }
 
     // 2. AUTO-SAVE DU PRIX
     function autoSavePrice(itemId, inputEl) {
