@@ -136,18 +136,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     </div>
                 <?php endif; ?>
 
-                <!-- Barre d'actions (Filtre Épuisés) -->
-                <div class="quick-actions-bar">
-                    <button type="button" class="btn-filter-out" onclick="toggleOutOfStock()">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Épuisés (<?= $items_out_of_stock ?>)
-                    </button>
-                </div>
-                    <?php if ($items_out_of_stock > 0): ?>
-                        <button type="button" class="btn-restock-all" onclick="restockAll()">
-                            <i class="fa-solid fa-arrows-rotate"></i> Tout remettre dispo
-                        </button>
-                    <?php endif; ?>
-                </div>
 
                 <div class="search-bar-container">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
