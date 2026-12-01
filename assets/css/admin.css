@@ -216,24 +216,6 @@ html[data-theme="dark"] .admin-tabs a.active { background: var(--brand-color); c
 }
 html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0.94); }
 
-/* En mode texte (au scroll) */
-.admin-sticky-container.is-scrolled { padding-top: 0.5rem; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
-.admin-sticky-container.is-scrolled .catalog-toolbar { display: none; }
-.admin-sticky-container.is-scrolled .admin-tab-btn {
-    flex-direction: row; width: auto; padding: 0.4rem 0.8rem !important;
-    background: var(--surface) !important; border: 1px solid var(--border-light) !important;
-    border-radius: 999px !important; height: 36px; gap: 0.4rem;
-}
-.admin-sticky-container.is-scrolled .admin-tab-img-wrapper { display: none !important; }
-.admin-sticky-container.is-scrolled .admin-tab-name {
-    font-size: 0.8rem; color: var(--text-dark); -webkit-line-clamp: 1; margin-bottom: 0;
-}
-.admin-sticky-container.is-scrolled .admin-tab-btn.active {
-    background: var(--brand-color) !important; border-color: var(--brand-color) !important;
-}
-.admin-sticky-container.is-scrolled .admin-tab-btn.active .admin-tab-name { color: #fff; }
-.admin-sticky-container.is-scrolled .search-bar-container { margin-bottom: 0.4rem; min-height: 40px; }
-
 /* Barre de recherche */
 .admin-alerts { max-width: 34rem; margin: 0 auto 0.55rem; padding: 0 1rem; }
 .alert-banner { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 0.75rem; font-size: 0.82rem; font-weight: 600; }

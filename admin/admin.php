@@ -433,42 +433,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     let lastUndoData = null;
 
     // ==========================================
-    // 1. SCROLL INTELLIGENT (Image -> Texte)
-    // ==========================================
-    let lastScrollState = false;
-    let isProgrammaticScroll = false; // Le verrou
-
-    window.addEventListener('scroll', function() {
-        if (isProgrammaticScroll) return;
-
-        const stickyContainer = document.getElementById('smartSticky');
-        if (!stickyContainer) return;
-
-        const topPosition = stickyContainer.getBoundingClientRect().top;
-        
-        // --- SYSTÈME ANTI-FLICKER (Hystérésis) ---
-        let isScrolled;
-        if (lastScrollState) {
-            // Si on est DÉJÀ en mode texte, on reste en texte tant que top <= 1
-            isScrolled = topPosition <= 1;
-        } else {
-            // Si on est en mode image, il faut scroller un peu plus bas (top <= -5) pour passer en texte
-            // Ça évite que ça bascule dès qu'on touche le haut
-            isScrolled = topPosition <= -5; 
-        }
-
-        if (isScrolled !== lastScrollState) {
-            if (isScrolled) { 
-                stickyContainer.classList.add('is-scrolled'); 
-            } else { 
-                stickyContainer.classList.remove('is-scrolled'); 
-            }
-            lastScrollState = isScrolled;
-        }
-    });
-
-    // ==========================================
-    // 2. CHANGEMENT DE CATÉGORIE (UNIQUE)
+    // 1. CHANGEMENT DE CATÉGORIE (Simple et fluide)
     // ==========================================
     function switchTab(catId) {
         currentCategoryId = catId;
@@ -487,44 +452,24 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             }
         });
 
-        // --- LE VERROU ANTI-MODE TEXTE ---
-        isProgrammaticScroll = true;
-        const stickyContainer = document.getElementById('smartSticky');
-        
-        // On force le mode image pendant l'animation
-        if (stickyContainer) stickyContainer.classList.remove('is-scrolled');
-        lastScrollState = false;
-
+        // On scrolle simplement vers la catégorie
         setTimeout(() => {
             if (targetElement) {
+                const stickyContainer = document.getElementById('smartSticky');
                 const stickyHeight = stickyContainer ? stickyContainer.offsetHeight : 0;
                 const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
                 
-                // On scrolle vers la catégorie (le -10 laisse un petit espace au-dessus)
                 window.scrollTo({
                     top: elementPosition - stickyHeight - 10,
                     behavior: 'smooth'
                 });
             }
-
-            // On libère le verrou après 800ms (le temps que l'animation se termine)
-            clearTimeout(window._adminScrollLockTimer);
-            window._adminScrollLockTimer = setTimeout(() => {
-                isProgrammaticScroll = false;
-                
-                // On vérifie l'état final pour éviter tout bug visuel
-                if (stickyContainer) {
-                    const isScrolled = stickyContainer.getBoundingClientRect().top <= 1;
-                    if (isScrolled) {
-                        stickyContainer.classList.add('is-scrolled');
-                        lastScrollState = true;
-                    }
-                }
-            }, 800);
         }, 50);
     }
 
-    // 3. AUTO-SAVE DU PRIX
+    // ==========================================
+    // 2. AUTO-SAVE DU PRIX
+    // ==========================================
     function autoSavePrice(itemId, inputEl) {
         const newPrice = inputEl.value;
         const oldPrice = inputEl.getAttribute('data-old-price');
@@ -555,7 +500,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }, 800);
     }
 
-    // 4. TOGGLE DISPO (Switch)
+    // ==========================================
+    // 3. TOGGLE DISPO (Switch)
+    // ==========================================
     function toggleDispoSwitch(itemId, checkboxEl) {
         const formData = new FormData();
         formData.append('action', 'toggle_dispo');
@@ -580,7 +527,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             });
     }
 
-    // 5. MENU KEBAB (...)
+    // ==========================================
+    // 4. MENU KEBAB (...)
+    // ==========================================
     function toggleKebab(e, btn) {
         e.stopPropagation(); 
         const dropdown = btn.nextElementSibling;
@@ -595,7 +544,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }
     });
 
-    // 6. TOAST
+    // ==========================================
+    // 5. TOAST (Notifications)
+    // ==========================================
     function showToast(message, allowUndo = false, undoCallback = null) {
         const toast = document.getElementById('toast');
         const msgSpan = document.getElementById('toastMessage');
@@ -623,7 +574,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         if (lastUndoData) { lastUndoData(); showToast('Annulé'); }
     }
 
-    // 7. GESTION DES CATÉGORIES & MODALES
+    // ==========================================
+    // 6. GESTION DES CATÉGORIES & MODALES
+    // ==========================================
     function openAddCategoryModal() {
         document.getElementById('add-category-modal').classList.add('active');
         document.getElementById('add-cat-image').value = '';
@@ -671,6 +624,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
     function closeDuplicateModal() { document.getElementById('duplicate-modal').classList.remove('active'); }
 
+    // ==========================================
+    // 7. PREVISUALISATION IMAGE CATÉGORIE
+    // ==========================================
     function previewCategoryImage(input, placeholderId, previewId) {
         if (input.files && input.files[0]) {
             const file = input.files[0];
@@ -726,7 +682,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }
     }
 
+    // ==========================================
     // 8. RECHERCHE & FILTRES
+    // ==========================================
     function filterItems() {
         const query = document.getElementById('searchInput').value.toLowerCase().trim();
         document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
@@ -772,7 +730,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
     function showOnboarding() { document.getElementById('onboarding-modal').classList.add('active'); }
 
-    // 9. PWA
+    // ==========================================
+    // 9. PWA (Progressive Web App)
+    // ==========================================
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPrompt = e;
@@ -803,7 +763,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         localStorage.setItem('pwa_dismissed', Date.now());
     };
 
-    // 10. THEME (Dark Mode)
+    // ==========================================
+    // 10. THEME (Mode Sombre)
+    // ==========================================
     function applyTheme() {
         const isDark = localStorage.getItem('admin_theme') === 'dark';
         const btn = document.getElementById('theme-toggle-btn');
@@ -823,7 +785,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     
     document.addEventListener("turbo:load", applyTheme);
 
-    // 11. MODALE PLAT (TURBO)
+    // ==========================================
+    // 11. MODALE PLAT (Turbo Frame)
+    // ==========================================
     document.addEventListener("turbo:frame-load", (e) => {
         if (e.target.id === "item-form-frame") {
             document.getElementById("item-modal").classList.add("active");
