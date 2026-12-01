@@ -75,7 +75,7 @@ $cooldown = 15 * 60;
 $already_scanned = false;
 if (isset($_SESSION[$scan_session_key]) && ($time_now - $_SESSION[$scan_session_key]) < $cooldown) { $already_scanned = true; }
 
-if (!$is_bot && !$already_scanned) {
+if (!$is_bot && !$already_scanned && !isset($_GET['preview'])) {
     $stmtScan = $pdo->prepare("INSERT INTO menu_scans (restaurant_id) VALUES (?)");
     $stmtScan->execute([$resto['id']]);
     $stmtCount = $pdo->prepare("UPDATE restaurants SET scan_count = scan_count + 1 WHERE id = ?");

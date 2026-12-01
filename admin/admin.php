@@ -261,7 +261,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <span class="preview-url"><?= $base_url ?>/menu.php?slug=<?= $resto['slug'] ?></span>
             </div>
             <div class="preview-device">
-                <iframe src="<?= htmlspecialchars($menu_url) ?>" id="menuPreviewIframe" frameborder="0"></iframe>
+                <iframe src="<?= htmlspecialchars($menu_url) ?>&preview=1" id="menuPreviewIframe" frameborder="0"></iframe>
             </div>
             <p class="preview-hint"><i class="fa-solid fa-circle-info"></i> Aperçu en direct du menu client</p>
         </aside>
@@ -419,308 +419,305 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         </div>
     </div>
 
-    <script>
-        let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
-        let deferredPrompt;
-        let priceSaveTimeout;
-        let lastUndoData = null;
+<script>
+    let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
+    let deferredPrompt;
+    let priceSaveTimeout;
+    let lastUndoData = null;
 
-        // 1. HEADER INTELLIGENT (Cache au scroll)
-        let lastScrollTop = 0;
-        const header = document.getElementById('smartHeader');
-        const sticky = document.getElementById('smartSticky');
-        
-        window.addEventListener('scroll', () => {
-            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-            if (scrollTop > lastScrollTop && scrollTop > 100) {
-                header.classList.add('header-hidden');
-                sticky.classList.add('sticky-hidden');
-            } else {
-                header.classList.remove('header-hidden');
-                sticky.classList.remove('sticky-hidden');
-            }
-            lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
-        });
-
-        // 2. AUTO-SAVE DU PRIX
-        function autoSavePrice(itemId, inputEl) {
-            const newPrice = inputEl.value;
-            const oldPrice = inputEl.getAttribute('data-old-price');
-            if (newPrice === oldPrice) return; 
-
-            clearTimeout(priceSaveTimeout);
-            priceSaveTimeout = setTimeout(() => {
-                const formData = new FormData();
-                formData.append('action', 'update_prix');
-                formData.append('item_id', itemId);
-                formData.append('prix', newPrice);
-
-                fetch('../actions/update_item.php', { method: 'POST', body: formData })
-                    .then(res => res.json())
-                    .then(data => {
-                        if (data.success) {
-                            inputEl.setAttribute('data-old-price', newPrice);
-                            showToast('Prix enregistré', true, () => {
-                                inputEl.value = oldPrice;
-                                inputEl.setAttribute('data-old-price', oldPrice);
-                                autoSavePrice(itemId, inputEl);
-                            });
-                        } else {
-                            showToast('Erreur de sauvegarde');
-                        }
-                    })
-                    .catch(() => showToast('Erreur réseau'));
-            }, 800);
+    // 1. HEADER INTELLIGENT (Cache au scroll)
+    let lastScrollTop = 0;
+    const header = document.getElementById('smartHeader');
+    const sticky = document.getElementById('smartSticky');
+    
+    window.addEventListener('scroll', () => {
+        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        if (scrollTop > lastScrollTop && scrollTop > 100) {
+            header.classList.add('header-hidden');
+            sticky.classList.add('sticky-hidden');
+        } else {
+            header.classList.remove('header-hidden');
+            sticky.classList.remove('sticky-hidden');
         }
+        lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
+    });
 
-        // 3. TOGGLE DISPO (Switch)
-        function toggleDispoSwitch(itemId, checkboxEl) {
+    // 2. AUTO-SAVE DU PRIX
+    function autoSavePrice(itemId, inputEl) {
+        const newPrice = inputEl.value;
+        const oldPrice = inputEl.getAttribute('data-old-price');
+        if (newPrice === oldPrice) return; 
+
+        clearTimeout(priceSaveTimeout);
+        priceSaveTimeout = setTimeout(() => {
             const formData = new FormData();
-            formData.append('action', 'toggle_dispo');
+            formData.append('action', 'update_prix');
             formData.append('item_id', itemId);
+            formData.append('prix', newPrice);
 
             fetch('../actions/update_item.php', { method: 'POST', body: formData })
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        const row = checkboxEl.closest('.item-compact-row');
-                        const statusText = row.querySelector('.item-status-text');
-                        if (data.new_status) {
-                            row.classList.remove('is-out-stock');
-                            statusText.textContent = 'Disponible';
-                            showToast('Plat marqué disponible');
-                        } else {
-                            row.classList.add('is-out-stock');
-                            statusText.textContent = 'Épuisé';
-                            showToast('Plat marqué épuisé');
-                        }
-                    }
-                });
-        }
-
-        // 4. MENU KEBAB (...)
-        function toggleKebab(btn) {
-            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
-            btn.nextElementSibling.classList.toggle('show');
-        }
-        document.addEventListener('click', () => {
-            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
-        });
-
-        // 5. TOAST
-        function showToast(message, allowUndo = false, undoCallback = null) {
-            const toast = document.getElementById('toast');
-            const msgSpan = document.getElementById('toastMessage');
-            const undoBtn = document.getElementById('toastUndoBtn');
-            
-            msgSpan.textContent = message;
-            toast.classList.add('show');
-
-            if (allowUndo && undoCallback) {
-                undoBtn.style.display = 'inline-block';
-                lastUndoData = undoCallback;
-            } else {
-                undoBtn.style.display = 'none';
-                lastUndoData = null;
-            }
-
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => {
-                toast.classList.remove('show');
-                undoBtn.style.display = 'none';
-                lastUndoData = null;
-            }, 4000);
-        }
-        function undoPriceChange() {
-            if (lastUndoData) { lastUndoData(); showToast('Annulé'); }
-        }
-
-        // 6. GESTION DES CATÉGORIES & MODALES
-        function openAddCategoryModal() {
-            document.getElementById('add-category-modal').classList.add('active');
-            document.getElementById('add-cat-image').value = '';
-            document.getElementById('add-cat-preview').style.display = 'none';
-            document.getElementById('add-cat-placeholder').style.display = 'block';
-        }
-        function closeAddCategoryModal() { document.getElementById('add-category-modal').classList.remove('active'); }
-
-        function openEditCategory(element) {
-            document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
-            document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
-            document.getElementById('edit-cat-name-ar').value = element.getAttribute('data-nom-ar') || '';
-            document.getElementById('edit-cat-name-en').value = element.getAttribute('data-nom-en') || '';
-            
-            const imgUrl = element.getAttribute('data-image-url');
-            const existingBox = document.getElementById('edit-cat-existing-img-box');
-            if (imgUrl && imgUrl !== '') {
-                document.getElementById('edit-cat-existing-img').src = imgUrl;
-                existingBox.style.display = 'block';
-            } else {
-                existingBox.style.display = 'none';
-            }
-            document.getElementById('edit-cat-delete-flag').value = '0';
-            document.getElementById('edit-cat-preview').style.display = 'none';
-            document.getElementById('edit-cat-placeholder').style.display = 'block';
-            document.getElementById('edit-category-modal').classList.add('active');
-        }
-        function closeEditModal() { document.getElementById('edit-category-modal').classList.remove('active'); }
-        function deleteCatImage() {
-            document.getElementById('edit-cat-existing-img-box').style.display = 'none';
-            document.getElementById('edit-cat-delete-flag').value = '1';
-        }
-
-        function openDeleteModal(url, message) {
-            document.getElementById('modal-message').innerHTML = message;
-            document.getElementById('modal-confirm-btn').href = url;
-            document.getElementById('delete-modal').classList.add('active');
-        }
-        function closeModal() { document.getElementById('delete-modal').classList.remove('active'); }
-
-        function openDuplicateModal(url, message) {
-            document.getElementById('duplicate-modal-message').innerHTML = message;
-            document.getElementById('duplicate-confirm-btn').href = url;
-            document.getElementById('duplicate-modal').classList.add('active');
-        }
-        function closeDuplicateModal() { document.getElementById('duplicate-modal').classList.remove('active'); }
-
-        function previewCategoryImage(input, placeholderId, previewId) {
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById(previewId).src = e.target.result;
-                    document.getElementById(previewId).style.display = 'block';
-                    document.getElementById(placeholderId).style.display = 'none';
-                    const existingBox = document.getElementById('edit-cat-existing-img-box');
-                    if (existingBox) existingBox.style.display = 'none';
-                }
-                reader.readAsDataURL(input.files[0]);
-            }
-        }
-
-        // 7. RECHERCHE & FILTRES
-        function switchTab(catId) {
-            currentCategoryId = catId;
-            document.getElementById('searchInput').value = '';
-            document.getElementById('clearSearchBtn').style.display = 'none';
-            document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
-            document.getElementById('cat-' + catId).classList.add('active-category');
-            
-            document.querySelectorAll('.admin-tab-btn').forEach(b => {
-                b.classList.remove('active');
-                if (b.getAttribute('data-id') == catId) b.classList.add('active');
-            });
-        }
-
-        function filterItems() {
-            const query = document.getElementById('searchInput').value.toLowerCase().trim();
-            document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
-            
-            if (query === '') {
-                document.querySelectorAll('.category-block').forEach(sec => {
-                    sec.style.display = '';
-                    if (sec.id === 'cat-' + currentCategoryId) sec.classList.add('active-category');
-                    else sec.classList.remove('active-category');
-                });
-                document.getElementById('noResultsMsg').style.display = 'none';
-                return;
-            }
-
-            document.querySelectorAll('.category-block').forEach(sec => sec.classList.add('active-category'));
-            let hasResults = false;
-
-            document.querySelectorAll('.category-block').forEach(sec => {
-                let hasCatResults = false;
-                sec.querySelectorAll('.searchable-item').forEach(item => {
-                    const name = item.querySelector('.item-search-name').textContent.toLowerCase();
-                    if (name.includes(query)) {
-                        item.style.display = 'flex';
-                        hasCatResults = true;
-                        hasResults = true;
+                        inputEl.setAttribute('data-old-price', newPrice);
+                        refreshPreview(); // RAFRAICHIT L'APERÇU
+                        showToast('Prix enregistré', true, () => {
+                            inputEl.value = oldPrice;
+                            inputEl.setAttribute('data-old-price', oldPrice);
+                            autoSavePrice(itemId, inputEl);
+                        });
                     } else {
-                        item.style.display = 'none';
+                        showToast('Erreur de sauvegarde');
                     }
-                });
-                sec.style.display = hasCatResults ? 'block' : 'none';
+                })
+                .catch(() => showToast('Erreur réseau'));
+        }, 800);
+    }
+
+    // 3. TOGGLE DISPO (Switch)
+    function toggleDispoSwitch(itemId, checkboxEl) {
+        const formData = new FormData();
+        formData.append('action', 'toggle_dispo');
+        formData.append('item_id', itemId);
+
+        fetch('../actions/update_item.php', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    refreshPreview(); // RAFRAICHIT L'APERÇU
+                    const row = checkboxEl.closest('.item-compact-row');
+                    const statusText = row.querySelector('.item-status-text');
+                    if (data.new_status) {
+                        row.classList.remove('is-out-stock');
+                        statusText.textContent = 'Disponible';
+                        showToast('Plat marqué disponible');
+                    } else {
+                        row.classList.add('is-out-stock');
+                        statusText.textContent = 'Épuisé';
+                        showToast('Plat marqué épuisé');
+                    }
+                }
             });
+    }
 
-            document.getElementById('noResultsMsg').style.display = hasResults ? 'none' : 'block';
+    // 4. MENU KEBAB (...)
+    function toggleKebab(btn) {
+        document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+        btn.nextElementSibling.classList.toggle('show');
+    }
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+    });
+
+    // 5. TOAST
+    function showToast(message, allowUndo = false, undoCallback = null) {
+        const toast = document.getElementById('toast');
+        const msgSpan = document.getElementById('toastMessage');
+        const undoBtn = document.getElementById('toastUndoBtn');
+        
+        msgSpan.textContent = message;
+        toast.classList.add('show');
+
+        if (allowUndo && undoCallback) {
+            undoBtn.style.display = 'inline-block';
+            lastUndoData = undoCallback;
+        } else {
+            undoBtn.style.display = 'none';
+            lastUndoData = null;
         }
 
-        function clearSearch() {
-            document.getElementById('searchInput').value = '';
-            filterItems();
-        }
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => {
+            toast.classList.remove('show');
+            undoBtn.style.display = 'none';
+            lastUndoData = null;
+        }, 4000);
+    }
+    function undoPriceChange() {
+        if (lastUndoData) { lastUndoData(); showToast('Annulé'); }
+    }
 
-        function toggleOutOfStock() {
-            const rows = document.querySelectorAll('.item-compact-row');
-            const btn = document.querySelector('.btn-filter-out');
-            if (btn.classList.contains('active')) {
-                btn.classList.remove('active');
-                rows.forEach(r => r.style.display = 'flex');
-            } else {
-                btn.classList.add('active');
-                rows.forEach(r => {
-                    if (!r.classList.contains('is-out-stock')) r.style.display = 'none';
-                    else r.style.display = 'flex';
-                });
+    // 6. GESTION DES CATÉGORIES & MODALES
+    function openAddCategoryModal() {
+        document.getElementById('add-category-modal').classList.add('active');
+        document.getElementById('add-cat-image').value = '';
+        document.getElementById('add-cat-preview').style.display = 'none';
+        document.getElementById('add-cat-placeholder').style.display = 'block';
+    }
+    function closeAddCategoryModal() { document.getElementById('add-category-modal').classList.remove('active'); }
+
+    function openEditCategory(element) {
+        document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
+        document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
+        document.getElementById('edit-cat-name-ar').value = element.getAttribute('data-nom-ar') || '';
+        document.getElementById('edit-cat-name-en').value = element.getAttribute('data-nom-en') || '';
+        
+        const imgUrl = element.getAttribute('data-image-url');
+        const existingBox = document.getElementById('edit-cat-existing-img-box');
+        if (imgUrl && imgUrl !== '') {
+            document.getElementById('edit-cat-existing-img').src = imgUrl;
+            existingBox.style.display = 'block';
+        } else {
+            existingBox.style.display = 'none';
+        }
+        document.getElementById('edit-cat-delete-flag').value = '0';
+        document.getElementById('edit-cat-preview').style.display = 'none';
+        document.getElementById('edit-cat-placeholder').style.display = 'block';
+        document.getElementById('edit-category-modal').classList.add('active');
+    }
+    function closeEditModal() { document.getElementById('edit-category-modal').classList.remove('active'); }
+    function deleteCatImage() {
+        document.getElementById('edit-cat-existing-img-box').style.display = 'none';
+        document.getElementById('edit-cat-delete-flag').value = '1';
+    }
+
+    function openDeleteModal(url, message) {
+        document.getElementById('modal-message').innerHTML = message;
+        document.getElementById('modal-confirm-btn').href = url;
+        document.getElementById('delete-modal').classList.add('active');
+    }
+    function closeModal() { document.getElementById('delete-modal').classList.remove('active'); }
+
+    function openDuplicateModal(url, message) {
+        document.getElementById('duplicate-modal-message').innerHTML = message;
+        document.getElementById('duplicate-confirm-btn').href = url;
+        document.getElementById('duplicate-modal').classList.add('active');
+    }
+    function closeDuplicateModal() { document.getElementById('duplicate-modal').classList.remove('active'); }
+
+    function previewCategoryImage(input, placeholderId, previewId) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById(previewId).src = e.target.result;
+                document.getElementById(previewId).style.display = 'block';
+                document.getElementById(placeholderId).style.display = 'none';
+                const existingBox = document.getElementById('edit-cat-existing-img-box');
+                if (existingBox) existingBox.style.display = 'none';
             }
+            reader.readAsDataURL(input.files[0]);
         }
+    }
 
-        function restockAll() {
-            if(confirm('Remettre tous les plats en "Disponible" ?')) {
-                alert('Fonctionnalité prête à être reliée au backend.');
-            }
-        }
-
-        function showOnboarding() { document.getElementById('onboarding-modal').classList.add('active'); }
-
-        // 8. PWA
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
+    // 7. RECHERCHE & FILTRES
+    function switchTab(catId) {
+        currentCategoryId = catId;
+        document.getElementById('searchInput').value = '';
+        document.getElementById('clearSearchBtn').style.display = 'none';
+        document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
+        document.getElementById('cat-' + catId).classList.add('active-category');
+        
+        document.querySelectorAll('.admin-tab-btn').forEach(b => {
+            b.classList.remove('active');
+            if (b.getAttribute('data-id') == catId) b.classList.add('active');
         });
-        document.addEventListener("turbo:load", function () {
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js').catch(error => console.log(error));
-            }
-            const pwaBanner = document.getElementById('pwa-install-banner');
-            if (!pwaBanner) return;
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-            if (!isStandalone && !localStorage.getItem('pwa_dismissed')) {
-                setTimeout(() => pwaBanner.classList.add('show'), 3000);
-            }
-        });
-        window.installPwa = function () {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then(() => { deferredPrompt = null; document.getElementById('pwa-install-banner').classList.remove('show'); });
-            } else {
-                alert("Ouvrez le menu du navigateur (⋮) puis « Installer l'application ».");
-            }
-        };
-        window.dismissPwa = function () {
-            document.getElementById('pwa-install-banner').classList.remove('show');
-            localStorage.setItem('pwa_dismissed', Date.now());
-        };
+    }
 
-        // 9. THEME (Dark Mode)
-        function applyTheme() {
-            const isDark = localStorage.getItem('admin_theme') === 'dark';
-            const btn = document.getElementById('theme-toggle-btn');
-            if (isDark) {
-                document.documentElement.setAttribute('data-theme', 'dark');
-                if (btn) btn.innerHTML = '<i class="fa-solid fa-sun"></i>';
-            } else {
-                document.documentElement.removeAttribute('data-theme');
-                if (btn) btn.innerHTML = '<i class="fa-solid fa-moon"></i>';
-            }
+    function filterItems() {
+        const query = document.getElementById('searchInput').value.toLowerCase().trim();
+        document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
+        
+        if (query === '') {
+            document.querySelectorAll('.category-block').forEach(sec => {
+                sec.style.display = '';
+                if (sec.id === 'cat-' + currentCategoryId) sec.classList.add('active-category');
+                else sec.classList.remove('active-category');
+            });
+            document.getElementById('noResultsMsg').style.display = 'none';
+            return;
         }
-        function toggleDarkMode() {
-            const isDark = localStorage.getItem('admin_theme') === 'dark';
-            localStorage.setItem('admin_theme', isDark ? 'light' : 'dark');
-            applyTheme();
+
+        document.querySelectorAll('.category-block').forEach(sec => sec.classList.add('active-category'));
+        let hasResults = false;
+
+        document.querySelectorAll('.category-block').forEach(sec => {
+            let hasCatResults = false;
+            sec.querySelectorAll('.searchable-item').forEach(item => {
+                const name = item.querySelector('.item-search-name').textContent.toLowerCase();
+                if (name.includes(query)) {
+                    item.style.display = 'flex';
+                    hasCatResults = true;
+                    hasResults = true;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+            sec.style.display = hasCatResults ? 'block' : 'none';
+        });
+
+        document.getElementById('noResultsMsg').style.display = hasResults ? 'none' : 'block';
+    }
+
+    function clearSearch() {
+        document.getElementById('searchInput').value = '';
+        filterItems();
+    }
+
+    function showOnboarding() { document.getElementById('onboarding-modal').classList.add('active'); }
+
+    // 8. PWA
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+    });
+    
+    document.addEventListener("turbo:load", function () {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js').catch(error => console.log(error));
         }
-        document.addEventListener("turbo:load", applyTheme);
-    </script>
+        const pwaBanner = document.getElementById('pwa-install-banner');
+        if (!pwaBanner) return;
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+        if (!isStandalone && !localStorage.getItem('pwa_dismissed')) {
+            setTimeout(() => pwaBanner.classList.add('show'), 3000);
+        }
+    });
+    
+    window.installPwa = function () {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(() => { deferredPrompt = null; document.getElementById('pwa-install-banner').classList.remove('show'); });
+        } else {
+            alert("Ouvrez le menu du navigateur (⋮) puis « Installer l'application ».");
+        }
+    };
+    window.dismissPwa = function () {
+        document.getElementById('pwa-install-banner').classList.remove('show');
+        localStorage.setItem('pwa_dismissed', Date.now());
+    };
+
+    // 9. THEME (Dark Mode)
+    function applyTheme() {
+        const isDark = localStorage.getItem('admin_theme') === 'dark';
+        const btn = document.getElementById('theme-toggle-btn');
+        if (isDark) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-sun"></i>';
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+        }
+    }
+    function toggleDarkMode() {
+        const isDark = localStorage.getItem('admin_theme') === 'dark';
+        localStorage.setItem('admin_theme', isDark ? 'light' : 'dark');
+        applyTheme();
+    }
+    
+    // ON FUSIONNE LE TURBO LOAD POUR INCLURE LE RAFRAICHISSEMENT DE L'APERÇU
+    document.addEventListener("turbo:load", function() {
+        applyTheme();
+        refreshPreview(); // Recharge l'aperçu après un ajout/suppression/modif
+    });
+
+    // FONCTION POUR RAFRAICHIR L'APERÇU EN DIRECT
+    function refreshPreview() {
+        const iframe = document.getElementById('menuPreviewIframe');
+        if (iframe) {
+            // On recharge l'iframe pour voir les changements
+            iframe.contentWindow.location.reload();
+        }
+    }
+</script>
 </body>
 </html>
