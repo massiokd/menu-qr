@@ -31,8 +31,13 @@ $stmtScans = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id 
 $stmtScans->execute([$resto_id]);
 $recent_scans = (int)$stmtScans->fetchColumn();
 
+// NOUVEAU : Compter le nombre de plats au total
+$stmtCountItems = $pdo->prepare("SELECT COUNT(*) FROM items i JOIN categories c ON i.category_id = c.id WHERE c.restaurant_id = ?");
+$stmtCountItems->execute([$resto_id]);
+$total_menu_items = $stmtCountItems->fetchColumn();
+
 $plans_fr = [
-    'trial' => 'Essai gratuit',
+    'trial' => 'Essai',
     'monthly' => 'Mensuel',
     '3_months' => '3 Mois',
     'yearly' => 'Annuel',
@@ -48,12 +53,17 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Accueil — <?= htmlspecialchars($resto['nom'] ?? '') ?></title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
+    
+    <!-- FAVICON AJOUTÉ ICI -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
+    
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
+    
     <style>
         .home-hero {
             display: flex;
@@ -63,28 +73,23 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
         }
         .home-hero-title {
             font-family: 'Playfair Display', serif;
-            font-size: 1.4rem;
+            font-size: 1.6rem;
             font-weight: 700;
             line-height: 1.2;
             margin: 0.2rem 0;
+            white-space: nowrap; /* Empêche le retour à la ligne */
         }
-        .info-pill-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            position: relative;
-        }
+        
         .info-bubble-trigger {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.4rem;
             background: var(--surface-muted);
             border: 1px solid var(--border-light);
             border-radius: 999px;
-            padding: 0.45rem 0.85rem;
+            padding: 0.35rem 0.7rem;
             font-family: inherit;
-            font-size: 0.82rem;
+            font-size: 0.75rem;
             font-weight: 700;
             color: var(--text-dark);
             cursor: pointer;
@@ -96,8 +101,8 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             color: var(--brand-color);
         }
         .info-dot {
-            width: 8px;
-            height: 8px;
+            width: 6px;
+            height: 6px;
             border-radius: 50%;
             background: var(--brand-color);
             flex-shrink: 0;
@@ -137,14 +142,8 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             cursor: pointer;
             padding: 0.25rem 0.4rem;
         }
-        .alert-inline-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-        }
-                /* Style de la barre d'abonnement */
+
+        /* NOUVEAU : Style de la barre d'abonnement */
         .subscription-bar-card {
             display: flex;
             align-items: center;
@@ -186,7 +185,7 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             transition: width 0.5s ease, background 0.3s ease;
         }
     </style>
-    <!-- Script anti-flash (à mettre dans le <head>) -->
+    <!-- Script anti-flash -->
     <script>
         if (localStorage.getItem('admin_theme') === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
@@ -201,7 +200,9 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             <h1><?= htmlspecialchars($resto['nom'] ?? '') ?></h1>
         </div>
         <div class="header-actions">
+            <!-- Le bouton 'Voir le menu' a été supprimé ici -->
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
+                <!-- L'icône changera automatiquement via le JS -->
             </button>
         </div>
     </header>
@@ -216,25 +217,26 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
 
     <main class="container">
 
-        <!-- Bloc principal épuré + bulle info cliquable -->
+        <!-- Bloc principal épuré -->
         <section class="app-card">
-            <div class="home-hero" style="margin-bottom: 1rem;">
+            <div class="home-hero" style="margin-bottom: 1.25rem;">
                 <div>
                     <span class="header-eyebrow">Bonjour</span>
                     <h2 class="home-hero-title">Tableau de bord</h2>
                 </div>
                 <button type="button" class="info-bubble-trigger" id="tableOrderBubbleBtn" aria-expanded="false" aria-controls="tableOrderPopover">
                     <span class="info-dot"></span>
-                    <span>Commande à table · Bientôt</span>
+                    <span>Bientôt</span>
                 </button>
             </div>
 
+            <!-- Boutons avec icônes -->
             <div class="qr-actions-row">
-                <a href="admin.php" class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center; text-decoration:none;">
-                    Gérer le menu
+                <a href="admin.php" class="btn-primary" style="display:flex; align-items:center; justify-content:center; text-decoration:none; gap:0.5rem;">
+                    <i class="fa-solid fa-utensils"></i> Gérer le menu
                 </a>
-                <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-card">
-                    Voir le menu client
+                <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-card" style="display:flex; align-items:center; justify-content:center; gap:0.5rem;">
+                    <i class="fa-solid fa-eye"></i> Voir le menu
                 </a>
             </div>
 
@@ -248,28 +250,31 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         </section>
 
-        <!-- Résumé rapide -->
-        <section class="kpi-grid" aria-label="Résumé rapide">
-            <div class="kpi-card">
-                <p class="kpi-label">Formule actuelle</p>
-                <p class="kpi-value kpi-brand" style="font-size:1.25rem; margin-top:0.35rem;"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
+        <!-- Résumé rapide : 3 Cartes -->
+        <section class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;" aria-label="Résumé rapide">
+            <div class="kpi-card" style="padding: 1rem 0.5rem;">
+                <p class="kpi-label">Formule</p>
+                <p class="kpi-value kpi-brand" style="font-size:1.1rem; margin-top:0.25rem;"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
             </div>
-            <div class="kpi-card">
-                <p class="kpi-label">Scans (3 jours)</p>
-                <p class="kpi-value kpi-blue"><?= number_format($recent_scans, 0, ',', ' ') ?></p>
+            <div class="kpi-card" style="padding: 1rem 0.5rem;">
+                <p class="kpi-label">Scans (3j)</p>
+                <p class="kpi-value kpi-blue" style="font-size:1.4rem; margin-top:0.25rem;"><?= number_format($recent_scans, 0, ',', ' ') ?></p>
+            </div>
+            <div class="kpi-card" style="padding: 1rem 0.5rem;">
+                <p class="kpi-label">Plats</p>
+                <p class="kpi-value" style="font-size:1.4rem; margin-top:0.25rem; color: var(--text-dark);"><?= $total_menu_items ?></p>
             </div>
         </section>
 
-        <!-- Barre d'état de l'abonnement -->
+        <!-- NOUVEAU : Barre de progression de l'abonnement -->
         <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
             <?php
-            // On calcule un pourcentage visuel (base de 30 jours pour la barre)
-            $max_days = 30;
+            $max_days = 30; // Base pour la barre visuelle
             $progress = ($days_left / $max_days) * 100;
             if ($progress > 100) $progress = 100;
             if ($progress < 0) $progress = 0;
 
-            // Logique de couleur : Orange si <= 7 jours, Vert sinon
+            // Si <= 7 jours : Orange, sinon Vert
             $is_urgent = ($days_left <= 7);
             $btn_class = $is_urgent ? 'btn-primary' : 'btn-secondary-sm';
             $bar_color = $is_urgent ? 'var(--brand-color)' : 'var(--success)';
@@ -304,7 +309,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             const closeBtn = document.getElementById('closeTableOrderPopover');
 
             if (btn && popover) {
-                // On clone le bouton pour retirer les anciens écouteurs d'événements (Bug Turbo)
                 const newBtn = btn.cloneNode(true);
                 btn.replaceWith(newBtn);
 
@@ -333,7 +337,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             const btn = document.getElementById('theme-toggle-btn');
             
             if (isDark) {
-                // On applique sur <html>, la page change INSTANTANÉMENT
                 document.documentElement.setAttribute('data-theme', 'dark');
                 if (btn) {
                     btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
@@ -353,10 +356,9 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             } else {
                 localStorage.setItem('admin_theme', 'dark');
             }
-            applyTheme(); // Met à jour l'écran actuel en direct
+            applyTheme();
         }
 
-        // Appliquer le thème au chargement
         document.addEventListener("DOMContentLoaded", applyTheme);
         document.addEventListener("turbo:load", applyTheme);
     </script>
