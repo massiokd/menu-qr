@@ -281,7 +281,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                             <span>Cliquez pour choisir une image</span>
                         </div>
                         <img id="add-cat-preview" class="upload-preview-img" style="display:none;" alt="Aperçu">
-                        <input type="file" id="add-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
+                        <input type="file" id="add-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
                     </div>
                 </div>
 
@@ -322,7 +322,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         </div>
                         <img id="edit-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 150px; object-fit: contain; border-radius: 0.5rem; background: var(--surface-muted);" alt="Aperçu">
 
-                        <input type="file" id="edit-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
+                        <input type="file" id="edit-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
                     </div>
                     <input type="hidden" name="delete_image" id="edit-cat-delete-flag" value="0">
                 </div>
@@ -585,10 +585,15 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
     function previewCategoryImage(input, placeholderId, previewId) {
         if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const fileName = file.name.toLowerCase();
+            const validExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'avif', 'heic', 'heif'];
             
-            // 1. Vérification de sécurité : est-ce bien une image ?
-            if (!input.files[0].type.startsWith('image/')) {
-                alert("Veuillez sélectionner un fichier image valide (JPG, PNG, WEBP, etc.).");
+            // On vérifie si c'est une image (par le type MIME OU par l'extension)
+            const isImage = file.type.startsWith('image/') || validExtensions.some(ext => fileName.endsWith(ext));
+
+            if (!isImage) {
+                alert("Veuillez sélectionner un fichier image valide (JPG, PNG, WEBP, SVG, etc.).");
                 input.value = ''; // On vide l'input
                 return;
             }
@@ -597,25 +602,23 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             reader.onload = function(e) {
                 const imgPreview = document.getElementById(previewId);
                 
-                // 2. On applique l'image et on force le redimensionnement
+                // On applique l'image et on force le redimensionnement
                 imgPreview.src = e.target.result;
                 imgPreview.style.display = 'block';
-                imgPreview.style.width = '100%';         // Prend toute la largeur dispo
-                imgPreview.style.maxHeight = '150px';    // Mais ne dépasse pas 150px de haut
-                imgPreview.style.objectFit = 'contain';  // Garde les proportions sans couper
+                imgPreview.style.width = '100%';         
+                imgPreview.style.maxHeight = '150px';    
+                imgPreview.style.objectFit = 'contain';  
                 imgPreview.style.borderRadius = '0.5rem';
                 imgPreview.style.background = 'var(--surface-muted)';
                 imgPreview.style.border = '1px solid var(--border-light)';
                 imgPreview.style.padding = '0.5rem';
                 
-                // 3. On cache le texte "Cliquez pour choisir une image"
                 document.getElementById(placeholderId).style.display = 'none';
                 
-                // 4. On cache l'ancienne image (si on est en train de modifier une catégorie)
                 const existingBox = document.getElementById('edit-cat-existing-img-box');
                 if (existingBox) existingBox.style.display = 'none';
             }
-            reader.readAsDataURL(input.files[0]);
+            reader.readAsDataURL(file);
         }
     }
 
