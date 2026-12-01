@@ -656,13 +656,39 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         currentCategoryId = catId;
         document.getElementById('searchInput').value = '';
         document.getElementById('clearSearchBtn').style.display = 'none';
-        document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
-        document.getElementById('cat-' + catId).classList.add('active-category');
         
+        // 1. On change les classes pour afficher la bonne catégorie
+        document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
+        const targetElement = document.getElementById('cat-' + catId);
+        if (targetElement) targetElement.classList.add('active-category');
+        
+        // 2. On met à jour le bouton de l'onglet actif
         document.querySelectorAll('.admin-tab-btn').forEach(b => {
             b.classList.remove('active');
-            if (b.getAttribute('data-id') == catId) b.classList.add('active');
+            if (b.getAttribute('data-id') == catId) {
+                b.classList.add('active');
+                // Optionnel : centre le bouton dans la barre de défilement horizontale
+                b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
         });
+
+        // 3. NOUVEAU : On scrolle vers le haut de la catégorie
+        setTimeout(() => {
+            if (targetElement) {
+                // On récupère la hauteur de la barre collante (recherche + onglets + boutons)
+                const stickyHeader = document.getElementById('smartSticky');
+                const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
+                
+                // On calcule la position exacte de la catégorie sur la page
+                const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
+                
+                // On fait défiler la page en laissant un petit espace (20px) sous la barre
+                window.scrollTo({
+                    top: elementPosition - stickyHeight - 20,
+                    behavior: 'smooth'
+                });
+            }
+        }, 50); // Un délai de 50ms permet au navigateur d'afficher la catégorie avant de scroller
     }
 
     function filterItems() {
