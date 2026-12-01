@@ -2994,3 +2994,73 @@ input:checked + .slider:before { transform: translateX(18px); }
 .admin-tab-btn.active .tab-cat-img {
     border-color: rgba(255, 255, 255, 0.5);
 }
+/* ====================================================
+   ONGLETS CATÉGORIES (STYLE MENU CLIENT)
+   ==================================================== */
+
+.admin-category-tabs {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    width: max-content;
+}
+
+.admin-tab-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0.4rem 0 !important;
+    width: 76px; /* Largeur fixe pour que tout s'aligne bien */
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.admin-tab-img-wrapper {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+    background: var(--surface-muted);
+    margin-bottom: 0.4rem;
+}
+
+.admin-tab-img-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.admin-tab-name {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-gray);
+    text-align: center;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2; /* Limite à 2 lignes max */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+    transition: color 0.2s;
+}
+
+/* État Actif (Quand on est sur la catégorie) */
+.admin-tab-btn.active .admin-tab-img-wrapper {
+    border-color: var(--brand-color);
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(194, 65, 12, 0.2);
+}
+
+.admin-tab-btn.active .admin-tab-name {
+    color: var(--brand-color);
+    font-weight: 800;
+}

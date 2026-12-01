@@ -144,19 +144,26 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     </button>
                 </div>
 
-                <div class="admin-tabs-wrapper" id="adminTabsWrapper">
-<div class="admin-category-tabs">
-    <?php foreach ($categories as $cat): ?>
-        <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
-            <!-- On affiche l'image si elle existe -->
-            <?php if (!empty($cat['image_url'])): ?>
-                <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" class="tab-cat-img">
-            <?php endif; ?>
-            <span><?= htmlspecialchars($cat['nom']) ?></span>
-        </button>
-    <?php endforeach; ?>
+<div class="admin-tabs-wrapper" id="adminTabsWrapper">
+    <div class="admin-category-tabs">
+        <?php foreach ($categories as $cat): ?>
+            <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
+                
+                <?php if (!empty($cat['image_url'])): ?>
+                    <div class="admin-tab-img-wrapper">
+                        <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
+                    </div>
+                <?php else: ?>
+                    <div class="admin-tab-img-wrapper" style="background:var(--surface-muted); color:var(--text-gray);">
+                        <i class="fa-solid fa-utensils"></i>
+                    </div>
+                <?php endif; ?>
+                
+                <span class="admin-tab-name"><?= htmlspecialchars($cat['nom']) ?></span>
+            </button>
+        <?php endforeach; ?>
+    </div>
 </div>
-                </div>
 
                 <div class="catalog-toolbar">
                     <button type="button" class="toolbar-btn toolbar-btn-primary" onclick="openAddCategoryModal()">
@@ -189,11 +196,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         
                         <div class="category-header-row">
 <div class="category-title-wrap">
-    <!-- On affiche l'image de la catégorie si elle existe -->
-    <?php if (!empty($cat['image_url'])): ?>
-        <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-light);">
-    <?php endif; ?>
-    
     <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
     <span class="category-count"><?= count($items) ?></span>
 </div>
