@@ -586,38 +586,58 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     function previewCategoryImage(input, placeholderId, previewId) {
         if (input.files && input.files[0]) {
             const file = input.files[0];
-            const fileName = file.name.toLowerCase();
-            const validExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'avif', 'heic', 'heif'];
-            
-            // On vérifie si c'est une image (par le type MIME OU par l'extension)
-            const isImage = file.type.startsWith('image/') || validExtensions.some(ext => fileName.endsWith(ext));
-
-            if (!isImage) {
-                alert("Veuillez sélectionner un fichier image valide (JPG, PNG, WEBP, SVG, etc.).");
-                input.value = ''; // On vide l'input
-                return;
-            }
-
             const reader = new FileReader();
+            
             reader.onload = function(e) {
-                const imgPreview = document.getElementById(previewId);
-                
-                // On applique l'image et on force le redimensionnement
-                imgPreview.src = e.target.result;
-                imgPreview.style.display = 'block';
-                imgPreview.style.width = '100%';         
-                imgPreview.style.maxHeight = '150px';    
-                imgPreview.style.objectFit = 'contain';  
-                imgPreview.style.borderRadius = '0.5rem';
-                imgPreview.style.background = 'var(--surface-muted)';
-                imgPreview.style.border = '1px solid var(--border-light)';
-                imgPreview.style.padding = '0.5rem';
-                
-                document.getElementById(placeholderId).style.display = 'none';
-                
-                const existingBox = document.getElementById('edit-cat-existing-img-box');
-                if (existingBox) existingBox.style.display = 'none';
-            }
+                const img = new Image();
+                img.onload = function() {
+                    // 1. Création du canvas pour compresser
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 800; // On réduit pour alléger
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > MAX_WIDTH) {
+                        height *= MAX_WIDTH / width;
+                        width = MAX_WIDTH;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    // 2. On convertit tout en JPEG (qualité 80%)
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
+
+                    // 3. Affichage de l'aperçu
+                    const imgPreview = document.getElementById(previewId);
+                    imgPreview.src = compressedBase64;
+                    imgPreview.style.display = 'block';
+                    imgPreview.style.width = '100%';         
+                    imgPreview.style.maxHeight = '150px';    
+                    imgPreview.style.objectFit = 'contain';  
+                    imgPreview.style.borderRadius = '0.5rem';
+                    imgPreview.style.background = 'var(--surface-muted)';
+                    imgPreview.style.border = '1px solid var(--border-light)';
+                    imgPreview.style.padding = '0.5rem';
+                    
+                    document.getElementById(placeholderId).style.display = 'none';
+                    const existingBox = document.getElementById('edit-cat-existing-img-box');
+                    if (existingBox) existingBox.style.display = 'none';
+
+                    // 4. ON REMPLACE LE FICHIER DANS L'INPUT PAR LE JPEG COMPRESSÉ
+                    fetch(compressedBase64)
+                        .then(res => res.blob())
+                        .then(blob => {
+                            const compressedFile = new File([blob], "image.jpg", { type: "image/jpeg" });
+                            const dataTransfer = new DataTransfer();
+                            dataTransfer.items.add(compressedFile);
+                            input.files = dataTransfer.files; // Le serveur recevra ce JPEG !
+                        });
+                };
+                img.src = e.target.result;
+            };
             reader.readAsDataURL(file);
         }
     }
