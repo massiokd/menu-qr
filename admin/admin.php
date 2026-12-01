@@ -233,8 +233,8 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                         <span class="slider"></span>
                                     </label>
 
-                                    <div class="item-actions-menu" onclick="event.stopPropagation()">
-                                        <button class="btn-kebab" onclick="toggleKebab(this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                   <div class="item-actions-menu">
+                                        <button class="btn-kebab" onclick="toggleKebab(event, this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                         <div class="kebab-dropdown">
                                             <a href="item_form.php?id=<?= $item['id'] ?>" data-turbo-frame="item-form-frame"><i class="fa-solid fa-pen"></i> Modifier</a>
                                             <a href="#" onclick="openDuplicateModal('../actions/duplicate_item.php?id=<?= $item['id'] ?>', 'Dupliquer le plat <strong><?= htmlspecialchars(addslashes($item['nom'])) ?></strong> ?')"><i class="fa-solid fa-copy"></i> Dupliquer</a>
@@ -492,12 +492,18 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
 
     // 4. MENU KEBAB (...)
-    function toggleKebab(btn) {
-        document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
-        btn.nextElementSibling.classList.toggle('show');
+    function toggleKebab(e, btn) {
+        e.stopPropagation(); // Empêche la fermeture immédiate
+        const dropdown = btn.nextElementSibling;
+        document.querySelectorAll('.kebab-dropdown').forEach(el => {
+            if (el !== dropdown) el.classList.remove('show');
+        });
+        dropdown.classList.toggle('show');
     }
-    document.addEventListener('click', () => {
-        document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.item-actions-menu')) {
+            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+        }
     });
 
     // 5. TOAST
