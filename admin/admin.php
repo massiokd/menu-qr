@@ -63,6 +63,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
+        <script>
+        if (localStorage.getItem('admin_theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme-mode', 'dark');
+        }
+    </script>
 </head>
 <body data-turbo="true" class="app-shell">
 
@@ -86,7 +91,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
                 <!-- L'icône changera automatiquement via le JS -->
             </button>
-            <a href="../logout.php" class="btn-logout">Déconnexion</a>
+          
         </div>
     </header>
 
@@ -793,6 +798,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         // Appliquer le thème au chargement et à chaque navigation Turbo
         document.addEventListener("DOMContentLoaded", applyTheme);
         document.addEventListener("turbo:load", applyTheme);
+
+                if (localStorage.getItem('admin_theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme-mode', 'dark');
+        }
     </script>
 </body>
 </html>

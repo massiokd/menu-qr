@@ -64,6 +64,11 @@ for ($i = 6; $i >= 0; $i--) {
     <!-- Ajout de "defer" pour ne pas bloquer le chargement de la page -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
+        <script>
+        if (localStorage.getItem('admin_theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme-mode', 'dark');
+        }
+    </script>
 </head>
 <body data-turbo="true">
 
@@ -77,7 +82,7 @@ for ($i = 6; $i >= 0; $i--) {
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
                 <!-- L'icône changera automatiquement via le JS -->
             </button>
-            <a href="../logout.php" class="btn-logout">Déconnexion</a>
+            
         </div>
     </header>
 

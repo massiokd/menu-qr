@@ -144,6 +144,11 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             flex-wrap: wrap;
         }
     </style>
+        <script>
+        if (localStorage.getItem('admin_theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme-mode', 'dark');
+        }
+    </script>
 </head>
 <body data-turbo="true">
 
@@ -160,7 +165,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
                 <!-- L'icône changera automatiquement via le JS -->
             </button>
-            <a href="../logout.php" class="btn-logout">Déconnexion</a>
         </div>
     </header>
 
