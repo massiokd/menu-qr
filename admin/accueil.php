@@ -48,6 +48,7 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Accueil — <?= htmlspecialchars($resto['nom'] ?? '') ?></title>
+        <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
@@ -143,6 +144,47 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             gap: 0.75rem;
             flex-wrap: wrap;
         }
+                /* Style de la barre d'abonnement */
+        .subscription-bar-card {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: var(--surface);
+            padding: 0.85rem 1rem;
+            border-radius: 1rem;
+            border: 1px solid var(--border-light);
+            margin-top: 1rem;
+            box-shadow: var(--shadow-sm);
+        }
+        .sub-info {
+            display: flex;
+            flex-direction: column;
+            min-width: 85px;
+        }
+        .sub-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            font-weight: 800;
+            color: var(--text-gray);
+            letter-spacing: 0.5px;
+        }
+        .sub-value {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: var(--text-dark);
+        }
+        .sub-progress-wrap {
+            flex: 1;
+            height: 8px;
+            background: var(--surface-muted);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .sub-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.5s ease, background 0.3s ease;
+        }
     </style>
     <!-- Script anti-flash (à mettre dans le <head>) -->
     <script>
@@ -159,12 +201,7 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             <h1><?= htmlspecialchars($resto['nom'] ?? '') ?></h1>
         </div>
         <div class="header-actions">
-            <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-ghost-icon" title="Voir le menu client" aria-label="Voir le menu client">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-            </a>
-                        <!-- Bouton Mode Sombre -->
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
-                <!-- L'icône changera automatiquement via le JS -->
             </button>
         </div>
     </header>
@@ -223,23 +260,34 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         </section>
 
-        <!-- Alerte abonnement -->
+        <!-- Barre d'état de l'abonnement -->
         <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
-            <section class="app-card" style="border-left: 4px solid <?= $days_left <= 0 ? 'var(--danger)' : 'var(--brand-color)' ?>;">
-                <div class="alert-inline-row">
-                    <div>
-                        <span class="header-eyebrow" style="color: <?= $days_left <= 0 ? 'var(--danger)' : 'var(--text-gray)' ?>;">Abonnement</span>
-                        <?php if ($days_left <= 0): ?>
-                            <p style="font-weight:700; color:var(--danger); margin-top:0.15rem;">Votre abonnement est expiré.</p>
-                        <?php else: ?>
-                            <p style="font-weight:700; color:var(--text-dark); margin-top:0.15rem;"><?= $days_left ?> jours restants</p>
-                        <?php endif; ?>
-                    </div>
-                    <a href="subscription.php" class="<?= $days_left <= 0 ? 'btn-primary' : 'btn-secondary-sm' ?>" style="margin-top:0; text-decoration:none; display:inline-flex; align-items:center;">
-                        <?= $days_left <= 0 ? 'Réactiver' : 'Gérer' ?>
-                    </a>
+            <?php
+            // On calcule un pourcentage visuel (base de 30 jours pour la barre)
+            $max_days = 30;
+            $progress = ($days_left / $max_days) * 100;
+            if ($progress > 100) $progress = 100;
+            if ($progress < 0) $progress = 0;
+
+            // Logique de couleur : Orange si <= 7 jours, Vert sinon
+            $is_urgent = ($days_left <= 7);
+            $btn_class = $is_urgent ? 'btn-primary' : 'btn-secondary-sm';
+            $bar_color = $is_urgent ? 'var(--brand-color)' : 'var(--success)';
+            ?>
+            <div class="subscription-bar-card">
+                <div class="sub-info">
+                    <span class="sub-label">Abonnement</span>
+                    <span class="sub-value"><?= $days_left > 0 ? "$days_left jours" : "Expiré" ?></span>
                 </div>
-            </section>
+                
+                <div class="sub-progress-wrap">
+                    <div class="sub-progress-fill" style="width: <?= $progress ?>%; background: <?= $bar_color ?>;"></div>
+                </div>
+
+                <a href="subscription.php" class="<?= $btn_class ?>" style="margin:0; min-height:36px; padding:0.5rem 1rem; border-radius:0.5rem; text-decoration:none; font-size:0.8rem; display:inline-flex; align-items:center; white-space:nowrap;">
+                    Renouveler
+                </a>
+            </div>
         <?php endif; ?>
 
     </main>
