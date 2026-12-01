@@ -66,6 +66,10 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
+    
+    <!-- LA LIGNE MANQUANTE POUR LES ICÔNES -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
@@ -82,9 +86,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
             <h1><?= $tab === 'index' ? 'Paramètres' : 'Modifier' ?></h1>
         </div>
         <div class="header-actions">
-            <!-- BOUTON MODE SOMBRE -->
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Mode sombre" id="theme-toggle-btn"></button>
-            
             <a href="../logout.php" class="btn-logout">Déconnexion</a>
         </div>
     </header>
@@ -95,27 +97,34 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
         <!-- VUE 1 : INDEX DES PARAMÈTRES               -->
         <!-- ========================================== -->
         <?php if ($tab === 'index'): ?>
-            <div class="settings-profile-card">
-                <div class="settings-avatar"><?= $initiales ?></div>
-                <div class="settings-profile-info">
-                    <div style="display:flex; align-items:center; gap:0.5rem;">
-                        <h2><?= htmlspecialchars($resto['nom']) ?></h2>
-                        <span class="badge-gerant">Gérant</span>
-                    </div>
-                    <p><i class="fa-solid fa-phone"></i> <?= htmlspecialchars($resto['telephone'] ?? 'Non renseigné') ?></p>
-                    <p><i class="fa-solid fa-envelope"></i> <?= htmlspecialchars($user_email) ?></p>
-                </div>
-            </div>
+            
+            <!-- CARTE UNIQUE FUSIONNÉE -->
+            <div class="settings-profile-card" style="flex-direction: column; align-items: stretch; gap: 0;">
+                
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                    <!-- LOGO OU INITIALES -->
+                    <?php if (!empty($resto['logo_url'])): ?>
+                        <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="settings-avatar" style="object-fit: cover;">
+                    <?php else: ?>
+                        <div class="settings-avatar"><?= $initiales ?></div>
+                    <?php endif; ?>
 
-            <div class="settings-resto-card">
-                <div class="settings-resto-header">
-                    <img src="<?= !empty($resto['logo_url']) ? htmlspecialchars($resto['logo_url']) : 'icons/1android-chrome-192x192.png' ?>" alt="Logo" class="settings-resto-logo">
-                    <div>
-                        <h2><?= htmlspecialchars($resto['nom']) ?></h2>
-                        <p><?= htmlspecialchars($resto['slogan'] ?? 'Restaurant') ?></p>
+                    <div class="settings-profile-info" style="flex: 1;">
+                        <div style="display:flex; align-items:flex-start; justify-content:space-between;">
+                            <h2><?= htmlspecialchars($resto['nom']) ?></h2>
+                            <span class="badge-gerant" style="margin-top: 0.2rem;">Gérant</span>
+                        </div>
+                        <p style="font-weight: 500;"><?= htmlspecialchars($resto['slogan'] ?? 'Restaurant') ?></p>
+                        
+                        <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem;">
+                            <p><i class="fa-solid fa-phone" style="color: var(--brand-color);"></i> <?= htmlspecialchars($resto['telephone'] ?? 'Non renseigné') ?></p>
+                            <p><i class="fa-solid fa-envelope" style="color: var(--brand-color);"></i> <?= htmlspecialchars($user_email) ?></p>
+                        </div>
                     </div>
                 </div>
-                <div class="settings-plan-box <?= ($days_left !== null && $days_left <= 7) ? 'plan-warning' : '' ?>">
+
+                <!-- BANDEAU ABONNEMENT -->
+                <div class="settings-plan-box <?= ($days_left !== null && $days_left <= 7) ? 'plan-warning' : '' ?>" style="margin-bottom: 0;">
                     <div class="plan-box-left">
                         <i class="fa-solid fa-clock"></i>
                         <span><?= $is_lifetime ? 'Abonnement à vie' : ($days_left > 0 ? "$days_left Jours restants" : 'Expiré') ?></span>
@@ -124,6 +133,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </div>
             </div>
 
+            <!-- SECTION PARAMÈTRES -->
             <p class="settings-section-title">PARAMÈTRES</p>
             <div class="settings-list">
                 <a href="?tab=profil" class="settings-item">
@@ -148,6 +158,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </a>
             </div>
 
+            <!-- SECTION INFORMATIONS -->
             <p class="settings-section-title">INFORMATIONS</p>
             <div class="settings-list">
                 <a href="?tab=guide" class="settings-item">
@@ -165,7 +176,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
 
 
         <!-- ========================================== -->
-        <!-- VUE 2 : PROFIL (Infos & Horaires)          -->
+        <!-- VUE 2 : PROFIL                             -->
         <!-- ========================================== -->
         <?php if ($tab === 'profil'): ?>
             <div class="app-card">
@@ -480,7 +491,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
 
     </main>
 
-    <!-- MODALE : SUPPRESSION DU LOGO -->
+    <!-- MODALE DE CONFIRMATION : SUPPRESSION DU LOGO -->
     <div id="delete-logo-modal" class="modal-overlay" role="dialog" aria-modal="true">
         <div class="modal-box sheet-box">
             <div class="sheet-handle"></div>
@@ -497,9 +508,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
     <script>
         function openDeleteLogoModal() { document.getElementById('delete-logo-modal').classList.add('active'); }
 
-        // ==========================================
-        // GESTION DU MODE SOMBRE (DARK MODE)
-        // ==========================================
+        // GESTION DU MODE SOMBRE
         function applyTheme() {
             const isDark = localStorage.getItem('admin_theme') === 'dark';
             const btn = document.getElementById('theme-toggle-btn');
