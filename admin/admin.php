@@ -184,10 +184,15 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     <div id="cat-<?= $cat['id'] ?>" class="category-block <?= $first_category_id == $cat['id'] ? 'active-category' : '' ?>">
                         
                         <div class="category-header-row">
-                            <div class="category-title-wrap">
-                                <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
-                                <span class="category-count"><?= count($items) ?></span>
-                            </div>
+<div class="category-title-wrap">
+    <!-- On affiche l'image de la catégorie si elle existe -->
+    <?php if (!empty($cat['image_url'])): ?>
+        <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-light);">
+    <?php endif; ?>
+    
+    <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
+    <span class="category-count"><?= count($items) ?></span>
+</div>
                             <div class="category-actions">
                                 <button type="button" class="icon-btn edit" onclick="openEditCategory(this)" 
                                         data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom']) ?>" 
@@ -204,9 +209,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                 <div class="empty-category-box"><p>Aucun plat dans cette catégorie.</p></div>
                             <?php endif; ?>
 
-                            <?php foreach ($items as $item): 
-                                $img_url = !empty($item['image_url']) ? htmlspecialchars($item['image_url']) . '?width=100' : '';
-                            ?>
+<?php foreach ($items as $item): 
+    $img_url = !empty($item['image_url']) ? htmlspecialchars($item['image_url']) : '';
+?>
                                 <div class="item-compact-row searchable-item <?= !$item['disponible'] ? 'is-out-stock' : '' ?>" data-id="<?= $item['id'] ?>">
                                     
                                     <div class="item-thumb">

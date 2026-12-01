@@ -2937,3 +2937,36 @@ input:checked + .slider:before { transform: translateX(18px); }
         font-size: 1rem !important;
     }
 }
+/* ====================================================
+   AMÉLIORATION DES IMAGES (Gestion du menu)
+   ==================================================== */
+
+/* Vignette du plat dans la liste */
+.item-thumb {
+    width: 52px !important; /* Un peu plus grand que les 48px actuels */
+    height: 52px !important;
+    border-radius: 0.6rem !important;
+    border: 1px solid var(--border-light);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    background: var(--surface-muted);
+    flex-shrink: 0;
+}
+
+.item-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+/* Petit effet de zoom au survol (uniquement sur PC) */
+@media (min-width: 768px) {
+    .item-compact-row:hover .item-thumb img {
+        transform: scale(1.1);
+    }
+}
+
+/* Image de la catégorie */
+.category-title-wrap img {
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
