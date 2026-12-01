@@ -718,6 +718,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         document.getElementById("item-form-frame").innerHTML = ""; // Vide le formulaire
         document.body.style.overflow = ''; // Réactive le scroll
     }
+        // Fermer la modale avant que Turbo ne sauvegarde la page en cache
+    document.addEventListener("turbo:before-cache", () => {
+        closeItemModal();
+    });
 </script>
 </body>
 </html>

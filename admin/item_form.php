@@ -59,7 +59,7 @@ $categories = $stmtCat->fetchAll();
         <?php endif; ?>
 
         <!-- LE FORMULAIRE -->
-        <form id="item-form" action="../actions/save_item.php" method="POST" enctype="multipart/form-data" class="stack-form">
+        <form id="item-form" action="../actions/save_item.php" method="POST" enctype="multipart/form-data" class="stack-form" data-turbo-frame="_top">
 
             <?php if ($item_id): ?>
                 <input type="hidden" name="item_id" value="<?= (int)$item_id ?>">
