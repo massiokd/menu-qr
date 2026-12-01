@@ -195,7 +195,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                         data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '') ?>" title="Modifier la catégorie">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <a href="item_form.php?cat_id=<?= $cat['id'] ?>" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
+                               <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
                             </div>
                         </div>
 
@@ -236,7 +236,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                     <div class="item-actions-menu" onclick="event.stopPropagation()">
                                         <button class="btn-kebab" onclick="toggleKebab(this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                         <div class="kebab-dropdown">
-                                            <a href="item_form.php?id=<?= $item['id'] ?>"><i class="fa-solid fa-pen"></i> Modifier</a>
+                                            <a href="item_form.php?id=<?= $item['id'] ?>" data-turbo-frame="item-form-frame"><i class="fa-solid fa-pen"></i> Modifier</a>
                                             <a href="#" onclick="openDuplicateModal('../actions/duplicate_item.php?id=<?= $item['id'] ?>', 'Dupliquer le plat <strong><?= htmlspecialchars(addslashes($item['nom'])) ?></strong> ?')"><i class="fa-solid fa-copy"></i> Dupliquer</a>
                                             <a href="#" class="text-danger" onclick="openDeleteModal('../actions/delete_item.php?id=<?= $item['id'] ?>', 'Supprimer <?= htmlspecialchars(addslashes($item['nom'])) ?> ?')"><i class="fa-solid fa-trash"></i> Supprimer</a>
                                         </div>
@@ -245,7 +245,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                             <?php endforeach; ?>
                         </div>
                         
-                        <a href="item_form.php?cat_id=<?= $cat['id'] ?>" class="btn-add-item-bottom">
+                       <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
                             <i class="fa-solid fa-plus"></i> Ajouter dans <?= htmlspecialchars($cat['nom']) ?>
                         </a>
                     </div>
@@ -405,7 +405,13 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <button type="button" id="pwa-install-btn" onclick="installPwa()" class="pwa-btn-install">Installer</button>
         </div>
     </div>
-
+    <!-- MODAL : FORMULAIRE PLAT (Géré par Turbo) -->
+    <div id="item-modal" class="modal-overlay" role="dialog" aria-modal="true" onclick="closeItemModal(event)">
+        <div class="modal-box sheet-box" style="padding: 0; background: transparent; box-shadow: none; overflow-y: auto; max-height: 90vh;" onclick="event.stopPropagation()">
+            <!-- C'est ici que Turbo va injecter le contenu de item_form.php -->
+            <turbo-frame id="item-form-frame"></turbo-frame>
+        </div>
+    </div>
 <script>
     let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
     let deferredPrompt;
@@ -690,6 +696,22 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
     
     document.addEventListener("turbo:load", applyTheme);
+        // 10. GESTION DE LA MODALE PLAT (TURBO FRAME)
+    document.addEventListener("turbo:frame-load", (e) => {
+        if (e.target.id === "item-form-frame") {
+            // Quand le formulaire est chargé, on ouvre la modale
+            document.getElementById("item-modal").classList.add("active");
+            document.body.style.overflow = 'hidden'; // Bloque le scroll en arrière-plan
+        }
+    });
+
+    function closeItemModal(e) {
+        // Si on clique sur le fond noir, on ferme
+        if (e && e.target !== e.currentTarget) return;
+        document.getElementById("item-modal").classList.remove("active");
+        document.getElementById("item-form-frame").innerHTML = ""; // Vide le formulaire
+        document.body.style.overflow = ''; // Réactive le scroll
+    }
 </script>
 </body>
 </html>

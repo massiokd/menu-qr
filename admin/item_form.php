@@ -39,39 +39,27 @@ $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? ORDER
 $stmtCat->execute([$resto_id]);
 $categories = $stmtCat->fetchAll();
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title><?= $item_id ? 'Modifier' : 'Ajouter' ?> un plat</title>
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#c2410c">
-    <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
-    <link rel="stylesheet" href="../assets/css/admin.css">
-    <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
-</head>
-<body data-turbo="true">
 
-    <header class="admin-header">
-        <div class="header-brand">
-            <span class="header-eyebrow">Carte &amp; Produits</span>
-            <h1><?= $item_id ? 'Modifier le plat' : 'Nouveau plat' ?></h1>
+<!-- ON ENVELOPPE TOUT DANS LE TURBO FRAME -->
+<turbo-frame id="item-form-frame">
+    <div style="background: var(--surface); border-radius: 1.5rem; padding: 1.5rem; box-shadow: var(--shadow-md);">
+        
+        <!-- EN-TÊTE DE LA MODALE -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h2 class="modal-title" style="margin: 0;"><?= $item_id ? 'Modifier le plat' : 'Nouveau plat' ?></h2>
+            <button type="button" onclick="closeItemModal()" style="background: var(--surface-muted); border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-gray);">
+                &times;
+            </button>
         </div>
-        <div class="header-actions">
-            <a href="admin.php<?= !empty($item['category_id']) ? '?cat_id=' . (int)$item['category_id'] : '' ?>" class="btn-back-pill">Annuler</a>
-        </div>
-    </header>
 
-    <main class="container">
         <?php if (isset($_GET['error']) && $_GET['error'] === 'upload_failed'): ?>
             <div class="feedback-banner feedback-danger">
                 L'image n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.
             </div>
         <?php endif; ?>
 
-        <form id="item-form" action="../actions/save_item.php" method="POST" enctype="multipart/form-data" class="app-card stack-form" data-turbo="false">
+        <!-- LE FORMULAIRE -->
+        <form id="item-form" action="../actions/save_item.php" method="POST" enctype="multipart/form-data" class="stack-form">
 
             <?php if ($item_id): ?>
                 <input type="hidden" name="item_id" value="<?= (int)$item_id ?>">
@@ -101,7 +89,7 @@ $categories = $stmtCat->fetchAll();
             <!-- SECTION PLIABLE : TRADUCTIONS -->
             <details class="form-section">
                 <summary>Traductions (Optionnel)</summary>
-                <div class="section-content" style="background:#fff; padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
+                <div class="section-content" style="background:var(--surface); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
                     
                     <div class="field-group" style="margin-bottom:0.75rem;">
                         <label class="field-label">Nom en Arabe (العربية)</label>
@@ -126,7 +114,7 @@ $categories = $stmtCat->fetchAll();
             <!-- SECTION PLIABLE : TAGS & BADGES -->
             <details class="form-section">
                 <summary>Caractéristiques du plat (Badges)</summary>
-                <div class="section-content" style="background:#fff; padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
+                <div class="section-content" style="background:var(--surface); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
                     <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.75rem;">Ajoutez des badges pour aider vos clients à choisir (Optionnel).</p>
                     
                     <?php 
@@ -192,7 +180,7 @@ $categories = $stmtCat->fetchAll();
 
             <button type="submit" class="btn-primary btn-block">Enregistrer le plat</button>
         </form>
-    </main>
+    </div>
 
     <script>
         function deleteItemImage() {
@@ -259,23 +247,13 @@ $categories = $stmtCat->fetchAll();
             reader.readAsDataURL(file);
         }
 
-        document.addEventListener("turbo:load", function () {
-            const form = document.getElementById('item-form');
-            if (form) {
-                form.addEventListener('submit', function () {
-                    const btn = this.querySelector('button[type="submit"]');
-                    if (btn) {
-                        btn.classList.add('btn-loading');
-                        btn.innerHTML = '<span class="spinner"></span> Enregistrement...';
-                    }
-                });
-            }
-
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js')
-                    .catch(error => console.log('Échec PWA:', error));
+        // On ajoute l'effet de chargement au bouton submit
+        document.getElementById('item-form').addEventListener('submit', function () {
+            const btn = this.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.classList.add('btn-loading');
+                btn.innerHTML = '<span class="spinner"></span> Enregistrement...';
             }
         });
     </script>
-</body>
-</html>
+</turbo-frame>
