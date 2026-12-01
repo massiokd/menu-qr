@@ -430,22 +430,32 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     let priceSaveTimeout;
     let lastUndoData = null;
 
-    // 1. HEADER INTELLIGENT (Avec verrou anti-fermeture)
-    let lastScrollTop = 0;
-    const header = document.getElementById('smartHeader');
-    let isProgrammaticScroll = false; // NOUVEAU : Le verrou
+    // 1. HEADER INTELLIGENT (LOGIQUE EXACTE DU MENU)
+    let lastScrollState = false;
+    let isProgrammaticScroll = false; // Le verrou
 
-    window.addEventListener('scroll', () => {
-        // Si on est en train de faire défiler via un clic, on ne cache pas le header
+    window.addEventListener('scroll', function() {
         if (isProgrammaticScroll) return;
 
-        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-        if (scrollTop > lastScrollTop && scrollTop > 100) {
-            header.classList.add('header-hidden');
-        } else {
-            header.classList.remove('header-hidden');
+        const stickyHeader = document.getElementById('smartSticky');
+        const mainHeader = document.getElementById('smartHeader'); 
+        
+        if (!mainHeader || !stickyHeader) return;
+
+        // On calcule la hauteur du header (logo, nom, boutons)
+        const headerHeight = mainHeader.offsetHeight;
+        
+        // On active le mode texte SEULEMENT quand le header est complètement sorti de l'écran
+        const isScrolled = window.scrollY >= (headerHeight - 20); 
+        
+        if (isScrolled !== lastScrollState) {
+            if (isScrolled) { 
+                stickyHeader.classList.add('is-scrolled'); 
+            } else { 
+                stickyHeader.classList.remove('is-scrolled'); 
+            }
+            lastScrollState = isScrolled;
         }
-        lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
     });
 
     // 2. AUTO-SAVE DU PRIX
@@ -655,17 +665,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
 
     // 7. RECHERCHE & FILTRES
+  // 2. CHANGEMENT DE CATÉGORIE (Avec le verrou anti-mode texte)
     function switchTab(catId) {
         currentCategoryId = catId;
         document.getElementById('searchInput').value = '';
         document.getElementById('clearSearchBtn').style.display = 'none';
         
-        // 1. On change les classes pour afficher la bonne catégorie
         document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
         const targetElement = document.getElementById('cat-' + catId);
         if (targetElement) targetElement.classList.add('active-category');
         
-        // 2. On met à jour le bouton de l'onglet actif
         document.querySelectorAll('.admin-tab-btn').forEach(b => {
             b.classList.remove('active');
             if (b.getAttribute('data-id') == catId) {
@@ -674,16 +683,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             }
         });
 
-        // --- NOUVEAU : LE VERROU ANTI-FERMETURE DU HEADER ---
+        // --- LE VERROU ---
         isProgrammaticScroll = true;
+        const stickyHeader = document.getElementById('smartSticky');
         
-        // On force le header à rester visible pendant l'animation
-        if (header) header.classList.remove('header-hidden');
+        // On force le mode image pendant l'animation
+        if (stickyHeader) stickyHeader.classList.remove('is-scrolled');
+        lastScrollState = false;
 
-        // 3. On scrolle vers le haut de la catégorie
         setTimeout(() => {
             if (targetElement) {
-                const stickyHeader = document.getElementById('smartSticky');
                 const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
                 const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
                 
@@ -693,12 +702,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 });
             }
 
-            // On libère le verrou après 800ms (le temps que l'animation se termine)
+            // On libère le verrou après 800ms
             clearTimeout(window._adminScrollLockTimer);
             window._adminScrollLockTimer = setTimeout(() => {
                 isProgrammaticScroll = false;
-                // On synchronise lastScrollTop pour éviter que le header ne disparaisse d'un coup
-                lastScrollTop = window.pageYOffset || document.documentElement.scrollTop;
             }, 800);
         }, 50);
     }
