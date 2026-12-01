@@ -3064,3 +3064,58 @@ input:checked + .slider:before { transform: translateX(18px); }
     color: var(--brand-color);
     font-weight: 800;
 }
+/* ====================================================
+   CORRECTION DE LA LARGEUR DES PLATS (Texte non coupé)
+   ==================================================== */
+
+/* On réduit l'espace entre les éléments de la ligne */
+.item-compact-row {
+    gap: 0.4rem !important; 
+    padding: 0.6rem 0.5rem !important;
+}
+
+/* Le texte prend tout l'espace disponible */
+.item-info {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding-right: 0 !important;
+}
+
+/* On réduit très légèrement la police pour que plus de lettres rentrent */
+.item-name {
+    font-size: 0.9rem !important;
+}
+
+/* On réduit la largeur de la case prix */
+.price-input-compact {
+    width: 45px !important; /* Au lieu de 60px */
+    font-size: 0.85rem !important;
+}
+
+/* On réduit un peu la taille du bouton switch sur mobile */
+@media (max-width: 767px) {
+    .switch {
+        width: 36px !important;
+        height: 20px !important;
+    }
+    .slider:before {
+        height: 14px !important;
+        width: 14px !important;
+    }
+    input:checked + .slider:before {
+        transform: translateX(16px) !important;
+    }
+}
+
+/* S'assure que la barre de recherche + catégories reste bien collée en haut */
+.admin-sticky-container {
+    top: 0 !important; 
+    z-index: 50;
+    background: var(--bg-color) !important; /* Empêche de voir le texte défiler en dessous */
+}
+
+@media (min-width: 768px) {
+    .admin-sticky-container {
+        top: calc(60px + var(--safe-t)) !important; /* Sur PC, on laisse la place au header si tu veux qu'il reste */
+    }
+}

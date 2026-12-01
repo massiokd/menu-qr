@@ -430,19 +430,17 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     let priceSaveTimeout;
     let lastUndoData = null;
 
-    // 1. HEADER INTELLIGENT (Cache au scroll)
+    // 1. HEADER INTELLIGENT (Seul le header principal se cache, pas les catégories)
     let lastScrollTop = 0;
     const header = document.getElementById('smartHeader');
-    const sticky = document.getElementById('smartSticky');
     
     window.addEventListener('scroll', () => {
         const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        // Si on descend, on cache le header. Sinon on l'affiche.
         if (scrollTop > lastScrollTop && scrollTop > 100) {
             header.classList.add('header-hidden');
-            sticky.classList.add('sticky-hidden');
         } else {
             header.classList.remove('header-hidden');
-            sticky.classList.remove('sticky-hidden');
         }
         lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
     });
