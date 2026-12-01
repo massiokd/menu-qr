@@ -762,9 +762,18 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         const query = document.getElementById('searchInput').value.toLowerCase().trim();
         document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
         
+        // SI LA RECHERCHE EST VIDE : On réinitialise TOUT
         if (query === '') {
             document.querySelectorAll('.category-block').forEach(sec => {
+                // 1. On réaffiche la section de catégorie
                 sec.style.display = '';
+                
+                // 2. LE FIX EST ICI : On réaffiche TOUS les plats à l'intérieur
+                sec.querySelectorAll('.searchable-item').forEach(item => {
+                    item.style.display = 'flex';
+                });
+
+                // 3. On gère l'onglet actif
                 if (sec.id === 'cat-' + currentCategoryId) sec.classList.add('active-category');
                 else sec.classList.remove('active-category');
             });
@@ -772,6 +781,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             return;
         }
 
+        // SI ON CHERCHE QUELQUE CHOSE : On filtre
         document.querySelectorAll('.category-block').forEach(sec => sec.classList.add('active-category'));
         let hasResults = false;
 
