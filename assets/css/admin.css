@@ -787,3 +787,37 @@ html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::pl
     pointer-events: none;
     overflow: hidden;
 }
+/* ====================================================
+   ZONE D'UPLOAD D'IMAGE (Bouton clair et stylisé)
+   ==================================================== */
+.upload-zone-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 1.25rem 1rem;
+    background: var(--surface-muted);
+    border: 2px dashed #d4d4d8;
+    border-radius: 1rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    margin-top: 0.25rem;
+}
+
+.upload-zone-btn:hover {
+    background: var(--brand-light);
+    border-color: var(--brand-color);
+}
+
+.upload-zone-btn:active {
+    transform: scale(0.98);
+}
+
+/* Quand une image est prévisualisée, on enlève la bordure pointillée */
+.upload-zone-btn:has(img[style*="display: block"]) {
+    border: 1px solid var(--border-light);
+    background: var(--surface);
+    padding: 0.5rem;
+}

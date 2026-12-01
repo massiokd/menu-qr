@@ -286,14 +286,18 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Image de la catégorie (Optionnel)</label>
-                    <div class="pro-upload-zone" onclick="document.getElementById('add-cat-image').click()">
-                        <div id="add-cat-placeholder">
-                            <i class="fa-solid fa-camera" style="margin-bottom:0.5rem; color:var(--text-gray);"></i>
-                            <span>Cliquez pour choisir une image</span>
+                    
+                    <!-- BOUTON UPLOAD -->
+                    <label for="add-cat-image" class="upload-zone-btn">
+                        <div id="add-cat-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;">
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 1.5rem; color: var(--brand-color); margin-bottom: 0.2rem;"></i>
+                            <span style="font-weight: 700; font-size: 0.85rem; color: var(--text-dark);">Choisir une image</span>
+                            <span style="font-size: 0.7rem; color: var(--text-gray);">JPG, PNG, WEBP</span>
                         </div>
-                        <img id="add-cat-preview" class="upload-preview-img" style="display:none;" alt="Aperçu">
-                        <input type="file" id="add-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
-                    </div>
+                        <img id="add-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 120px; object-fit: contain; border-radius: 0.5rem;" alt="Aperçu">
+                    </label>
+                    
+                    <input type="file" id="add-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
                 </div>
 
                 <div class="modal-actions">
@@ -321,20 +325,24 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Image (Optionnel)</label>
+                    
+                    <!-- Image existante -->
                     <div id="edit-cat-existing-img-box" style="display:none; position:relative; margin-bottom:0.5rem; width:fit-content;">
-                        <img id="edit-cat-existing-img" src="" style="width: 80px; height: 80px; border-radius:0.5rem; object-fit:cover;">
+                        <img id="edit-cat-existing-img" src="" style="width: 80px; height: 80px; border-radius:0.5rem; object-fit:cover; border: 1px solid var(--border-light);">
                         <button type="button" onclick="deleteCatImage()" style="position:absolute; top:-5px; right:-5px; background:#ef4444; color:#fff; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:12px; box-shadow:0 2px 5px rgba(0,0,0,0.3);"><i class="fa-solid fa-xmark"></i></button>
                     </div>
 
-                    <div class="pro-upload-zone" onclick="document.getElementById('edit-cat-image').click()">
-                        <div id="edit-cat-placeholder">
-                            <i class="fa-solid fa-camera" style="margin-bottom:0.5rem; color:var(--text-gray);"></i>
-                            <span>Choisir une nouvelle image</span>
+                    <!-- Nouveau bouton d'upload -->
+                    <label for="edit-cat-image" class="upload-zone-btn">
+                        <div id="edit-cat-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;">
+                            <i class="fa-solid fa-arrow-up-from-bracket" style="font-size: 1.5rem; color: var(--brand-color); margin-bottom: 0.2rem;"></i>
+                            <span style="font-weight: 700; font-size: 0.85rem; color: var(--text-dark);">Changer l'image</span>
+                            <span style="font-size: 0.7rem; color: var(--text-gray);">JPG, PNG, WEBP</span>
                         </div>
-                        <img id="edit-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 150px; object-fit: contain; border-radius: 0.5rem; background: var(--surface-muted);" alt="Aperçu">
+                        <img id="edit-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 120px; object-fit: contain; border-radius: 0.5rem;" alt="Aperçu">
+                    </label>
 
-                        <input type="file" id="edit-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
-                    </div>
+                    <input type="file" id="edit-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
                     <input type="hidden" name="delete_image" id="edit-cat-delete-flag" value="0">
                 </div>
 
