@@ -2640,3 +2640,80 @@ input:checked + .slider:before { transform: translateX(18px); }
     
     .preview-hint { margin-top: 1rem; font-size: 0.8rem; color: var(--text-gray); text-align: center; }
 }
+/* ====================================================
+   CORRECTION DE LA MISE EN PAGE (GÉRER LE MENU)
+   ==================================================== */
+
+/* 1. Centrer la barre d'actions rapides (Épuisés / Tout remettre dispo) */
+.quick-actions-bar {
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 0.5rem 1rem;
+    border-bottom: none; /* Retire la bordure pleine largeur */
+    justify-content: flex-start;
+}
+
+/* 2. Centrer et limiter la largeur de la liste des plats */
+.menu-list-container {
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+}
+
+/* 3. Corriger l'en-tête de catégorie (Harmonisation) */
+.category-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.category-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+/* 4. Rééquilibrer la ligne du plat (Nom vs Prix/Switch) */
+.item-compact-row {
+    padding: 0.6rem 0.75rem; /* Un peu plus d'espace sur les côtés */
+}
+
+.item-info {
+    flex: 1;
+    min-width: 0;
+    margin-right: 0.5rem; /* Évite que le texte colle au prix */
+}
+
+.item-name {
+    /* On laisse plus de place au nom avant de tronquer avec les "..." */
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+}
+
+/* 5. Améliorer l'affichage sur grand écran (Desktop) */
+@media (min-width: 1024px) {
+    .quick-actions-bar,
+    .menu-list-container,
+    .admin-tabs-wrapper,
+    .search-bar-container,
+    .catalog-toolbar {
+        max-width: 44rem; /* On donne un peu plus de largeur sur PC, mais on garde centré */
+    }
+}
+
+/* 6. Correction pour le mobile : s'assurer que les catégories défilent bien */
+@media (max-width: 767px) {
+    .admin-tabs-wrapper {
+        padding: 0; /* Enlève les marges qui pourraient bloquer le scroll */
+        width: calc(100% - 2rem);
+        margin: 0 auto 0.5rem;
+    }
+}
