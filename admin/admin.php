@@ -87,8 +87,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <a href="../actions/stop_impersonate.php" class="btn-impersonate">Retour Admin</a>
             <?php endif; ?>
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" id="theme-toggle-btn"></button>
-            <button type="button" class="btn-header-action" onclick="showOnboarding()" title="Guide"><i class="fa-solid fa-circle-question"></i></button>
-            <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" class="btn-header-action" title="Voir le menu"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+            
+            <!-- Bouton Voir le menu (avec texte) -->
+            <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" class="btn-header-action" title="Voir le menu">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>Voir le menu</span>
+            </a>
         </div>
     </header>
 
@@ -133,11 +136,12 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     </div>
                 <?php endif; ?>
 
-                <!-- Barre d'actions (Filtres + Épuisés) -->
+                <!-- Barre d'actions (Filtre Épuisés) -->
                 <div class="quick-actions-bar">
                     <button type="button" class="btn-filter-out" onclick="toggleOutOfStock()">
                         <i class="fa-solid fa-triangle-exclamation"></i> Épuisés (<?= $items_out_of_stock ?>)
                     </button>
+                </div>
                     <?php if ($items_out_of_stock > 0): ?>
                         <button type="button" class="btn-restock-all" onclick="restockAll()">
                             <i class="fa-solid fa-arrows-rotate"></i> Tout remettre dispo
@@ -197,11 +201,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                 <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
                                 <span class="category-count"><?= count($items) ?></span>
                             </div>
-                            <div style="display:flex; gap:0.5rem;">
+                            <div class="category-actions">
                                 <button type="button" class="icon-btn edit" onclick="openEditCategory(this)" 
                                         data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom']) ?>" 
                                         data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '') ?>" 
-                                        data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '') ?>">
+                                        data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '') ?>" title="Modifier la catégorie">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
                                 <a href="item_form.php?cat_id=<?= $cat['id'] ?>" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>

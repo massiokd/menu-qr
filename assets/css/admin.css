@@ -2641,79 +2641,184 @@ input:checked + .slider:before { transform: translateX(18px); }
     .preview-hint { margin-top: 1rem; font-size: 0.8rem; color: var(--text-gray); text-align: center; }
 }
 /* ====================================================
-   CORRECTION DE LA MISE EN PAGE (GÉRER LE MENU)
+   CORRECTION FINALE (CENTRAGE ET STYLE DES BOUTONS)
    ==================================================== */
 
-/* 1. Centrer la barre d'actions rapides (Épuisés / Tout remettre dispo) */
-.quick-actions-bar {
-    max-width: 34rem;
+/* 1. Centrer la colonne d'édition et limiter sa largeur */
+.menu-editor-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center; /* Centre tout le contenu */
+    width: 100%;
+}
+
+/* La liste prend une largeur max propre (comme la barre de recherche) */
+.menu-list-container,
+.admin-sticky-container {
+    width: 100%;
+    max-width: 44rem; /* Limite la largeur pour éviter le vide géant */
     margin: 0 auto;
+}
+
+/* 2. Style du bouton "Voir le menu" dans le header */
+.btn-header-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--surface-muted);
+    color: var(--text-dark);
+    text-decoration: none;
     padding: 0.5rem 1rem;
-    border-bottom: none; /* Retire la bordure pleine largeur */
-    justify-content: flex-start;
+    border-radius: 0.5rem;
+    font-weight: 700;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+    border: 1px solid var(--border-light);
+}
+.btn-header-action:hover {
+    background: var(--brand-light);
+    color: var(--brand-color);
+    border-color: var(--brand-color);
+}
+.btn-header-action span {
+    display: none; /* Cache le texte sur mobile */
+}
+@media (min-width: 600px) {
+    .btn-header-action span {
+        display: inline; /* Affiche le texte sur PC */
+    }
 }
 
-/* 2. Centrer et limiter la largeur de la liste des plats */
-.menu-list-container {
-    max-width: 34rem;
+/* 3. Barre d'actions (Bouton Épuisés) */
+.quick-actions-bar {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    background: transparent;
+    border-bottom: none;
+    width: 100%;
+    max-width: 44rem;
     margin: 0 auto;
-    padding: 0 1rem;
+}
+.btn-filter-out {
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-dark);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+}
+.btn-filter-out.active {
+    background: #fee2e2;
+    color: #dc2626;
+    border-color: #fecaca;
 }
 
-/* 3. Corriger l'en-tête de catégorie (Harmonisation) */
+/* 4. L'en-tête de la catégorie (Titre, Crayon, + Plat) */
+.category-block {
+    width: 100%;
+}
+
 .category-header-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-    padding: 0.25rem 0;
+    width: 100%;
+    padding: 0.5rem 0.5rem 0.75rem 0.5rem;
+    margin-top: 1rem;
 }
 
 .category-title-wrap {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
+    gap: 0.6rem;
 }
 
-/* 4. Rééquilibrer la ligne du plat (Nom vs Prix/Switch) */
-.item-compact-row {
-    padding: 0.6rem 0.75rem; /* Un peu plus d'espace sur les côtés */
-}
-
-.item-info {
-    flex: 1;
-    min-width: 0;
-    margin-right: 0.5rem; /* Évite que le texte colle au prix */
-}
-
-.item-name {
-    /* On laisse plus de place au nom avant de tronquer avec les "..." */
-    font-size: 0.95rem;
+.category-header {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
     font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     margin: 0;
 }
 
-/* 5. Améliorer l'affichage sur grand écran (Desktop) */
-@media (min-width: 1024px) {
-    .quick-actions-bar,
-    .menu-list-container,
-    .admin-tabs-wrapper,
-    .search-bar-container,
-    .catalog-toolbar {
-        max-width: 44rem; /* On donne un peu plus de largeur sur PC, mais on garde centré */
-    }
+.category-count {
+    background: var(--surface-muted);
+    color: var(--text-gray);
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
 }
 
-/* 6. Correction pour le mobile : s'assurer que les catégories défilent bien */
-@media (max-width: 767px) {
-    .admin-tabs-wrapper {
-        padding: 0; /* Enlève les marges qui pourraient bloquer le scroll */
-        width: calc(100% - 2rem);
-        margin: 0 auto 0.5rem;
-    }
+/* Conteneur des boutons à droite */
+.category-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Bouton Crayon (Modifier) */
+.icon-btn.edit {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-gray);
+    border: 1px solid var(--border-light);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.icon-btn.edit:hover {
+    background: var(--brand-light);
+    color: var(--brand-color);
+    border-color: var(--brand-color);
+}
+
+/* Bouton + Plat */
+.btn-add-compact {
+    background: var(--brand-color);
+    color: #fff;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: background 0.2s;
+    box-shadow: 0 4px 10px rgba(194, 65, 12, 0.2);
+}
+.btn-add-compact:hover {
+    background: var(--brand-hover);
+}
+
+/* 5. Conteneur de la liste avec la bordure propre */
+.items-list-container {
+    background: var(--surface);
+    border-radius: 1rem;
+    border: 1px solid var(--border-light);
+    overflow: hidden;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+    margin-bottom: 1.5rem;
+}
+
+/* 6. Ligne du plat (Bien alignée) */
+.item-compact-row {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-light);
+}
+.item-compact-row:last-child {
+    border-bottom: none;
 }
