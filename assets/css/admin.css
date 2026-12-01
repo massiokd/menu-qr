@@ -736,3 +736,53 @@ html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::pl
         bottom: 1.5rem;
     }
 }
+
+/* ====================================================
+   ANIMATION FLUIDE DU MODE TEXTE
+   ==================================================== */
+
+/* On ajoute une transition sur le bouton et le conteneur d'image */
+.admin-tab-btn {
+    transition: all 0.3s ease !important;
+}
+
+.admin-tab-img-wrapper {
+    transition: all 0.3s ease !important;
+}
+
+/* Quand on scrolle (Mode Texte) */
+.admin-sticky-container.is-scrolled .admin-tab-btn {
+    flex-direction: row;
+    width: auto;
+    padding: 0.5rem 1rem !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--border-light) !important;
+    border-radius: 999px !important;
+    height: 38px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+}
+
+/* ON REMPLACE display: none PAR une réduction fluide */
+.admin-sticky-container.is-scrolled .admin-tab-img-wrapper {
+    width: 0 !important;
+    height: 0 !important;
+    opacity: 0 !important;
+    transform: scale(0) !important;
+    margin-bottom: 0 !important;
+    pointer-events: none;
+}
+
+.admin-sticky-container.is-scrolled .admin-tab-name {
+    font-size: 0.85rem;
+    color: var(--text-dark);
+    white-space: nowrap;
+    -webkit-line-clamp: 1;
+}
+
+.admin-sticky-container.is-scrolled .admin-tab-btn.active {
+    background: var(--brand-color) !important;
+    border-color: var(--brand-color) !important;
+}
+.admin-sticky-container.is-scrolled .admin-tab-btn.active .admin-tab-name {
+    color: #fff;
+}

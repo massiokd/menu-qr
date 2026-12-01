@@ -144,26 +144,26 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     </button>
                 </div>
 
-<div class="admin-tabs-wrapper" id="adminTabsWrapper">
-    <div class="admin-category-tabs">
-        <?php foreach ($categories as $cat): ?>
-            <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
-                
-                <?php if (!empty($cat['image_url'])): ?>
-                    <div class="admin-tab-img-wrapper">
-                        <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
+                <div class="admin-tabs-wrapper" id="adminTabsWrapper">
+                    <div class="admin-category-tabs">
+                        <?php foreach ($categories as $cat): ?>
+                            <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
+                                
+                                <?php if (!empty($cat['image_url'])): ?>
+                                    <div class="admin-tab-img-wrapper">
+                                        <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
+                                    </div>
+                                <?php else: ?>
+                                    <div class="admin-tab-img-wrapper" style="background:var(--surface-muted); color:var(--text-gray);">
+                                        <i class="fa-solid fa-utensils"></i>
+                                    </div>
+                                <?php endif; ?>
+                                
+                                <span class="admin-tab-name"><?= htmlspecialchars($cat['nom']) ?></span>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
-                <?php else: ?>
-                    <div class="admin-tab-img-wrapper" style="background:var(--surface-muted); color:var(--text-gray);">
-                        <i class="fa-solid fa-utensils"></i>
-                    </div>
-                <?php endif; ?>
-                
-                <span class="admin-tab-name"><?= htmlspecialchars($cat['nom']) ?></span>
-            </button>
-        <?php endforeach; ?>
-    </div>
-</div>
+                </div>
 
                 <div class="catalog-toolbar">
                     <button type="button" class="toolbar-btn toolbar-btn-primary" onclick="openAddCategoryModal()">
@@ -195,10 +195,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     <div id="cat-<?= $cat['id'] ?>" class="category-block <?= $first_category_id == $cat['id'] ? 'active-category' : '' ?>">
                         
                         <div class="category-header-row">
-<div class="category-title-wrap">
-    <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
-    <span class="category-count"><?= count($items) ?></span>
-</div>
+                            <div class="category-title-wrap">
+                                <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
+                                <span class="category-count"><?= count($items) ?></span>
+                            </div>
                             <div class="category-actions">
                                 <button type="button" class="icon-btn edit" onclick="openEditCategory(this)" 
                                         data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom']) ?>" 
@@ -215,9 +215,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                 <div class="empty-category-box"><p>Aucun plat dans cette catégorie.</p></div>
                             <?php endif; ?>
 
-<?php foreach ($items as $item): 
-    $img_url = !empty($item['image_url']) ? htmlspecialchars($item['image_url']) : '';
-?>
+                            <?php foreach ($items as $item): 
+                                $img_url = !empty($item['image_url']) ? htmlspecialchars($item['image_url']) : '';
+                            ?>
                                 <div class="item-compact-row searchable-item <?= !$item['disponible'] ? 'is-out-stock' : '' ?>" data-id="<?= $item['id'] ?>">
                                     
                                     <div class="item-thumb">
@@ -417,6 +417,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <button type="button" id="pwa-install-btn" onclick="installPwa()" class="pwa-btn-install">Installer</button>
         </div>
     </div>
+    
     <!-- MODAL : FORMULAIRE PLAT (Géré par Turbo) -->
     <div id="item-modal" class="modal-overlay" role="dialog" aria-modal="true" onclick="closeItemModal(event)">
         <div class="modal-box sheet-box" style="padding: 0; background: transparent; box-shadow: none; overflow-y: auto; max-height: 90vh;" onclick="event.stopPropagation()">
@@ -424,41 +425,42 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <turbo-frame id="item-form-frame"></turbo-frame>
         </div>
     </div>
+
 <script>
     let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
     let deferredPrompt;
     let priceSaveTimeout;
     let lastUndoData = null;
 
-    // 1. HEADER INTELLIGENT (LOGIQUE EXACTE DU MENU)
+    // ==========================================
+    // 1. SCROLL INTELLIGENT (Image -> Texte)
+    // ==========================================
     let lastScrollState = false;
     let isProgrammaticScroll = false; // Le verrou
 
     window.addEventListener('scroll', function() {
         if (isProgrammaticScroll) return;
 
-        const stickyHeader = document.getElementById('smartSticky');
-        const mainHeader = document.getElementById('smartHeader'); 
-        
-        if (!mainHeader || !stickyHeader) return;
+        const stickyContainer = document.getElementById('smartSticky');
+        if (!stickyContainer) return;
 
-        // On calcule la hauteur du header (logo, nom, boutons)
-        const headerHeight = mainHeader.offsetHeight;
-        
-        // On active le mode texte SEULEMENT quand le header est complètement sorti de l'écran
-        const isScrolled = window.scrollY >= (headerHeight - 20); 
-        
+        // On vérifie si le conteneur collant est arrivé tout en haut de l'écran
+        // getBoundingClientRect().top <= 1 est ultra fiable, peu importe la taille du header
+        const isScrolled = stickyContainer.getBoundingClientRect().top <= 1;
+
         if (isScrolled !== lastScrollState) {
             if (isScrolled) { 
-                stickyHeader.classList.add('is-scrolled'); 
+                stickyContainer.classList.add('is-scrolled'); 
             } else { 
-                stickyHeader.classList.remove('is-scrolled'); 
+                stickyContainer.classList.remove('is-scrolled'); 
             }
             lastScrollState = isScrolled;
         }
     });
 
-    // 2. CHANGEMENT DE CATÉGORIE (Avec le verrou anti-mode texte)
+    // ==========================================
+    // 2. CHANGEMENT DE CATÉGORIE (UNIQUE)
+    // ==========================================
     function switchTab(catId) {
         currentCategoryId = catId;
         document.getElementById('searchInput').value = '';
@@ -476,34 +478,44 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             }
         });
 
-        // --- LE VERROU ---
+        // --- LE VERROU ANTI-MODE TEXTE ---
         isProgrammaticScroll = true;
-        const stickyHeader = document.getElementById('smartSticky');
+        const stickyContainer = document.getElementById('smartSticky');
         
         // On force le mode image pendant l'animation
-        if (stickyHeader) stickyHeader.classList.remove('is-scrolled');
+        if (stickyContainer) stickyContainer.classList.remove('is-scrolled');
         lastScrollState = false;
 
         setTimeout(() => {
             if (targetElement) {
-                const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
+                const stickyHeight = stickyContainer ? stickyContainer.offsetHeight : 0;
                 const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
                 
+                // On scrolle vers la catégorie (le -10 laisse un petit espace au-dessus)
                 window.scrollTo({
-                    top: elementPosition - stickyHeight - 20,
+                    top: elementPosition - stickyHeight - 10,
                     behavior: 'smooth'
                 });
             }
 
-            // On libère le verrou après 800ms
+            // On libère le verrou après 800ms (le temps que l'animation se termine)
             clearTimeout(window._adminScrollLockTimer);
             window._adminScrollLockTimer = setTimeout(() => {
                 isProgrammaticScroll = false;
+                
+                // On vérifie l'état final pour éviter tout bug visuel
+                if (stickyContainer) {
+                    const isScrolled = stickyContainer.getBoundingClientRect().top <= 1;
+                    if (isScrolled) {
+                        stickyContainer.classList.add('is-scrolled');
+                        lastScrollState = true;
+                    }
+                }
             }, 800);
         }, 50);
     }
 
-    // 2. AUTO-SAVE DU PRIX
+    // 3. AUTO-SAVE DU PRIX
     function autoSavePrice(itemId, inputEl) {
         const newPrice = inputEl.value;
         const oldPrice = inputEl.getAttribute('data-old-price');
@@ -534,7 +546,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }, 800);
     }
 
-    // 3. TOGGLE DISPO (Switch)
+    // 4. TOGGLE DISPO (Switch)
     function toggleDispoSwitch(itemId, checkboxEl) {
         const formData = new FormData();
         formData.append('action', 'toggle_dispo');
@@ -559,9 +571,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             });
     }
 
-    // 4. MENU KEBAB (...)
+    // 5. MENU KEBAB (...)
     function toggleKebab(e, btn) {
-        e.stopPropagation(); // Empêche la fermeture immédiate
+        e.stopPropagation(); 
         const dropdown = btn.nextElementSibling;
         document.querySelectorAll('.kebab-dropdown').forEach(el => {
             if (el !== dropdown) el.classList.remove('show');
@@ -574,7 +586,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }
     });
 
-    // 5. TOAST
+    // 6. TOAST
     function showToast(message, allowUndo = false, undoCallback = null) {
         const toast = document.getElementById('toast');
         const msgSpan = document.getElementById('toastMessage');
@@ -602,7 +614,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         if (lastUndoData) { lastUndoData(); showToast('Annulé'); }
     }
 
-    // 6. GESTION DES CATÉGORIES & MODALES
+    // 7. GESTION DES CATÉGORIES & MODALES
     function openAddCategoryModal() {
         document.getElementById('add-category-modal').classList.add('active');
         document.getElementById('add-cat-image').value = '';
@@ -658,9 +670,8 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             reader.onload = function(e) {
                 const img = new Image();
                 img.onload = function() {
-                    // 1. Création du canvas pour compresser
                     const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 800; // On réduit pour alléger
+                    const MAX_WIDTH = 800; 
                     let width = img.width;
                     let height = img.height;
 
@@ -674,10 +685,8 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, width, height);
 
-                    // 2. On convertit tout en JPEG (qualité 80%)
                     const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
 
-                    // 3. Affichage de l'aperçu
                     const imgPreview = document.getElementById(previewId);
                     imgPreview.src = compressedBase64;
                     imgPreview.style.display = 'block';
@@ -693,14 +702,13 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     const existingBox = document.getElementById('edit-cat-existing-img-box');
                     if (existingBox) existingBox.style.display = 'none';
 
-                    // 4. ON REMPLACE LE FICHIER DANS L'INPUT PAR LE JPEG COMPRESSÉ
                     fetch(compressedBase64)
                         .then(res => res.blob())
                         .then(blob => {
                             const compressedFile = new File([blob], "image.jpg", { type: "image/jpeg" });
                             const dataTransfer = new DataTransfer();
                             dataTransfer.items.add(compressedFile);
-                            input.files = dataTransfer.files; // Le serveur recevra ce JPEG !
+                            input.files = dataTransfer.files; 
                         });
                 };
                 img.src = e.target.result;
@@ -709,71 +717,17 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }
     }
 
-    // 7. RECHERCHE & FILTRES
-    function switchTab(catId) {
-        currentCategoryId = catId;
-        document.getElementById('searchInput').value = '';
-        document.getElementById('clearSearchBtn').style.display = 'none';
-        
-        // 1. On change les classes pour afficher la bonne catégorie
-        document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
-        const targetElement = document.getElementById('cat-' + catId);
-        if (targetElement) targetElement.classList.add('active-category');
-        
-        // 2. On met à jour le bouton de l'onglet actif
-        document.querySelectorAll('.admin-tab-btn').forEach(b => {
-            b.classList.remove('active');
-            if (b.getAttribute('data-id') == catId) {
-                b.classList.add('active');
-                b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-            }
-        });
-
-        // --- NOUVEAU : LE VERROU ANTI-FERMETURE DU HEADER ---
-        isProgrammaticScroll = true;
-        
-        // On force le header à rester visible pendant l'animation
-        if (header) header.classList.remove('header-hidden');
-
-        // 3. On scrolle vers le haut de la catégorie
-        setTimeout(() => {
-            if (targetElement) {
-                const stickyHeader = document.getElementById('smartSticky');
-                const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
-                const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
-                
-                window.scrollTo({
-                    top: elementPosition - stickyHeight - 20,
-                    behavior: 'smooth'
-                });
-            }
-
-            // On libère le verrou après 800ms (le temps que l'animation se termine)
-            clearTimeout(window._adminScrollLockTimer);
-            window._adminScrollLockTimer = setTimeout(() => {
-                isProgrammaticScroll = false;
-                // On synchronise lastScrollTop pour éviter que le header ne disparaisse d'un coup
-                lastScrollTop = window.pageYOffset || document.documentElement.scrollTop;
-            }, 800);
-        }, 50);
-    }
-
+    // 8. RECHERCHE & FILTRES
     function filterItems() {
         const query = document.getElementById('searchInput').value.toLowerCase().trim();
         document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
         
-        // SI LA RECHERCHE EST VIDE : On réinitialise TOUT
         if (query === '') {
             document.querySelectorAll('.category-block').forEach(sec => {
-                // 1. On réaffiche la section de catégorie
                 sec.style.display = '';
-                
-                // 2. LE FIX EST ICI : On réaffiche TOUS les plats à l'intérieur
                 sec.querySelectorAll('.searchable-item').forEach(item => {
                     item.style.display = 'flex';
                 });
-
-                // 3. On gère l'onglet actif
                 if (sec.id === 'cat-' + currentCategoryId) sec.classList.add('active-category');
                 else sec.classList.remove('active-category');
             });
@@ -781,7 +735,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             return;
         }
 
-        // SI ON CHERCHE QUELQUE CHOSE : On filtre
         document.querySelectorAll('.category-block').forEach(sec => sec.classList.add('active-category'));
         let hasResults = false;
 
@@ -810,7 +763,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
     function showOnboarding() { document.getElementById('onboarding-modal').classList.add('active'); }
 
-    // 8. PWA
+    // 9. PWA
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPrompt = e;
@@ -841,7 +794,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         localStorage.setItem('pwa_dismissed', Date.now());
     };
 
-    // 9. THEME (Dark Mode)
+    // 10. THEME (Dark Mode)
     function applyTheme() {
         const isDark = localStorage.getItem('admin_theme') === 'dark';
         const btn = document.getElementById('theme-toggle-btn');
@@ -860,23 +813,21 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
     
     document.addEventListener("turbo:load", applyTheme);
-        // 10. GESTION DE LA MODALE PLAT (TURBO FRAME)
+
+    // 11. MODALE PLAT (TURBO)
     document.addEventListener("turbo:frame-load", (e) => {
         if (e.target.id === "item-form-frame") {
-            // Quand le formulaire est chargé, on ouvre la modale
             document.getElementById("item-modal").classList.add("active");
-            document.body.style.overflow = 'hidden'; // Bloque le scroll en arrière-plan
+            document.body.style.overflow = 'hidden'; 
         }
     });
 
     function closeItemModal(e) {
-        // Si on clique sur le fond noir, on ferme
         if (e && e.target !== e.currentTarget) return;
         document.getElementById("item-modal").classList.remove("active");
-        document.getElementById("item-form-frame").innerHTML = ""; // Vide le formulaire
-        document.body.style.overflow = ''; // Réactive le scroll
+        document.getElementById("item-form-frame").innerHTML = ""; 
+        document.body.style.overflow = ''; 
     }
-        // Fermer la modale avant que Turbo ne sauvegarde la page en cache
     document.addEventListener("turbo:before-cache", () => {
         closeItemModal();
     });
