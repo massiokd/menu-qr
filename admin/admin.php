@@ -444,9 +444,18 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         const stickyContainer = document.getElementById('smartSticky');
         if (!stickyContainer) return;
 
-        // On vérifie si le conteneur collant est arrivé tout en haut de l'écran
-        // getBoundingClientRect().top <= 1 est ultra fiable, peu importe la taille du header
-        const isScrolled = stickyContainer.getBoundingClientRect().top <= 1;
+        const topPosition = stickyContainer.getBoundingClientRect().top;
+        
+        // --- SYSTÈME ANTI-FLICKER (Hystérésis) ---
+        let isScrolled;
+        if (lastScrollState) {
+            // Si on est DÉJÀ en mode texte, on reste en texte tant que top <= 1
+            isScrolled = topPosition <= 1;
+        } else {
+            // Si on est en mode image, il faut scroller un peu plus bas (top <= -5) pour passer en texte
+            // Ça évite que ça bascule dès qu'on touche le haut
+            isScrolled = topPosition <= -5; 
+        }
 
         if (isScrolled !== lastScrollState) {
             if (isScrolled) { 

@@ -786,3 +786,22 @@ html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::pl
 .admin-sticky-container.is-scrolled .admin-tab-btn.active .admin-tab-name {
     color: #fff;
 }
+/* Anti-flicker : on stabilise la hauteur des boutons */
+.admin-tab-btn {
+    min-height: 80px; /* Garde une hauteur constante */
+}
+
+.admin-sticky-container.is-scrolled .admin-tab-btn {
+    min-height: 38px; /* Hauteur réduite en mode texte */
+}
+
+/* On s'assure que le conteneur d'image ne prend pas de place en mode texte */
+.admin-sticky-container.is-scrolled .admin-tab-img-wrapper {
+    width: 0 !important;
+    height: 0 !important;
+    opacity: 0 !important;
+    transform: scale(0) !important;
+    margin-bottom: 0 !important;
+    pointer-events: none;
+    overflow: hidden;
+}
