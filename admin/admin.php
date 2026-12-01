@@ -430,13 +430,16 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     let priceSaveTimeout;
     let lastUndoData = null;
 
-    // 1. HEADER INTELLIGENT (Seul le header principal se cache, pas les catégories)
+    // 1. HEADER INTELLIGENT (Avec verrou anti-fermeture)
     let lastScrollTop = 0;
     const header = document.getElementById('smartHeader');
-    
+    let isProgrammaticScroll = false; // NOUVEAU : Le verrou
+
     window.addEventListener('scroll', () => {
+        // Si on est en train de faire défiler via un clic, on ne cache pas le header
+        if (isProgrammaticScroll) return;
+
         const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-        // Si on descend, on cache le header. Sinon on l'affiche.
         if (scrollTop > lastScrollTop && scrollTop > 100) {
             header.classList.add('header-hidden');
         } else {
@@ -667,28 +670,37 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             b.classList.remove('active');
             if (b.getAttribute('data-id') == catId) {
                 b.classList.add('active');
-                // Optionnel : centre le bouton dans la barre de défilement horizontale
                 b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
             }
         });
 
-        // 3. NOUVEAU : On scrolle vers le haut de la catégorie
+        // --- NOUVEAU : LE VERROU ANTI-FERMETURE DU HEADER ---
+        isProgrammaticScroll = true;
+        
+        // On force le header à rester visible pendant l'animation
+        if (header) header.classList.remove('header-hidden');
+
+        // 3. On scrolle vers le haut de la catégorie
         setTimeout(() => {
             if (targetElement) {
-                // On récupère la hauteur de la barre collante (recherche + onglets + boutons)
                 const stickyHeader = document.getElementById('smartSticky');
                 const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
-                
-                // On calcule la position exacte de la catégorie sur la page
                 const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
                 
-                // On fait défiler la page en laissant un petit espace (20px) sous la barre
                 window.scrollTo({
                     top: elementPosition - stickyHeight - 20,
                     behavior: 'smooth'
                 });
             }
-        }, 50); // Un délai de 50ms permet au navigateur d'afficher la catégorie avant de scroller
+
+            // On libère le verrou après 800ms (le temps que l'animation se termine)
+            clearTimeout(window._adminScrollLockTimer);
+            window._adminScrollLockTimer = setTimeout(() => {
+                isProgrammaticScroll = false;
+                // On synchronise lastScrollTop pour éviter que le header ne disparaisse d'un coup
+                lastScrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            }, 800);
+        }, 50);
     }
 
     function filterItems() {
