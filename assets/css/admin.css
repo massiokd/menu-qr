@@ -2970,3 +2970,27 @@ input:checked + .slider:before { transform: translateX(18px); }
 .category-title-wrap img {
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
+/* ====================================================
+   IMAGES DANS LES ONGLETS CATÉGORIES
+   ==================================================== */
+
+.admin-tab-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem; /* Espace entre l'image et le texte */
+}
+
+.tab-cat-img {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%; /* Rend l'image toute ronde */
+    object-fit: cover;  /* Évite que l'image soit écrasée */
+    border: 2px solid transparent;
+    background: var(--surface-muted);
+    transition: all 0.2s ease;
+}
+
+/* Quand l'onglet est actif, on met une bordure blanche autour de l'image pour la faire ressortir */
+.admin-tab-btn.active .tab-cat-img {
+    border-color: rgba(255, 255, 255, 0.5);
+}

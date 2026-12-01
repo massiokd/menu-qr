@@ -145,13 +145,17 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 </div>
 
                 <div class="admin-tabs-wrapper" id="adminTabsWrapper">
-                    <div class="admin-category-tabs">
-                        <?php foreach ($categories as $cat): ?>
-                            <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
-                                <?= htmlspecialchars($cat['nom']) ?>
-                            </button>
-                        <?php endforeach; ?>
-                    </div>
+<div class="admin-category-tabs">
+    <?php foreach ($categories as $cat): ?>
+        <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
+            <!-- On affiche l'image si elle existe -->
+            <?php if (!empty($cat['image_url'])): ?>
+                <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" class="tab-cat-img">
+            <?php endif; ?>
+            <span><?= htmlspecialchars($cat['nom']) ?></span>
+        </button>
+    <?php endforeach; ?>
+</div>
                 </div>
 
                 <div class="catalog-toolbar">
