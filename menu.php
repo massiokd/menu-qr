@@ -431,20 +431,20 @@ $t = $ui_texts[$lang];
     </button>
 
     <script>
-        let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
+               let currentCategoryId = "<?= $first_category_id ?? 'tout' ?>";
         let lastScrollState = false;
+        let isProgrammaticScroll = false; // NOUVEAU : Le verrou
 
         window.addEventListener('scroll', function() {
+            // Si on est en train de faire défiler la page via un clic sur un bouton, on ne fait rien
+            if (isProgrammaticScroll) return;
+
             const stickyHeader = document.getElementById('stickyHeader');
-            const mainHeader = document.querySelector('.header'); // Le haut avec le logo et les infos
+            const mainHeader = document.querySelector('.header');
             
             if (!mainHeader || !stickyHeader) return;
 
-            // On récupère la hauteur réelle du header (logo, nom, statut, réseaux...)
             const headerHeight = mainHeader.offsetHeight;
-            
-            // On active la réduction SEULEMENT quand on a scrollé au-delà du header
-            // (On met -10 pour déclencher pile quand la barre arrive en haut)
             const isScrolled = window.scrollY >= (headerHeight - 10); 
             
             if (isScrolled !== lastScrollState) {
@@ -577,14 +577,29 @@ $t = $ui_texts[$lang];
                 if (b.getAttribute('data-id') == catId) { b.classList.add('active'); b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
             });
             
+            // --- NOUVEAU : LE VERROU ANTI-MODE TEXTE ---
+            isProgrammaticScroll = true; 
+            
+            // On force l'affichage des images pendant le défilement
+            const stickyHeader = document.getElementById('stickyHeader');
+            if (stickyHeader) stickyHeader.classList.remove('is-scrolled');
+            lastScrollState = false;
+
             setTimeout(() => {
                 let targetElement = catId === 'tout' ? document.querySelector('.main-content') : document.getElementById('cat-' + catId);
                 if (targetElement) {
                     const stickyHeader = document.getElementById('stickyHeader');
                     const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
                     const targetPosition = targetElement.getBoundingClientRect().top + window.scrollY - stickyHeight - 20;
+                    
                     window.scrollTo({ top: targetPosition, behavior: 'smooth' });
                 }
+                
+                // On libère le verrou après 800ms (le temps que l'animation de scroll se termine)
+                clearTimeout(window._scrollLockTimer);
+                window._scrollLockTimer = setTimeout(() => {
+                    isProgrammaticScroll = false;
+                }, 800);
             }, 50);
         }
 
