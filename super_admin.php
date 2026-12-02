@@ -71,9 +71,7 @@ $stmt->execute($params);
 $restos = $stmt->fetchAll();
 
 // --- INTERCEPTION POUR LA RECHERCHE AJAX ---
-// Si la requête est faite par le JavaScript, on affiche UNIQUEMENT les lignes du tableau et on s'arrête.
-$is_ajax = isset($_GET['ajax_search']);
-if ($is_ajax) {
+if (isset($_GET['ajax_search'])) {
     if (empty($restos)) {
         echo '<tr><td colspan="6" class="text-center py-6 text-gray-500">Aucun restaurant trouvé.</td></tr>';
     } else {
@@ -108,10 +106,10 @@ if ($is_ajax) {
                     <a href="actions/impersonate.php?resto_id=<?= $r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
                     <button onclick="openStatsModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
                     
-                    <!-- MENU KEBAB CORRIGÉ (s'ouvre vers le haut si on est en bas) -->
                     <div class="relative inline-block text-left ml-1">
                         <button onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-                        <div class="kebab-dropdown absolute right-0 bottom-full mb-1 md:bottom-auto md:top-full md:mt-1 w-48 bg-white rounded-xl shadow-xl border border-gray-100 flex-col z-[100] py-1">
+                        
+                        <div class="kebab-dropdown fixed w-48 bg-white rounded-xl shadow-xl border border-gray-100 flex-col z-[9999] py-1">
                             <button onclick="openAddDaysModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>', '<?= $r['expires_at'] ? $r['expires_at'] : '' ?>')" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-calendar-plus w-4 text-green-500"></i> Ajouter des jours</button>
                             <button onclick="openEmailModal(<?= $r['id'] ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-envelope w-4 text-indigo-500"></i> Envoyer un email</button>
                             <form action="actions/reset_password_admin.php" method="POST" onsubmit="return confirm('Réinitialiser le mot de passe ?')">
@@ -128,7 +126,7 @@ if ($is_ajax) {
             <?php 
         }
     }
-    exit; // On arrête le script ici pour la requête AJAX
+    exit;
 }
 
 // --- HISTORIQUE PAIEMENTS ---
@@ -156,6 +154,7 @@ $suggestions = $stmtSugg->fetchAll();
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
         
+        /* Menu Kebab caché par défaut */
         .kebab-dropdown { display: none; }
         .kebab-dropdown.show { display: flex; }
     </style>
@@ -246,10 +245,9 @@ $suggestions = $stmtSugg->fetchAll();
         <div id="tab-restaurants" class="p-4 md:p-8 hidden">
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
                 
-                <!-- RECHERCHE AJAX -->
                 <div class="flex-1 flex gap-2 w-full md:w-auto relative">
                     <i class="fa-solid fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                    <input type="text" id="searchInput" value="<?= htmlspecialchars($search) ?>" placeholder="Rechercher un restaurant..." onkeyup="searchRestos(this.value)" class="w-full md:w-80 border border-gray-300 rounded-lg pl-10 pr-4 py-2 focus:border-orange-500 outline-none">
+                    <input type="text" id="searchInput" value="<?= htmlspecialchars($search) ?>" placeholder="Rechercher un restaurant..." onkeyup="searchRestos(this.value)" onkeydown="if(event.key === 'Enter'){event.preventDefault();}" class="w-full md:w-80 border border-gray-300 rounded-lg pl-10 pr-4 py-2 focus:border-orange-500 outline-none">
                     <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="bg-gray-200 text-gray-700 px-3 py-2 rounded-lg font-bold hover:bg-gray-300 hidden items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 
@@ -309,7 +307,8 @@ $suggestions = $stmtSugg->fetchAll();
                                     
                                     <div class="relative inline-block text-left ml-1">
                                         <button onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-                                        <div class="kebab-dropdown absolute right-0 bottom-full mb-1 md:bottom-auto md:top-full md:mt-1 w-48 bg-white rounded-xl shadow-xl border border-gray-100 flex-col z-[100] py-1">
+                                        
+                                        <div class="kebab-dropdown fixed w-48 bg-white rounded-xl shadow-xl border border-gray-100 flex-col z-[9999] py-1">
                                             <button onclick="openAddDaysModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>', '<?= $r['expires_at'] ? $r['expires_at'] : '' ?>')" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-calendar-plus w-4 text-green-500"></i> Ajouter des jours</button>
                                             <button onclick="openEmailModal(<?= $r['id'] ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-envelope w-4 text-indigo-500"></i> Envoyer un email</button>
                                             <form action="actions/reset_password_admin.php" method="POST" onsubmit="return confirm('Réinitialiser le mot de passe ?')">
@@ -329,7 +328,6 @@ $suggestions = $stmtSugg->fetchAll();
                 </div>
             </div>
             
-            <!-- Pagination (cachée pendant la recherche) -->
             <div id="pagination-container" class="<?= !empty($search) ? 'hidden' : '' ?>">
                 <?php if($total_pages > 1): ?>
                 <div class="flex flex-col sm:flex-row justify-between items-center mt-6 bg-white px-4 py-3 rounded-2xl border border-gray-100 shadow-sm gap-4">
@@ -410,8 +408,10 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </main>
 
-    <!-- (Les modales restent inchangées, je les ai raccourcies ici pour la lisibilité du code, remets les tiennes) -->
-    
+    <!-- ========================================== -->
+    <!-- MODALES                                     -->
+    <!-- ========================================== -->
+
     <!-- 1. Add Resto -->
     <div id="add-resto-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
@@ -602,11 +602,10 @@ $suggestions = $stmtSugg->fetchAll();
             const pagination = document.getElementById('pagination-container');
 
             clearBtn.style.display = query.length > 0 ? 'flex' : 'none';
-            pagination.style.display = query.length > 0 ? 'none' : 'block'; // On cache la pagination pendant la recherche
+            pagination.style.display = query.length > 0 ? 'none' : 'block';
 
             searchTimeout = setTimeout(() => {
                 if (query.length === 0) {
-                    // Si la recherche est vide, on recharge la page pour retrouver la vue par défaut
                     window.location.href = 'super_admin.php';
                     return;
                 }
@@ -621,7 +620,7 @@ $suggestions = $stmtSugg->fetchAll();
                     .catch(() => {
                         tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-red-500">Erreur lors de la recherche.</td></tr>';
                     });
-            }, 300); // Debounce de 300ms
+            }, 300);
         }
 
         function clearSearch() {
@@ -633,20 +632,50 @@ $suggestions = $stmtSugg->fetchAll();
         function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
         function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
         
-        // --- MENU KEBAB (Actions tableau) ---
+        // --- MENU KEBAB INTELLIGENT (FIXED POSITION) ---
         function toggleKebab(e, btn) {
             e.stopPropagation();
             const dropdown = btn.nextElementSibling;
-            document.querySelectorAll('.kebab-dropdown').forEach(el => {
-                if (el !== dropdown) el.classList.remove('show');
-            });
-            dropdown.classList.toggle('show');
+            
+            // Si le menu est déjà ouvert, on le ferme
+            if (dropdown.classList.contains('show')) {
+                dropdown.classList.remove('show');
+                return;
+            }
+
+            // On ferme tous les autres menus
+            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+
+            // On calcule la position du bouton
+            const rect = btn.getBoundingClientRect();
+            
+            // On positionne le menu en "fixed" pour qu'il échappe au tableau
+            dropdown.style.position = 'fixed';
+            dropdown.style.left = (rect.right - 192) + 'px'; // 192 = largeur du menu (w-48)
+            
+            // On affiche le menu temporairement pour mesurer sa hauteur
+            dropdown.classList.add('show');
+            const dropdownHeight = dropdown.offsetHeight;
+            
+            // On vérifie s'il y a assez de place en bas de l'écran
+            if (rect.bottom + dropdownHeight + 10 > window.innerHeight) {
+                // Pas assez de place en bas : on ouvre vers le haut
+                dropdown.style.top = (rect.top - dropdownHeight - 5) + 'px';
+            } else {
+                // Assez de place : on ouvre vers le bas
+                dropdown.style.top = (rect.bottom + 5) + 'px';
+            }
         }
+
+        // Fermer les menus au clic ailleurs ou au scroll
         document.addEventListener('click', (e) => {
             if (!e.target.closest('.relative')) {
                 document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
             }
         });
+        window.addEventListener('scroll', () => {
+            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+        }, true);
 
         function openEditModal(resto) {
             document.getElementById('edit-resto-id').value = resto.id;
