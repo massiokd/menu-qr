@@ -108,7 +108,7 @@ foreach ($all_items as $item) {
 
 // --- DÉTECTION DES TRADUCTIONS ---
 $has_translations = false;
-if (!empty($resto['nom_ar']) || !empty($resto['nom_en'])) $has_translations = true;
+if (!empty($resto['nom_ar']) || !empty($resto['nom_en']) || !empty($resto['slogan_ar']) || !empty($resto['slogan_en'])) $has_translations = true;
 foreach ($categories as $cat) {
     if ($cat['id'] !== 'tout' && $cat['id'] !== 'promo') {
         if (!empty($cat['nom_ar']) || !empty($cat['nom_en'])) { $has_translations = true; break; }
@@ -166,6 +166,8 @@ function __t($obj, $field, $lang) {
     return !empty($obj[$field_lang]) ? $obj[$field_lang] : ($obj[$field] ?? '');
 }
 
+$slogan_text = trim(__t($resto, 'slogan', $lang));
+
 $ui_texts = [
     'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !'],
     'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!'],
@@ -182,6 +184,16 @@ $t = $ui_texts[$lang];
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
     <link rel="stylesheet" href="assets/css/menu.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .restaurant-slogan {
+            margin: 0.35rem auto 0;
+            max-width: 34rem;
+            font-size: 0.92rem;
+            line-height: 1.45;
+            color: var(--gray);
+            opacity: 0.92;
+        }
+    </style>
 </head>
 <body data-theme="<?= htmlspecialchars($resto['theme'] ?? 'classique') ?>" data-font="<?= htmlspecialchars($resto['font_family'] ?? 'Plus Jakarta Sans') ?>">
 
@@ -208,6 +220,10 @@ $t = $ui_texts[$lang];
         <?php endif; ?>
         
         <h1 class="restaurant-name"><?= htmlspecialchars(__t($resto, 'nom', $lang)) ?></h1>
+
+        <?php if ($slogan_text !== ''): ?>
+            <p class="restaurant-slogan"><?= htmlspecialchars($slogan_text) ?></p>
+        <?php endif; ?>
         
         <div class="header-badges">
             <?php if ($has_hours): ?>
