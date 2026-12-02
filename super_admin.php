@@ -292,6 +292,8 @@ $payments = $pdo->query("
     LIMIT 50
 ")->fetchAll();
 $all_restos_for_select = $pdo->query("SELECT id, nom FROM restaurants ORDER BY nom ASC")->fetchAll();
+// --- LISTE DES APPORTEURS D'AFFAIRES ---
+$referrers_list = $pdo->query("SELECT id, name, default_commission FROM referrers ORDER BY name ASC")->fetchAll();
 
 // --- SUGGESTIONS ---
 $stmtSugg = $pdo->query("
@@ -604,8 +606,42 @@ $suggestions = $stmtSugg->fetchAll();
                         </div>
                     </div>
 
-                    <button type="submit" class="bg-orange-600 text-white px-6 py-2.5 rounded-lg font-bold hover:bg-orange-700 w-full sm:w-max mt-2">Mettre à jour</button>
+<button type="submit" class="bg-orange-600 text-white px-6 py-2.5 rounded-lg font-bold hover:bg-orange-700 w-full sm:w-max mt-2">Mettre à jour</button>
                 </form>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 max-w-2xl mt-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-1">
+                    <i class="fa-solid fa-handshake text-purple-500 mr-2"></i> Apporteurs d'affaires enregistrés
+                </h3>
+                <p class="text-xs text-gray-500 mb-4">Ajoute tes apporteurs ici pour les sélectionner directement lors de la création ou modification d'un restaurant.</p>
+
+                <form action="actions/manage_referrer.php" method="POST" class="flex flex-col sm:flex-row gap-3 mb-5">
+                    <input type="hidden" name="action" value="add">
+                    <input type="text" name="name" placeholder="Nom de l'apporteur (ex: Ilyes)" required class="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm focus:border-purple-500 outline-none">
+                    <input type="number" step="0.01" min="0" max="100" name="default_commission" placeholder="Commission %" required class="w-full sm:w-36 border border-gray-300 rounded-lg p-2.5 text-sm focus:border-purple-500 outline-none">
+                    <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-lg font-bold text-sm">Ajouter</button>
+                </form>
+
+                <?php if (empty($referrers_list)): ?>
+                    <p class="text-sm text-gray-400 italic">Aucun apporteur enregistré.</p>
+                <?php else: ?>
+                    <div class="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                        <?php foreach ($referrers_list as $ref): ?>
+                            <div class="flex items-center justify-between px-4 py-3 bg-gray-50/50 hover:bg-gray-50">
+                                <div>
+                                    <span class="font-bold text-gray-800"><?= htmlspecialchars($ref['name']) ?></span>
+                                    <span class="ml-2 text-xs font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full"><?= rtrim(rtrim(number_format((float)$ref['default_commission'], 2, '.', ''), '0'), '.') ?>%</span>
+                                </div>
+                                <form action="actions/manage_referrer.php" method="POST" onsubmit="return confirm('Supprimer cet apporteur de la liste ?')">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int)$ref['id'] ?>">
+                                    <button type="submit" class="text-red-500 hover:text-red-700 text-sm p-1.5" title="Supprimer"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -653,9 +689,22 @@ $suggestions = $stmtSugg->fetchAll();
                         <button type="button" onclick="togglePassword('admin-add-pass', this)" class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-orange-500"><i class="fa-solid fa-eye"></i></button>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200 mt-2">
-                    <div><label class="block text-sm font-bold text-purple-700 mb-1">Apporteur</label><input type="text" name="referrer_name" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none"></div>
-                    <div><label class="block text-sm font-bold text-purple-700 mb-1">Commission (%)</label><input type="number" name="commission_percentage" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" step="0.1" min="0" max="100"></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200 mt-2">
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Apporteur</label>
+                        <select name="referrer_name" onchange="syncReferrerCommission(this, 'add-commission-input')" class="w-full border border-gray-300 rounded-lg p-2 bg-white focus:border-purple-500 outline-none">
+                            <option value="" data-commission="0">-- Aucun apporteur --</option>
+                            <?php foreach ($referrers_list as $ref): ?>
+                                <option value="<?= htmlspecialchars($ref['name']) ?>" data-commission="<?= htmlspecialchars((string)$ref['default_commission']) ?>">
+                                    <?= htmlspecialchars($ref['name']) ?> (<?= rtrim(rtrim(number_format((float)$ref['default_commission'], 2, '.', ''), '0'), '.') ?>%)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Commission (%)</label>
+                        <input type="number" name="commission_percentage" id="add-commission-input" value="0" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" step="0.01" min="0" max="100">
+                    </div>
                 </div>
                 <div class="flex items-center gap-2 mt-2">
                     <input type="checkbox" name="is_test" id="add_is_test" value="1" class="w-4 h-4 text-orange-600 rounded">
@@ -677,9 +726,22 @@ $suggestions = $stmtSugg->fetchAll();
                 <input type="hidden" name="resto_id" id="edit-resto-id">
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Nom</label><input type="text" name="nom" id="edit-resto-nom" required class="w-full border border-gray-300 rounded-lg p-2.5"></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Plan</label><select name="plan" id="edit-resto-plan" class="w-full border border-gray-300 rounded-lg p-2.5"><option value="trial">Essai</option><option value="monthly">Mensuel</option><option value="3_months">3 Mois</option><option value="yearly">Annuel</option><option value="lifetime">À vie</option></select></div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
-                    <div><label class="block text-sm font-bold text-purple-700 mb-1">Apporteur</label><input type="text" name="referrer_name" id="edit-referrer-name" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none"></div>
-                    <div><label class="block text-sm font-bold text-purple-700 mb-1">Commission (%)</label><input type="number" name="commission_percentage" id="edit-commission" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" step="0.1" min="0" max="100"></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Apporteur</label>
+                        <select name="referrer_name" id="edit-referrer" onchange="syncReferrerCommission(this, 'edit-commission')" class="w-full border border-gray-300 rounded-lg p-2 bg-white focus:border-purple-500 outline-none">
+                            <option value="" data-commission="0">-- Aucun apporteur --</option>
+                            <?php foreach ($referrers_list as $ref): ?>
+                                <option value="<?= htmlspecialchars($ref['name']) ?>" data-commission="<?= htmlspecialchars((string)$ref['default_commission']) ?>">
+                                    <?= htmlspecialchars($ref['name']) ?> (<?= rtrim(rtrim(number_format((float)$ref['default_commission'], 2, '.', ''), '0'), '.') ?>%)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-purple-700 mb-1">Commission (%)</label>
+                        <input type="number" name="commission_percentage" id="edit-commission" class="w-full border border-gray-300 rounded-lg p-2 focus:border-purple-500 outline-none" step="0.01" min="0" max="100">
+                    </div>
                 </div>
                 <div class="flex items-center gap-2 mt-2">
                     <input type="checkbox" name="is_test" id="edit_is_test" value="1" class="w-4 h-4 text-orange-600 rounded">
@@ -930,12 +992,22 @@ $suggestions = $stmtSugg->fetchAll();
             <?php endif; ?>
         });
 
-        function openEditModal(resto) {
+function openEditModal(resto) {
             document.getElementById('edit-resto-id').value = resto.id;
             document.getElementById('edit-resto-nom').value = resto.nom;
             document.getElementById('edit-resto-plan').value = resto.plan;
             document.getElementById('edit_is_test').checked = Boolean(resto.is_test);
-            document.getElementById('edit-referrer-name').value = resto.referrer_name || '';
+
+            const refSelect = document.getElementById('edit-referrer');
+            if (refSelect) {
+                const refVal = (resto.referrer_name || '').trim();
+                if (refVal !== '' && !Array.from(refSelect.options).some(opt => opt.value === refVal)) {
+                    const opt = new Option(refVal, refVal, true, true);
+                    opt.setAttribute('data-commission', resto.commission_percentage || 0);
+                    refSelect.add(opt);
+                }
+                refSelect.value = refVal;
+            }
             document.getElementById('edit-commission').value = resto.commission_percentage || 0;
             openModal('edit-resto-modal');
         }
@@ -1070,6 +1142,15 @@ $suggestions = $stmtSugg->fetchAll();
                 scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
             }
         });
+
+        function syncReferrerCommission(selectEl, targetInputId) {
+            const selectedOption = selectEl.options[selectEl.selectedIndex];
+            const comm = selectedOption ? selectedOption.getAttribute('data-commission') : '0';
+            const inputEl = document.getElementById(targetInputId);
+            if (inputEl && comm !== null) {
+                inputEl.value = comm;
+            }
+        }
     </script>
 
 </body>
