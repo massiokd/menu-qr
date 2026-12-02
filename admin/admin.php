@@ -123,8 +123,6 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
             <!-- ZONE STICKY (Recherche + Catégories + Actions) -->
             <div class="admin-sticky-container smart-sticky" id="smartSticky">
-                
->
 
                 <div class="search-bar-container">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>

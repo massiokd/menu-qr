@@ -266,36 +266,7 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         </section>
 
-        <!-- NOUVEAU : Barre de progression de l'abonnement -->
-        <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
-            <?php
-            $max_days = 30; // Base pour la barre visuelle
-            $progress = ($days_left / $max_days) * 100;
-            if ($progress > 100) $progress = 100;
-            if ($progress < 0) $progress = 0;
-
-            // Si <= 7 jours : Orange, sinon Vert
-            $is_urgent = ($days_left <= 7);
-            $btn_class = $is_urgent ? 'btn-primary' : 'btn-secondary-sm';
-            $bar_color = $is_urgent ? 'var(--brand-color)' : 'var(--success)';
-            ?>
-            <div class="subscription-bar-card">
-                <div class="sub-info">
-                    <span class="sub-label">Abonnement</span>
-                    <span class="sub-value"><?= $days_left > 0 ? "$days_left jours" : "Expiré" ?></span>
-                </div>
-                
-                <div class="sub-progress-wrap">
-                    <div class="sub-progress-fill" style="width: <?= $progress ?>%; background: <?= $bar_color ?>;"></div>
-                </div>
-
-                <a href="subscription.php" class="<?= $btn_class ?>" style="margin:0; min-height:36px; padding:0.5rem 1rem; border-radius:0.5rem; text-decoration:none; font-size:0.8rem; display:inline-flex; align-items:center; white-space:nowrap;">
-                    Renouveler
-                </a>
-            </div>
-        <?php endif; ?>
-
-                <!-- ALERTES D'ABONNEMENT (Ajoutées ici) -->
+                <!-- ALERTES D'ABONNEMENT -->
         <?php if ($resto['subscription_status'] === 'pending_verification'): ?>
             <div class="alert-banner alert-info" style="margin-bottom: 0.75rem; border-radius: 0.75rem;">
                 <span>⏳ Paiement en vérification — votre menu est actif.</span>
@@ -310,15 +281,13 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         <?php endif; ?>
 
-        <!-- Barre de progression de l'abonnement -->
+        <!-- BARRE DE PROGRESSION (Celle avec la jauge) -->
         <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
             <?php
-            $max_days = 30; // Base pour la barre visuelle
+            $max_days = 30;
             $progress = ($days_left / $max_days) * 100;
             if ($progress > 100) $progress = 100;
             if ($progress < 0) $progress = 0;
-
-            // Si <= 7 jours : Orange, sinon Vert
             $is_urgent = ($days_left <= 7);
             $btn_class = $is_urgent ? 'btn-primary' : 'btn-secondary-sm';
             $bar_color = $is_urgent ? 'var(--brand-color)' : 'var(--success)';
@@ -328,11 +297,9 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
                     <span class="sub-label">Abonnement</span>
                     <span class="sub-value"><?= $days_left > 0 ? "$days_left jours" : "Expiré" ?></span>
                 </div>
-                
                 <div class="sub-progress-wrap">
                     <div class="sub-progress-fill" style="width: <?= $progress ?>%; background: <?= $bar_color ?>;"></div>
                 </div>
-
                 <a href="subscription.php" class="<?= $btn_class ?>" style="margin:0; min-height:36px; padding:0.5rem 1rem; border-radius:0.5rem; text-decoration:none; font-size:0.8rem; display:inline-flex; align-items:center; white-space:nowrap;">
                     Renouveler
                 </a>
