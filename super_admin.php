@@ -254,8 +254,15 @@ $suggestions = $stmtSugg->fetchAll();
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-        .kebab-dropdown { display: none; }
-        .kebab-dropdown.show { display: flex; }
+.kebab-dropdown {
+    display: none;
+    background-color: #ffffff !important;
+    opacity: 1 !important;
+    filter: none !important;
+}
+.kebab-dropdown.show {
+    display: flex;
+}
     </style>
 </head>
 <body class="bg-gray-100 flex h-screen overflow-hidden relative">
@@ -744,29 +751,41 @@ $suggestions = $stmtSugg->fetchAll();
             el.classList.remove('flex');
         }
 
-        function toggleKebab(e, btn) {
-            e.stopPropagation();
-            const dropdown = btn.nextElementSibling;
-            if (dropdown.classList.contains('show')) {
-                dropdown.classList.remove('show');
-                return;
-            }
-            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+function toggleKebab(e, btn) {
+    e.stopPropagation();
+    const dropdown = btn.nextElementSibling;
+    if (!dropdown) return;
 
-            const rect = btn.getBoundingClientRect();
-            const menuWidth = 192;
-            const leftPos = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
-            dropdown.style.position = 'fixed';
-            dropdown.style.left = leftPos + 'px';
+    const isAlreadyOpen = dropdown.classList.contains('show');
 
-            dropdown.classList.add('show');
-            const dropdownHeight = dropdown.offsetHeight;
-            if (rect.bottom + dropdownHeight + 10 > window.innerHeight) {
-                dropdown.style.top = Math.max(8, rect.top - dropdownHeight - 5) + 'px';
-            } else {
-                dropdown.style.top = (rect.bottom + 5) + 'px';
-            }
-        }
+    document.querySelectorAll('.kebab-dropdown.show').forEach(el => {
+        el.classList.remove('show');
+    });
+
+    if (isAlreadyOpen) return;
+
+    if (dropdown.parentElement !== document.body) {
+        dropdown._originalParent = dropdown.parentElement;
+        dropdown._originalNextSibling = dropdown.nextSibling;
+        document.body.appendChild(dropdown);
+    }
+
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = 192;
+    const leftPos = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+
+    dropdown.style.position = 'fixed';
+    dropdown.style.left = leftPos + 'px';
+    dropdown.style.zIndex = '9999';
+    dropdown.classList.add('show');
+
+    const dropdownHeight = dropdown.offsetHeight;
+    if (rect.bottom + dropdownHeight + 10 > window.innerHeight) {
+        dropdown.style.top = Math.max(8, rect.top - dropdownHeight - 5) + 'px';
+    } else {
+        dropdown.style.top = (rect.bottom + 5) + 'px';
+    }
+}
 
         document.addEventListener('click', (e) => {
             if (!e.target.closest('.relative')) {
