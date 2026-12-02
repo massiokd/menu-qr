@@ -630,12 +630,12 @@ $suggestions = $stmtSugg->fetchAll();
             </div>
         </div>
 
-        <!-- TAB: REFUNDS -->
+<!-- TAB: REFUNDS -->
         <div id="tab-refunds" class="p-4 md:p-8 hidden">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                 <div>
                     <h2 class="text-xl font-bold text-gray-800">Remboursements</h2>
-                    <p class="text-sm text-gray-500">Enregistrez un remboursement total ou partiel et suivez les montants déduits.</p>
+                    <p class="text-sm text-gray-500">Filtrez par restaurant puis recherchez le paiement à rembourser.</p>
                 </div>
                 <div class="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-right">
                     <span class="text-xs font-bold uppercase text-rose-600 block">Total remboursé</span>
@@ -645,42 +645,115 @@ $suggestions = $stmtSugg->fetchAll();
 
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
                 <h3 class="text-base font-bold text-gray-800 mb-4">Enregistrer un remboursement</h3>
-                <form action="actions/refund_payment.php" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                    <div>
-                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Paiement concerné</label>
-                        <select name="payment_id" required class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
-                            <option value="">— Choisir un paiement —</option>
-                            <?php foreach ($eligible_payments as $ep):
-                                $reste = max(0, (float)$ep['montant'] - (float)$ep['refunded_amount']);
-                            ?>
-                                <option value="<?= (int)$ep['id'] ?>">
-                                    #<?= (int)$ep['id'] ?> — <?= htmlspecialchars($ep['resto_nom']) ?> (<?= htmlspecialchars($plans_fr[$ep['plan']] ?? $ep['plan']) ?> : <?= number_format((float)$ep['montant'], 0, ',', ' ') ?> DZD, reste <?= number_format($reste, 0, ',', ' ') ?> DZD)
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+
+                <form action="actions/refund_payment.php" method="POST" class="space-y-4">
+                    <!-- Étape 1 & 2 : Choix et recherche du restaurant -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">1. Rechercher un restaurant</label>
+                            <input type="text" id="refund-resto-search" oninput="filterRefundPayments()" placeholder="Tapez le nom du restaurant..." class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Restaurant filtré</label>
+                            <select id="refund-resto-select" onchange="filterRefundPayments()" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
+                                <option value="">— Tous les restaurants —</option>
+                                <?php foreach ($all_restos_for_select as $ar): ?>
+                                    <option value="<?= htmlspecialchars(mb_strtolower($ar['nom'], 'UTF-8')) ?>">
+                                        <?= htmlspecialchars($ar['nom']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Montant remboursé (DZD)</label>
-                        <input type="number" name="refund_amount" step="0.01" min="1" required placeholder="Ex: 900" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+                    <!-- Étape 3 : Recherche + sélection du paiement -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">2. Rechercher un paiement</label>
+                            <input type="text" id="refund-payment-search" oninput="filterRefundPayments()" placeholder="N°, formule, montant, date..." class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Paiement concerné</label>
+                            <select name="payment_id" id="refund-payment-select" required class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
+                                <option value="">— Choisir un paiement —</option>
+                                <?php foreach ($eligible_payments as $ep):
+                                    $reste = max(0, (float)$ep['montant'] - (float)$ep['refunded_amount']);
+                                    $planLabel = $plans_fr[$ep['plan']] ?? $ep['plan'];
+                                    $dateLabel = !empty($ep['created_at']) ? date('d/m/Y', strtotime($ep['created_at'])) : '';
+                                    $optionText = '#' . (int)$ep['id'] . ' — ' . $ep['resto_nom'] . ' · ' . $planLabel . ' (' . number_format((float)$ep['montant'], 0, ',', ' ') . ' DZD, reste ' . number_format($reste, 0, ',', ' ') . ' DZD · ' . $dateLabel . ')';
+                                    $searchBlob = mb_strtolower('#' . (int)$ep['id'] . ' ' . $ep['resto_nom'] . ' ' . $planLabel . ' ' . $ep['plan'] . ' ' . $ep['montant'] . ' ' . $dateLabel, 'UTF-8');
+                                ?>
+                                    <option value="<?= (int)$ep['id'] ?>"
+                                            data-resto="<?= htmlspecialchars(mb_strtolower($ep['resto_nom'], 'UTF-8')) ?>"
+                                            data-search="<?= htmlspecialchars($searchBlob) ?>"
+                                            data-reste="<?= htmlspecialchars((string)$reste) ?>">
+                                        <?= htmlspecialchars($optionText) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Motif</label>
-                        <input type="text" name="reason" placeholder="Ex: Annulation / erreur de virement" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
-                    </div>
+                    <!-- Montant, motif et validation -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Montant remboursé (DZD)</label>
+                            <input type="number" name="refund_amount" id="refund-amount-input" step="0.01" min="1" required placeholder="Ex: 900" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+                        </div>
 
-                    <div class="flex flex-col gap-2">
-                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700">
-                            <input type="checkbox" name="suspend_resto" value="1" checked class="rounded border-gray-300 text-rose-600">
-                            Suspendre l'accès du restaurant
-                        </label>
-                        <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm transition">
-                            Valider le remboursement
-                        </button>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Motif</label>
+                            <input type="text" name="reason" placeholder="Ex: Annulation / erreur de virement" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+                        </div>
+
+                        <div class="flex flex-col gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700">
+                                <input type="checkbox" name="suspend_resto" value="1" checked class="rounded border-gray-300 text-rose-600">
+                                Suspendre l'accès du restaurant
+                            </label>
+                            <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm transition">
+                                Valider le remboursement
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
+                <div class="overflow-x-auto w-full rounded-2xl">
+                    <table class="w-full text-left border-collapse min-w-[750px]">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                                <th class="p-4 font-bold rounded-tl-2xl">Date</th>
+                                <th class="p-4 font-bold">Restaurant</th>
+                                <th class="p-4 font-bold">Plan</th>
+                                <th class="p-4 font-bold">Payé</th>
+                                <th class="p-4 font-bold">Remboursé</th>
+                                <th class="p-4 font-bold rounded-tr-2xl">Motif</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($refunds_list)): ?>
+                                <tr><td colspan="6" class="text-center py-6 text-gray-500">Aucun remboursement enregistré pour le moment.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($refunds_list as $rf): ?>
+                                    <tr class="border-b border-gray-50 hover:bg-gray-50">
+                                        <td class="p-4 text-sm text-gray-600 whitespace-nowrap">
+                                            <?= !empty($rf['refunded_at']) ? date('d/m/Y H:i', strtotime($rf['refunded_at'])) : date('d/m/Y H:i', strtotime($rf['created_at'])) ?>
+                                        </td>
+                                        <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($rf['resto_nom']) ?></td>
+                                        <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$rf['plan']] ?? $rf['plan']) ?></td>
+                                        <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$rf['montant'], 0, ',', ' ') ?> DZD</td>
+                                        <td class="p-4 font-bold text-rose-600 whitespace-nowrap"><?= number_format((float)$rf['refunded_amount'], 0, ',', ' ') ?> DZD</td>
+                                        <td class="p-4 text-sm text-gray-600"><?= htmlspecialchars($rf['refund_reason'] ?? '-') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
 
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
                 <div class="overflow-x-auto w-full rounded-2xl">
@@ -1297,6 +1370,56 @@ function openEditModal(resto) {
             const inputEl = document.getElementById(targetInputId);
             if (inputEl && comm !== null) {
                 inputEl.value = comm;
+            }
+        }
+
+        function filterRefundPayments() {
+            const restoQuery = (document.getElementById('refund-resto-search')?.value || '').trim().toLowerCase();
+            const restoSelect = document.getElementById('refund-resto-select');
+            const paySearch = (document.getElementById('refund-payment-search')?.value || '').trim().toLowerCase();
+            const paySelect = document.getElementById('refund-payment-select');
+
+            if (!restoSelect || !paySelect) return;
+
+            // Filtrer les options de la liste déroulante des restaurants selon la saisie texte
+            Array.from(restoSelect.options).forEach((opt, idx) => {
+                if (idx === 0) return; // garder "-- Tous les restaurants --"
+                const rName = (opt.value || '').toLowerCase();
+                opt.hidden = restoQuery !== '' && !rName.includes(restoQuery);
+            });
+
+            // Si la recherche texte cible un restaurant précis, sélectionner automatiquement le premier correspondant
+            if (restoQuery !== '') {
+                const matchingResto = Array.from(restoSelect.options).find((opt, idx) => idx > 0 && !opt.hidden);
+                if (matchingResto && restoSelect.value !== matchingResto.value) {
+                    restoSelect.value = matchingResto.value;
+                }
+            }
+
+            const selectedResto = (restoSelect.value || '').toLowerCase();
+            let firstVisiblePay = null;
+
+            Array.from(paySelect.options).forEach((opt, idx) => {
+                if (idx === 0) return; // garder "-- Choisir un paiement --"
+                const optResto = (opt.getAttribute('data-resto') || '').toLowerCase();
+                const optSearch = (opt.getAttribute('data-search') || '').toLowerCase();
+
+                const matchesResto = selectedResto === '' || optResto === selectedResto || (restoQuery !== '' && optResto.includes(restoQuery));
+                const matchesPay = paySearch === '' || optSearch.includes(paySearch);
+
+                const visible = matchesResto && matchesPay;
+                opt.hidden = !visible;
+                if (visible && !firstVisiblePay) {
+                    firstVisiblePay = opt;
+                }
+            });
+
+            // Si le paiement actuellement sélectionné est masqué, réinitialiser la sélection
+            const currentSelected = paySelect.options[paySelect.selectedIndex];
+            if (currentSelected && currentSelected.value !== '' && currentSelected.hidden) {
+                paySelect.value = firstVisiblePay ? firstVisiblePay.value : '';
+            } else if (paySelect.value === '' && firstVisiblePay && (selectedResto !== '' || paySearch !== '')) {
+                paySelect.value = firstVisiblePay.value;
             }
         }
     </script>
