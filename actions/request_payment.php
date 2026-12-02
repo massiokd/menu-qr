@@ -4,12 +4,19 @@ session_start();
 require '../config/db.php';
 require 'upload_helper.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
+    die("Non autorisé");
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
-    $resto_id = $_SESSION['restaurant_id'];
-    
+    $resto_id = (int)($_SESSION['restaurant_id'] ?? 0);
+
+    if ($resto_id <= 0) {
+        header('Location: ../admin/subscription.php?error=invalid_session');
+        exit;
+    }
+
     // 🛡️ SÉCURITÉ : Vérifier s'il n'y a pas déjà un paiement en attente
     $stmtCheck = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente'");
     $stmtCheck->execute([$resto_id]);
@@ -20,11 +27,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $plan = $_POST['plan'] ?? '';
     $reference = trim($_POST['reference'] ?? '');
-    
-    // 🛡️ SÉCURITÉ : Vérifier que le plan demandé est valide
-        $prix = ['monthly' => 900, '3_months' => 2400, 'yearly' => 8400];
+
+    // Récupération dynamique des tarifs depuis app_settings
+    $stmtSettings = $pdo->query("SELECT key, value FROM app_settings");
+    $settings = [];
+    while ($row = $stmtSettings->fetch()) {
+        $settings[$row['key']] = (float)$row['value'];
+    }
+
+    $prix = [
+        'monthly'  => $settings['price_monthly'] ?? 900,
+        '3_months' => $settings['price_3_months'] ?? 2400,
+        'yearly'   => $settings['price_yearly'] ?? 8400,
+    ];
+
     if (!array_key_exists($plan, $prix)) {
-        die("Plan invalide.");
+        header('Location: ../admin/subscription.php?error=invalid_plan');
+        exit;
     }
     $montant = $prix[$plan];
 
@@ -34,12 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($new_url) {
             $receipt_url = $new_url;
         } else {
-            // Échec de l'upload, on ne valide pas la demande
             header('Location: ../admin/subscription.php?error=upload_failed');
             exit;
         }
     } else {
-        // Pas de reçu, on bloque
         header('Location: ../admin/subscription.php?error=no_receipt');
         exit;
     }
@@ -51,7 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Activer le menu temporairement (en attente de vérification)
     $stmtUpdate = $pdo->prepare("UPDATE restaurants SET subscription_status = 'pending_verification', is_active = true WHERE id = ?");
     $stmtUpdate->execute([$resto_id]);
+
+    header('Location: ../admin/subscription.php?success=1');
+    exit;
 }
 
-header('Location: ../admin/subscription.php?success=1');
+header('Location: ../admin/subscription.php');
 exit;

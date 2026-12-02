@@ -99,6 +99,26 @@ $plans_fr = [
                 </div>
             <?php endif; ?>
 
+<?php if (isset($_GET['success']) && $_GET['success'] === '1'): ?>
+                <div class="feedback-banner feedback-success">
+                    Votre justificatif a bien été envoyé. Il est en cours de vérification.
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($_GET['error'])):
+                $error_messages = [
+                    'already_pending' => 'Une demande de paiement est déjà en attente de validation.',
+                    'upload_failed'   => 'Échec de l\'envoi du justificatif. Veuillez réessayer avec une image valide.',
+                    'no_receipt'      => 'Veuillez ajouter une capture ou photo du reçu avant d\'envoyer.',
+                    'invalid_plan'    => 'La formule sélectionnée est invalide.',
+                ];
+                $err_msg = $error_messages[$_GET['error']] ?? 'Une erreur est survenue lors de l\'envoi.';
+            ?>
+                <div class="feedback-banner feedback-danger">
+                    <?= htmlspecialchars($err_msg) ?>
+                </div>
+            <?php endif; ?>
+
             <div class="app-card">
                 <div class="app-card-header">
                     <h2>Renouveler mon abonnement</h2>
@@ -107,7 +127,7 @@ $plans_fr = [
 
                 <?php if ($pending_payment): ?>
                     <div class="feedback-banner feedback-warning" style="margin-bottom:0;">
-                        Vérification en cours pour la formule <strong><?= htmlspecialchars($pending_payment['plan']) ?></strong>. Votre menu reste actif.
+                        Vérification en cours pour la formule <strong><?= htmlspecialchars($plans_fr[$pending_payment['plan']] ?? $pending_payment['plan']) ?></strong>. Votre menu reste actif.
                     </div>
                 <?php else: ?>
                     <form action="../actions/request_payment.php" method="POST" enctype="multipart/form-data" class="stack-form">
