@@ -13,66 +13,141 @@ session_set_cookie_params([
 ]);
 
 $error = '';
+$showSecondCodeForm = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = strtolower(trim($_POST['email'] ?? ''));
-    $password = $_POST['password'] ?? '';
-
     $pdo = getDB();
-    $stmt = $pdo->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND is_active = true LIMIT 1");
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
 
-    if ($user) {
-        $lockoutTs = !empty($user['lockout_until']) ? strtotime((string)$user['lockout_until']) : false;
-        if ($lockoutTs !== false && $lockoutTs > time()) {
-            $error = "Compte temporairement bloqué suite à plusieurs échecs. Réessayez plus tard.";
-        } elseif (password_verify($password, $user['password_hash'])) {
-            $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
-            $stmtReset->execute([$user['id']]);
+    // Cas A : retour vers l'écran normal de connexion
+    if (isset($_POST['cancel_second_code'])) {
+        session_name('FENNEC_ADMIN');
+        session_start();
+        unset($_SESSION['pending_super_admin_id'], $_SESSION['super_admin_2fa_verified']);
+        session_write_close();
+    }
+    // Cas B : soumission du 2e code texte pour le Super Admin
+    elseif (isset($_POST['second_code'])) {
+        $codeSaisi = trim((string)($_POST['second_code'] ?? ''));
 
-            if ($user['role'] === 'super_admin') {
-                session_name('FENNEC_ADMIN');
-                session_start();
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['restaurant_id'] = $user['restaurant_id'];
-                $_SESSION['role'] = 'super_admin';
-                session_write_close();
-                header('Location: super_admin.php');
-                exit;
+        session_name('FENNEC_ADMIN');
+        session_start();
+        $pendingId = (int)($_SESSION['pending_super_admin_id'] ?? 0);
+
+        if ($pendingId > 0) {
+            $stmtUser = $pdo->prepare("SELECT * FROM users WHERE id = ? AND is_active = true LIMIT 1");
+            $stmtUser->execute([$pendingId]);
+            $adminUser = $stmtUser->fetch();
+
+            $stmtHash = $pdo->prepare("SELECT value FROM app_settings WHERE key = 'super_admin_code_hash' LIMIT 1");
+            $stmtHash->execute();
+            $storedHash = (string)($stmtHash->fetchColumn() ?? '');
+
+            if ($adminUser && $adminUser['role'] === 'super_admin') {
+                $lockoutTs = !empty($adminUser['lockout_until']) ? strtotime((string)$adminUser['lockout_until']) : false;
+                if ($lockoutTs !== false && $lockoutTs > time()) {
+                    $error = "Compte temporairement bloqué suite à plusieurs échecs. Réessayez plus tard.";
+                    $showSecondCodeForm = true;
+                } elseif ($storedHash !== '' && password_verify($codeSaisi, $storedHash)) {
+                    $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
+                    $stmtReset->execute([$adminUser['id']]);
+
+                    session_regenerate_id(true);
+                    $_SESSION['user_id'] = $adminUser['id'];
+                    $_SESSION['restaurant_id'] = $adminUser['restaurant_id'];
+                    $_SESSION['role'] = 'super_admin';
+                    $_SESSION['super_admin_2fa_verified'] = true;
+                    unset($_SESSION['pending_super_admin_id']);
+                    session_write_close();
+
+                    header('Location: super_admin.php');
+                    exit;
+                } else {
+                    $attempts = (int)($adminUser['failed_attempts'] ?? 0) + 1;
+                    if ($attempts >= 5) {
+                        $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
+                        $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
+                        $stmtLock->execute([$attempts, $lockout, $adminUser['id']]);
+                        $error = "Trop de tentatives échouées. Compte bloqué pendant 15 minutes.";
+                    } else {
+                        $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?");
+                        $stmtFail->execute([$attempts, $adminUser['id']]);
+                        $error = "Deuxième code incorrect. (Tentative $attempts/5)";
+                    }
+                    $showSecondCodeForm = true;
+                }
             } else {
-                session_name('FENNEC_GERANT');
-                session_start();
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['restaurant_id'] = $user['restaurant_id'];
-                $_SESSION['role'] = $user['role'];
-                session_write_close();
-                header('Location: admin/accueil.php');
-                exit;
+                unset($_SESSION['pending_super_admin_id'], $_SESSION['super_admin_2fa_verified']);
+                $error = "Session invalide, reconnectez-vous.";
             }
         } else {
-            $attempts = (int)($user['failed_attempts'] ?? 0) + 1;
-            if ($attempts >= 5) {
-                $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
-                $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
-                $stmtLock->execute([$attempts, $lockout, $user['id']]);
-                $error = "Trop de tentatives échouées. Compte bloqué pendant 15 minutes.";
-            } else {
-                $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?");
-                $stmtFail->execute([$attempts, $user['id']]);
-                $error = "Email ou mot de passe incorrect. (Tentative $attempts/5)";
-            }
+            $error = "Session expirée, reconnectez-vous.";
         }
-    } else {
-        $error = "Email ou mot de passe incorrect.";
+        session_write_close();
+    }
+    // Cas C : connexion standard (email + mot de passe)
+    else {
+        $email = strtolower(trim($_POST['email'] ?? ''));
+        $password = $_POST['password'] ?? '';
+
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND is_active = true LIMIT 1");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if ($user) {
+            $lockoutTs = !empty($user['lockout_until']) ? strtotime((string)$user['lockout_until']) : false;
+            if ($lockoutTs !== false && $lockoutTs > time()) {
+                $error = "Compte temporairement bloqué suite à plusieurs échecs. Réessayez plus tard.";
+            } elseif (password_verify($password, $user['password_hash'])) {
+                $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
+                $stmtReset->execute([$user['id']]);
+
+                if ($user['role'] === 'super_admin') {
+                    session_name('FENNEC_ADMIN');
+                    session_start();
+                    session_regenerate_id(true);
+                    $_SESSION['pending_super_admin_id'] = (int)$user['id'];
+                    $_SESSION['super_admin_2fa_verified'] = false;
+                    session_write_close();
+
+                    $showSecondCodeForm = true;
+                } else {
+                    session_name('FENNEC_GERANT');
+                    session_start();
+                    session_regenerate_id(true);
+                    $_SESSION['user_id'] = $user['id'];
+                    $_SESSION['restaurant_id'] = $user['restaurant_id'];
+                    $_SESSION['role'] = $user['role'];
+                    session_write_close();
+
+                    header('Location: admin/accueil.php');
+                    exit;
+                }
+            } else {
+                $attempts = (int)($user['failed_attempts'] ?? 0) + 1;
+                if ($attempts >= 5) {
+                    $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
+                    $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
+                    $stmtLock->execute([$attempts, $lockout, $user['id']]);
+                    $error = "Trop de tentatives échouées. Compte bloqué pendant 15 minutes.";
+                } else {
+                    $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?");
+                    $stmtFail->execute([$attempts, $user['id']]);
+                    $error = "Email ou mot de passe incorrect. (Tentative $attempts/5)";
+                }
+            }
+        } else {
+            $error = "Email ou mot de passe incorrect.";
+        }
     }
 } else {
-    // Redirection uniquement lors d'un accès GET (pas pendant une soumission de formulaire)
+    // Redirection uniquement lors d'un accès GET
     session_name('FENNEC_ADMIN');
     session_start();
-    if (!empty($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'super_admin') {
+    if (
+        !empty($_SESSION['user_id'])
+        && ($_SESSION['role'] ?? '') === 'super_admin'
+        && !empty($_SESSION['super_admin_2fa_verified'])
+    ) {
         session_write_close();
         header('Location: super_admin.php');
         exit;
@@ -108,35 +183,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <img src="assets/images/FenneTechLogo.png" alt="FenneTech" style="height: 65px; width: auto; margin: 0 auto;">
         </div>
 
-        <h1>Espace Gérant</h1>
+        <h1><?= $showSecondCodeForm ? 'Double Vérification Admin' : 'Espace Gérant' ?></h1>
 
-        <?php if($error): ?>
+        <?php if ($error): ?>
             <div class="error-msg"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
         <?php endif; ?>
 
-        <form method="POST">
-            <div class="form-group">
-                <label>Email</label>
-                <input type="email" name="email" placeholder="votre@email.com" required autocomplete="off">
-            </div>
-            <div class="form-group">
-                <label>Mot de passe</label>
-                <div class="password-wrapper">
-                    <input type="password" name="password" id="login-pass" required>
-                    <button type="button" class="toggle-password" onclick="togglePassword('login-pass', this)">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                    </button>
+        <?php if ($showSecondCodeForm): ?>
+            <form method="POST">
+                <div class="form-group">
+                    <label>Code de sécurité Super Admin</label>
+                    <input type="text" name="second_code" placeholder="Saisissez votre code texte" required autocomplete="off" autofocus>
                 </div>
+                <button type="submit" class="btn-submit">Valider et accéder</button>
+            </form>
+            <form method="POST" style="margin-top: 0.75rem;">
+                <button type="submit" name="cancel_second_code" value="1" style="width: 100%; background: transparent; border: none; color: var(--text-gray); font-size: 0.85rem; cursor: pointer; text-decoration: underline;">
+                    Revenir à l'écran de connexion
+                </button>
+            </form>
+        <?php else: ?>
+            <form method="POST">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" name="email" placeholder="votre@email.com" required autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label>Mot de passe</label>
+                    <div class="password-wrapper">
+                        <input type="password" name="password" id="login-pass" required>
+                        <button type="button" class="toggle-password" onclick="togglePassword('login-pass', this)">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        </button>
+                    </div>
+                </div>
+                <div style="text-align: center; margin-top: 1rem;">
+                    <a href="forgot_password.php" style="color: var(--text-gray); font-size: 0.85rem; text-decoration: none;">Mot de passe oublié ?</a>
+                </div>
+                <button type="submit" class="btn-submit">Se connecter</button>
+            </form>
+            <div style="text-align: center; margin-top: 1.5rem; font-size: 0.85rem;">
+                <span style="color: var(--text-gray);">Nouveau sur FenneTech ?</span>
+                <a href="register.php" style="color: var(--brand); font-weight: bold; text-decoration: none;">Créer un compte</a>
             </div>
-            <div style="text-align: center; margin-top: 1rem;">
-                <a href="forgot_password.php" style="color: var(--text-gray); font-size: 0.85rem; text-decoration: none;">Mot de passe oublié ?</a>
-            </div>
-            <button type="submit" class="btn-submit">Se connecter</button>
-        </form>
-        <div style="text-align: center; margin-top: 1.5rem; font-size: 0.85rem;">
-            <span style="color: var(--text-gray);">Nouveau sur FenneTech ?</span>
-            <a href="register.php" style="color: var(--brand); font-weight: bold; text-decoration: none;">Créer un compte</a>
-        </div>
+        <?php endif; ?>
     </div>
 
     <script>
