@@ -1373,7 +1373,7 @@ function openEditModal(resto) {
             }
         }
 
-        function filterRefundPayments() {
+function filterRefundPayments() {
             const restoQuery = (document.getElementById('refund-resto-search')?.value || '').trim().toLowerCase();
             const restoSelect = document.getElementById('refund-resto-select');
             const paySearch = (document.getElementById('refund-payment-search')?.value || '').trim().toLowerCase();
@@ -1381,45 +1381,78 @@ function openEditModal(resto) {
 
             if (!restoSelect || !paySelect) return;
 
-            // Filtrer les options de la liste déroulante des restaurants selon la saisie texte
+            // 1. Filtrer la liste des restaurants selon la saisie texte
+            let visibleRestoCount = 0;
+            let firstMatchingRestoValue = '';
+
             Array.from(restoSelect.options).forEach((opt, idx) => {
-                if (idx === 0) return; // garder "-- Tous les restaurants --"
+                if (idx === 0) {
+                    opt.hidden = false;
+                    return;
+                }
                 const rName = (opt.value || '').toLowerCase();
-                opt.hidden = restoQuery !== '' && !rName.includes(restoQuery);
+                const matches = restoQuery === '' || rName.includes(restoQuery);
+                opt.hidden = !matches;
+                if (matches) {
+                    visibleRestoCount++;
+                    if (!firstMatchingRestoValue) {
+                        firstMatchingRestoValue = opt.value;
+                    }
+                }
             });
 
-            // Si la recherche texte cible un restaurant précis, sélectionner automatiquement le premier correspondant
             if (restoQuery !== '') {
-                const matchingResto = Array.from(restoSelect.options).find((opt, idx) => idx > 0 && !opt.hidden);
-                if (matchingResto && restoSelect.value !== matchingResto.value) {
-                    restoSelect.value = matchingResto.value;
+                if (visibleRestoCount === 1 && firstMatchingRestoValue) {
+                    restoSelect.value = firstMatchingRestoValue;
+                } else if (restoSelect.value !== '') {
+                    const currentRestoOpt = restoSelect.options[restoSelect.selectedIndex];
+                    if (!currentRestoOpt || currentRestoOpt.hidden) {
+                        restoSelect.value = '';
+                    }
                 }
             }
 
             const selectedResto = (restoSelect.value || '').toLowerCase();
-            let firstVisiblePay = null;
+            let matchingPaymentsCount = 0;
 
+            // 2. Filtrer les paiements selon le restaurant sélectionné/recherché + mot-clé paiement
             Array.from(paySelect.options).forEach((opt, idx) => {
-                if (idx === 0) return; // garder "-- Choisir un paiement --"
+                if (idx === 0) {
+                    opt.hidden = false;
+                    return;
+                }
                 const optResto = (opt.getAttribute('data-resto') || '').toLowerCase();
                 const optSearch = (opt.getAttribute('data-search') || '').toLowerCase();
 
-                const matchesResto = selectedResto === '' || optResto === selectedResto || (restoQuery !== '' && optResto.includes(restoQuery));
-                const matchesPay = paySearch === '' || optSearch.includes(paySearch);
+                const matchesResto = selectedResto !== ''
+                    ? optResto === selectedResto
+                    : (restoQuery === '' || optResto.includes(restoQuery));
 
-                const visible = matchesResto && matchesPay;
-                opt.hidden = !visible;
-                if (visible && !firstVisiblePay) {
-                    firstVisiblePay = opt;
+                const matchesPay = paySearch === '' || optSearch.includes(paySearch);
+                const isVisible = matchesResto && matchesPay;
+
+                opt.hidden = !isVisible;
+                if (isVisible) {
+                    matchingPaymentsCount++;
                 }
             });
 
-            // Si le paiement actuellement sélectionné est masqué, réinitialiser la sélection
-            const currentSelected = paySelect.options[paySelect.selectedIndex];
-            if (currentSelected && currentSelected.value !== '' && currentSelected.hidden) {
-                paySelect.value = firstVisiblePay ? firstVisiblePay.value : '';
-            } else if (paySelect.value === '' && firstVisiblePay && (selectedResto !== '' || paySearch !== '')) {
-                paySelect.value = firstVisiblePay.value;
+            // 3. Si le paiement sélectionné n'est plus visible, le désélectionner
+            const selectedOption = paySelect.options[paySelect.selectedIndex];
+            if (selectedOption && selectedOption.value !== '' && selectedOption.hidden) {
+                paySelect.value = '';
+            }
+
+            // 4. Mettre à jour le libellé de la première option pour refléter le résultat
+            const placeholderOpt = paySelect.options[0];
+            if (placeholderOpt) {
+                if (matchingPaymentsCount === 0) {
+                    placeholderOpt.text = '— Aucun paiement trouvé —';
+                } else if (selectedResto !== '' || paySearch !== '' || restoQuery !== '') {
+                    placeholderOpt.text = `— Choisir un paiement (${matchingPaymentsCount} trouvé${matchingPaymentsCount > 1 ? 's' : ''}) —`;
+                } else {
+                    placeholderOpt.text = '— Choisir un paiement —';
+                }
             }
         }
     </script>
