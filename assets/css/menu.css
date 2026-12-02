@@ -54,11 +54,59 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .contact-icon-item:hover .icon-circle, .contact-icon-item.active .icon-circle { background: var(--brand); color: #fff; border-color: var(--brand); transform: translateY(-2px); }
 
 /* Menu déroulant téléphones */
-.phone-dropdown { position: absolute; top: 100%; left: 50%; transform: translateX(-50%) translateY(10px); background: var(--card); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 1rem; padding: 0.5rem; box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: none; flex-direction: column; gap: 0.25rem; min-width: 180px; z-index: 100; }
-.phone-dropdown.show { display: flex; animation: fadeUp 0.2s ease; }
-.phone-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 700; border-radius: 0.5rem; transition: background 0.2s; }
-.phone-link:hover { background: rgba(0,0,0,0.05); }
-.phone-link i { color: var(--brand); }
+.phone-dropdown {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    left: 0;
+    transform: translateY(6px);
+    background: var(--card);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    padding: 0.45rem 0.6rem;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+    display: none;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: max-content;
+    max-width: calc(100vw - 2rem);
+    z-index: 200;
+}
+
+.phone-dropdown.show {
+    display: flex;
+    animation: fadeUp 0.2s ease;
+}
+
+.phone-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.55rem 0.7rem;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 0.6rem;
+    white-space: nowrap;
+    transition: background 0.2s;
+}
+
+.phone-link:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.phone-link i {
+    color: var(--brand);
+    flex-shrink: 0;
+}
+
+[dir="rtl"] .phone-dropdown {
+    left: auto;
+    right: 0;
+    transform: translateY(6px);
+}
 
 /* RECHERCHE + ONGLETS COLLANTS */
 .sticky-container { position: sticky; top: 0; z-index: 50; background: var(--bg); padding-top: max(.5rem, env(safe-area-inset-top, 0px)); border-bottom: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0, 0, 0, .04); }
