@@ -194,6 +194,18 @@ foreach ($raw_commissions as $row) {
     $grouped_commissions[$name]['base_nette']       += $base_nette;
     $grouped_commissions[$name]['total_commission'] += $commission;
 }
+// --- CALCUL DU BÉNÉFICE NET RÉEL (CUMUL GLOBAL) ---
+$total_sales_tax_deducted = round((float)$total_rev * ($tax_sales_percent / 100.0), 2);
+$total_commissions_payout = 0.0;
+foreach ($grouped_commissions as $gc) {
+    $total_commissions_payout += (float)$gc['total_commission'];
+}
+$total_commissions_payout = round($total_commissions_payout, 2);
+
+$net_profit = round(
+    (float)$total_rev - $total_sales_tax_deducted - $total_fixed_charges_global - $total_commissions_payout,
+    2
+);
 
 $commissions_data = array_values($grouped_commissions);
 
@@ -384,11 +396,25 @@ $suggestions = $stmtSugg->fetchAll();
             </div>
             <?php endif; ?>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
+           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-8">
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Revenu Total</h3><div class="w-8 h-8 bg-green-100 text-green-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-wallet"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$total_rev, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">MRR (Mensuel)</h3><div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$mrr, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Clients Actifs</h3><div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-users"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$active_clients ?></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 border-l-4 border-l-orange-500"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">À Valider</h3><div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-clock"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$pending_payments ?></p></div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 border-l-4 <?= $net_profit >= 0 ? 'border-l-emerald-500' : 'border-l-red-500' ?>">
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-bold text-gray-500 uppercase">Bénéfice Net</h3>
+        <div class="w-8 h-8 <?= $net_profit >= 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600' ?> rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-sack-dollar"></i>
+        </div>
+    </div>
+    <p class="text-2xl xl:text-3xl font-extrabold <?= $net_profit >= 0 ? 'text-emerald-700' : 'text-red-600' ?>">
+        <?= number_format($net_profit, 2, ',', ' ') ?> <span class="text-base font-bold text-gray-400">DZD</span>
+    </p>
+    <p class="text-[11px] text-gray-400 mt-2">
+        Après charges (<?= number_format($total_sales_tax_deducted + $total_fixed_charges_global, 0, ',', ' ') ?>) & commissions (<?= number_format($total_commissions_payout, 0, ',', ' ') ?>)
+    </p>
+</div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
