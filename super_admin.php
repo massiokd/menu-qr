@@ -119,30 +119,30 @@ foreach ($new_clients_data as $row) {
     $new_clients_values[] = $row['total'];
 }
 
-// --- CALCUL DES COMMISSIONS APPORTEURS (APRÈS CHARGES) ---
-$selected_month = (isset($_GET['month']) && preg_match('/^\d{4}-\d{2}$/', $_GET['month']))
-    ? $_GET['month']
-    : date('Y-m');
-
+// --- CALCUL DES COMMISSIONS APPORTEURS (CUMUL GLOBAL APRÈS CHARGES) ---
 $tax_sales_percent     = max(0.0, min(100.0, (float)($settings['tax_sales_percent'] ?? 0)));
 $tax_fixed_monthly     = max(0.0, (float)($settings['tax_fixed_monthly'] ?? 0));
 $insurance_monthly     = max(0.0, (float)($settings['insurance_monthly'] ?? 0));
 $subscriptions_monthly = max(0.0, (float)($settings['subscriptions_monthly'] ?? 0));
 
-$total_fixed_charges_month = $tax_fixed_monthly + $insurance_monthly + $subscriptions_monthly;
+$monthly_fixed_charges = $tax_fixed_monthly + $insurance_monthly + $subscriptions_monthly;
 
-$stmtTotalMonth = $pdo->prepare("
-    SELECT COALESCE(SUM(p.montant), 0)
+// CA total validé (hors tests) tous mois confondus + nombre de mois actifs
+$stmtTotalGlobal = $pdo->query("
+    SELECT COALESCE(SUM(p.montant), 0) AS total_ca,
+           COUNT(DISTINCT TO_CHAR(p.created_at, 'YYYY-MM')) AS active_months
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
     WHERE p.statut = 'valide'
       AND r.is_test = false
-      AND TO_CHAR(p.created_at, 'YYYY-MM') = :month
 ");
-$stmtTotalMonth->execute([':month' => $selected_month]);
-$ca_total_month = (float)$stmtTotalMonth->fetchColumn();
+$totalGlobalRow = $stmtTotalGlobal->fetch();
+$ca_total_global = (float)($totalGlobalRow['total_ca'] ?? 0);
+$active_months   = max(1, (int)($totalGlobalRow['active_months'] ?? 1));
+$total_fixed_charges_global = $monthly_fixed_charges * $active_months;
 
-$stmtCommissions = $pdo->prepare("
+// Ventes validées par apporteur tous mois confondus
+$stmtCommissions = $pdo->query("
     SELECT r.referrer_name,
            r.commission_percentage,
            COALESCE(SUM(p.montant), 0) AS total_ventes
@@ -152,15 +152,15 @@ $stmtCommissions = $pdo->prepare("
       AND r.is_test = false
       AND r.referrer_name IS NOT NULL
       AND TRIM(r.referrer_name) != ''
-      AND TO_CHAR(p.created_at, 'YYYY-MM') = :month
     GROUP BY r.referrer_name, r.commission_percentage
     ORDER BY r.referrer_name ASC
 ");
-$stmtCommissions->execute([':month' => $selected_month]);
 $raw_commissions = $stmtCommissions->fetchAll();
 
-$commissions_data = [];
+// Regrouper par apporteur (même s'il a plusieurs % selon les restaurants)
+$grouped_commissions = [];
 foreach ($raw_commissions as $row) {
+    $name          = trim($row['referrer_name']);
     $ventes_brutes = (float)$row['total_ventes'];
     $pct_comm      = (float)$row['commission_percentage'];
 
@@ -168,22 +168,34 @@ foreach ($raw_commissions as $row) {
     $apres_impot_v = max(0.0, $ventes_brutes - $impot_vente);
 
     $part_fixes = 0.0;
-    if ($ca_total_month > 0 && $total_fixed_charges_month > 0) {
-        $part_fixes = round($total_fixed_charges_month * ($ventes_brutes / $ca_total_month), 2);
+    if ($ca_total_global > 0 && $total_fixed_charges_global > 0) {
+        $part_fixes = round($total_fixed_charges_global * ($ventes_brutes / $ca_total_global), 2);
     }
 
     $base_nette = max(0.0, round($apres_impot_v - $part_fixes, 2));
     $commission = round($base_nette * ($pct_comm / 100.0), 2);
 
-    $commissions_data[] = [
-        'referrer_name'       => $row['referrer_name'],
-        'commission_percentage' => $pct_comm,
-        'total_ventes'        => $ventes_brutes,
-        'deductions_total'    => round($impot_vente + $part_fixes, 2),
-        'base_nette'          => $base_nette,
-        'total_commission'    => $commission,
-    ];
+    if (!isset($grouped_commissions[$name])) {
+        $grouped_commissions[$name] = [
+            'referrer_name'    => $name,
+            'rates'            => [],
+            'total_ventes'     => 0.0,
+            'deductions_total' => 0.0,
+            'base_nette'       => 0.0,
+            'total_commission' => 0.0,
+        ];
+    }
+
+    if (!in_array($pct_comm, $grouped_commissions[$name]['rates'], true)) {
+        $grouped_commissions[$name]['rates'][] = $pct_comm;
+    }
+    $grouped_commissions[$name]['total_ventes']     += $ventes_brutes;
+    $grouped_commissions[$name]['deductions_total'] += round($impot_vente + $part_fixes, 2);
+    $grouped_commissions[$name]['base_nette']       += $base_nette;
+    $grouped_commissions[$name]['total_commission'] += $commission;
 }
+
+$commissions_data = array_values($grouped_commissions);
 
 // --- RECHERCHE & PAGINATION ---
 $page   = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
@@ -387,30 +399,32 @@ $suggestions = $stmtSugg->fetchAll();
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                     <h3 class="text-lg font-bold text-gray-800">
                         <i class="fa-solid fa-handshake text-purple-500 mr-2"></i>
-                        Commissions des apporteurs d'affaires (<?= htmlspecialchars($selected_month) ?>)
+                        Commissions des apporteurs d'affaires (Cumul global)
                     </h3>
                     <span class="text-xs text-gray-500">
-                        Charges fixes du mois : <strong><?= number_format($total_fixed_charges_month, 0, ',', ' ') ?> DZD</strong>
+                        Charges mensuelles : <strong><?= number_format($monthly_fixed_charges, 2, ',', ' ') ?> DZD/mois</strong>
                         <?php if ($tax_sales_percent > 0): ?> · Impôt vente : <strong><?= htmlspecialchars((string)$tax_sales_percent) ?>%</strong><?php endif; ?>
                     </span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <?php foreach ($commissions_data as $comm): ?>
+                    <?php foreach ($commissions_data as $comm):
+                        $ratesLabel = implode('% / ', array_map(fn($r) => rtrim(rtrim(number_format($r, 2, '.', ''), '0'), '.'), $comm['rates'])) . '%';
+                    ?>
                         <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex flex-col justify-between gap-3">
                             <div class="flex justify-between items-start">
                                 <div>
                                     <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
-                                    <p class="text-xs text-gray-500">Taux : <?= htmlspecialchars((string)$comm['commission_percentage']) ?>% sur base nette</p>
+                                    <p class="text-xs text-gray-500">Taux : <?= htmlspecialchars($ratesLabel) ?> sur base nette</p>
                                 </div>
                                 <div class="text-right">
                                     <p class="text-xs text-gray-500 uppercase font-bold">À payer</p>
-                                    <p class="text-lg font-extrabold text-purple-600"><?= number_format($comm['total_commission'], 0, ',', ' ') ?> DZD</p>
+                                    <p class="text-lg font-extrabold text-purple-600"><?= number_format($comm['total_commission'], 2, ',', ' ') ?> DZD</p>
                                 </div>
                             </div>
                             <div class="text-xs text-gray-600 border-t border-gray-200 pt-2 flex flex-col gap-1">
-                                <div class="flex justify-between"><span>Ventes brutes :</span><span><?= number_format($comm['total_ventes'], 0, ',', ' ') ?> DZD</span></div>
-                                <div class="flex justify-between text-red-600"><span>Charges déduites :</span><span>-<?= number_format($comm['deductions_total'], 0, ',', ' ') ?> DZD</span></div>
-                                <div class="flex justify-between font-bold text-gray-800"><span>Base nette :</span><span><?= number_format($comm['base_nette'], 0, ',', ' ') ?> DZD</span></div>
+                                <div class="flex justify-between"><span>Ventes brutes :</span><span><?= number_format($comm['total_ventes'], 2, ',', ' ') ?> DZD</span></div>
+                                <div class="flex justify-between text-red-600"><span>Charges déduites :</span><span>-<?= number_format($comm['deductions_total'], 2, ',', ' ') ?> DZD</span></div>
+                                <div class="flex justify-between font-bold text-gray-800"><span>Base nette :</span><span><?= number_format($comm['base_nette'], 2, ',', ' ') ?> DZD</span></div>
                             </div>
                         </div>
                     <?php endforeach; ?>
