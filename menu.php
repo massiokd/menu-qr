@@ -207,13 +207,38 @@ $t = $ui_texts[$lang];
         </button>
 
         <!-- SÉLECTEUR DE LANGUE -->
-        <?php if ($has_translations): ?>
-            <div class="lang-switcher">
-                <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>">FR</a>
-                <a href="?slug=<?= urlencode($slug) ?>&lang=ar" class="<?= $lang === 'ar' ? 'active' : '' ?>">AR</a>
-                <a href="?slug=<?= urlencode($slug) ?>&lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>">EN</a>
-            </div>
-        <?php endif; ?>
+<?php if ($has_translations): ?>
+    <div class="lang-switcher" aria-label="Langue">
+        <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>" title="Français">
+            <svg viewBox="0 0 3 2" aria-hidden="true">
+                <rect width="1" height="2" x="0" fill="#0055A4"/>
+                <rect width="1" height="2" x="1" fill="#FFFFFF"/>
+                <rect width="1" height="2" x="2" fill="#EF4135"/>
+            </svg>
+            <span>FR</span>
+        </a>
+        <a href="?slug=<?= urlencode($slug) ?>&lang=ar" class="<?= $lang === 'ar' ? 'active' : '' ?>" title="العربية">
+            <svg viewBox="0 0 3 2" aria-hidden="true">
+                <rect width="1.5" height="2" x="0" fill="#006233"/>
+                <rect width="1.5" height="2" x="1.5" fill="#FFFFFF"/>
+                <circle cx="1.62" cy="1" r="0.46" fill="#D21034"/>
+                <circle cx="1.73" cy="1" r="0.37" fill="#FFFFFF"/>
+                <polygon points="1.68,0.82 1.73,0.96 1.88,0.96 1.76,1.05 1.81,1.19 1.68,1.1 1.55,1.19 1.6,1.05 1.48,0.96 1.63,0.96" fill="#D21034"/>
+            </svg>
+            <span>AR</span>
+        </a>
+        <a href="?slug=<?= urlencode($slug) ?>&lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>" title="English">
+            <svg viewBox="0 0 60 30" aria-hidden="true">
+                <rect width="60" height="30" fill="#012169"/>
+                <path d="M0,0 L60,30 M60,0 L0,30" stroke="#FFFFFF" stroke-width="6"/>
+                <path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="2.5"/>
+                <path d="M30,0 V30 M0,15 H60" stroke="#FFFFFF" stroke-width="10"/>
+                <path d="M30,0 V30 M0,15 H60" stroke="#C8102E" stroke-width="6"/>
+            </svg>
+            <span>EN</span>
+        </a>
+    </div>
+<?php endif; ?>
 
         <?php if($resto['logo_url']): ?>
             <img src="<?= htmlspecialchars($resto['logo_url']) ?>" alt="Logo" class="restaurant-logo">
