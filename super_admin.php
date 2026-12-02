@@ -208,6 +208,38 @@ $net_profit = round(
 );
 
 $commissions_data = array_values($grouped_commissions);
+// --- REMBOURSEMENTS (HORS TESTS) ---
+$total_refunded_global = (float)$pdo->query("
+    SELECT COALESCE(SUM(COALESCE(p.refunded_amount, 0)), 0)
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE r.is_test = false
+      AND (COALESCE(p.refunded_amount, 0) > 0 OR p.statut = 'rembourse')
+")->fetchColumn();
+$total_refunded_global = round($total_refunded_global, 2);
+
+$net_revenue_after_refunds = max(0.0, round((float)$total_rev - $total_refunded_global, 2));
+$net_profit = round($net_profit - $total_refunded_global, 2);
+
+$stmtEligiblePay = $pdo->query("
+    SELECT p.id, p.plan, p.montant, COALESCE(p.refunded_amount, 0) AS refunded_amount, p.statut, p.created_at, r.nom AS resto_nom
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE r.is_test = false
+      AND p.statut IN ('valide', 'rembourse')
+    ORDER BY p.created_at DESC
+    LIMIT 100
+");
+$eligible_payments = $stmtEligiblePay->fetchAll();
+
+$stmtRefundsList = $pdo->query("
+    SELECT p.id, p.plan, p.montant, COALESCE(p.refunded_amount, 0) AS refunded_amount, p.refund_reason, p.refunded_at, p.statut, p.created_at, r.nom AS resto_nom
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE COALESCE(p.refunded_amount, 0) > 0 OR p.statut = 'rembourse'
+    ORDER BY COALESCE(p.refunded_at, p.created_at) DESC
+");
+$refunds_list = $stmtRefundsList->fetchAll();
 
 // --- RECHERCHE & PAGINATION ---
 $page   = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
@@ -357,6 +389,7 @@ $suggestions = $stmtSugg->fetchAll();
             <a href="#" onclick="showTab('dashboard'); return false;" id="nav-dashboard" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-600 text-white transition-all"><i class="fa-solid fa-chart-pie w-5"></i> Tableau de Bord</a>
             <a href="#" onclick="showTab('restaurants'); return false;" id="nav-restaurants" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-store w-5"></i> Restaurants</a>
             <a href="#" onclick="showTab('payments'); return false;" id="nav-payments" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-money-bill-wave w-5"></i> Paiements</a>
+            <a href="#" onclick="showTab('refunds'); return false;" id="nav-refunds" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-rotate-left w-5"></i> Remboursements</a>
             <a href="#" onclick="showTab('suggestions'); return false;" id="nav-suggestions" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-lightbulb w-5"></i> Suggestions</a>
             <a href="#" onclick="showTab('settings'); return false;" id="nav-settings" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-gear w-5"></i> Paramètres</a>
         </nav>
@@ -591,6 +624,94 @@ $suggestions = $stmtSugg->fetchAll();
                                 <td class="p-4 text-right whitespace-nowrap"><?php if ($p['statut'] === 'en_attente'): ?><a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a><button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button><?php endif; ?></td>
                             </tr>
                             <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: REFUNDS -->
+        <div id="tab-refunds" class="p-4 md:p-8 hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">Remboursements</h2>
+                    <p class="text-sm text-gray-500">Enregistrez un remboursement total ou partiel et suivez les montants déduits.</p>
+                </div>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-right">
+                    <span class="text-xs font-bold uppercase text-rose-600 block">Total remboursé</span>
+                    <span class="text-xl font-extrabold text-rose-700"><?= number_format($total_refunded_global, 2, ',', ' ') ?> DZD</span>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
+                <h3 class="text-base font-bold text-gray-800 mb-4">Enregistrer un remboursement</h3>
+                <form action="actions/refund_payment.php" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Paiement concerné</label>
+                        <select name="payment_id" required class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
+                            <option value="">— Choisir un paiement —</option>
+                            <?php foreach ($eligible_payments as $ep):
+                                $reste = max(0, (float)$ep['montant'] - (float)$ep['refunded_amount']);
+                            ?>
+                                <option value="<?= (int)$ep['id'] ?>">
+                                    #<?= (int)$ep['id'] ?> — <?= htmlspecialchars($ep['resto_nom']) ?> (<?= htmlspecialchars($plans_fr[$ep['plan']] ?? $ep['plan']) ?> : <?= number_format((float)$ep['montant'], 0, ',', ' ') ?> DZD, reste <?= number_format($reste, 0, ',', ' ') ?> DZD)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Montant remboursé (DZD)</label>
+                        <input type="number" name="refund_amount" step="0.01" min="1" required placeholder="Ex: 900" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Motif</label>
+                        <input type="text" name="reason" placeholder="Ex: Annulation / erreur de virement" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700">
+                            <input type="checkbox" name="suspend_resto" value="1" checked class="rounded border-gray-300 text-rose-600">
+                            Suspendre l'accès du restaurant
+                        </label>
+                        <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm transition">
+                            Valider le remboursement
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
+                <div class="overflow-x-auto w-full rounded-2xl">
+                    <table class="w-full text-left border-collapse min-w-[750px]">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                                <th class="p-4 font-bold rounded-tl-2xl">Date</th>
+                                <th class="p-4 font-bold">Restaurant</th>
+                                <th class="p-4 font-bold">Plan</th>
+                                <th class="p-4 font-bold">Payé</th>
+                                <th class="p-4 font-bold">Remboursé</th>
+                                <th class="p-4 font-bold rounded-tr-2xl">Motif</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($refunds_list)): ?>
+                                <tr><td colspan="6" class="text-center py-6 text-gray-500">Aucun remboursement enregistré pour le moment.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($refunds_list as $rf): ?>
+                                    <tr class="border-b border-gray-50 hover:bg-gray-50">
+                                        <td class="p-4 text-sm text-gray-600 whitespace-nowrap">
+                                            <?= !empty($rf['refunded_at']) ? date('d/m/Y H:i', strtotime($rf['refunded_at'])) : date('d/m/Y H:i', strtotime($rf['created_at'])) ?>
+                                        </td>
+                                        <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($rf['resto_nom']) ?></td>
+                                        <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$rf['plan']] ?? $rf['plan']) ?></td>
+                                        <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$rf['montant'], 0, ',', ' ') ?> DZD</td>
+                                        <td class="p-4 font-bold text-rose-600 whitespace-nowrap"><?= number_format((float)$rf['refunded_amount'], 0, ',', ' ') ?> DZD</td>
+                                        <td class="p-4 text-sm text-gray-600"><?= htmlspecialchars($rf['refund_reason'] ?? '-') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
@@ -873,8 +994,8 @@ $suggestions = $stmtSugg->fetchAll();
             overlay.classList.toggle('hidden');
         }
 
-        function showTab(tabName) {
-            ['dashboard', 'restaurants', 'payments', 'settings', 'suggestions'].forEach(tab => {
+function showTab(tabName) {
+            ['dashboard', 'restaurants', 'payments', 'refunds', 'settings', 'suggestions'].forEach(tab => {
                 document.getElementById('tab-' + tab).classList.add('hidden');
                 document.getElementById('nav-' + tab).classList.remove('bg-orange-600', 'text-white');
                 document.getElementById('nav-' + tab).classList.add('text-gray-400');
@@ -887,6 +1008,7 @@ $suggestions = $stmtSugg->fetchAll();
                 'dashboard': 'Tableau de Bord',
                 'restaurants': 'Gestion des Restaurants',
                 'payments': 'Historique des Paiements',
+                'refunds': 'Remboursements',
                 'settings': 'Paramètres',
                 'suggestions': 'Boîte à Idées'
             };
