@@ -119,7 +119,7 @@ foreach ($new_clients_data as $row) {
     $new_clients_values[] = $row['total'];
 }
 
-// --- CALCUL DES COMMISSIONS APPORTEURS (CUMUL GLOBAL APRÈS CHARGES) ---
+// --- CALCUL DES COMMISSIONS APPORTEURS PAR MOIS (REMISE À 0 CHAQUE MOIS) ---
 $tax_sales_percent     = max(0.0, min(100.0, (float)($settings['tax_sales_percent'] ?? 0)));
 $tax_fixed_monthly     = max(0.0, (float)($settings['tax_fixed_monthly'] ?? 0));
 $insurance_monthly     = max(0.0, (float)($settings['insurance_monthly'] ?? 0));
@@ -127,37 +127,66 @@ $subscriptions_monthly = max(0.0, (float)($settings['subscriptions_monthly'] ?? 
 
 $monthly_fixed_charges = $tax_fixed_monthly + $insurance_monthly + $subscriptions_monthly;
 
-// CA total validé (hors tests) tous mois confondus + nombre de mois actifs
-$stmtTotalGlobal = $pdo->query("
-    SELECT COALESCE(SUM(p.montant), 0) AS total_ca,
-           COUNT(DISTINCT TO_CHAR(p.created_at, 'YYYY-MM')) AS active_months
+// Mois sélectionné (par défaut : le mois en cours, ex: '2026-12')
+$current_month  = date('Y-m');
+$selected_month = (isset($_GET['comm_month']) && preg_match('/^\d{4}-\d{2}$/', $_GET['comm_month']))
+    ? $_GET['comm_month']
+    : $current_month;
+
+// Liste des mois disponibles (mois en cours + mois passés ayant des paiements ou règlements)
+$months_from_db = $pdo->query("
+    SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM') AS m FROM payments
+    UNION
+    SELECT DISTINCT payout_month AS m FROM referrer_payouts
+    ORDER BY m DESC
+")->fetchAll(PDO::FETCH_COLUMN);
+
+$available_months = array_values(array_unique(array_merge([$current_month, $selected_month], $months_from_db)));
+rsort($available_months);
+
+// 1. CA validé du mois sélectionné (net de remboursements, hors tests)
+$stmtMonthCa = $pdo->prepare("
+    SELECT COALESCE(SUM(GREATEST(0, p.montant - COALESCE(p.refunded_amount, 0))), 0)
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
     WHERE p.statut = 'valide'
       AND r.is_test = false
+      AND TO_CHAR(p.created_at, 'YYYY-MM') = :month
 ");
-$totalGlobalRow = $stmtTotalGlobal->fetch();
-$ca_total_global = (float)($totalGlobalRow['total_ca'] ?? 0);
-$active_months   = max(1, (int)($totalGlobalRow['active_months'] ?? 1));
-$total_fixed_charges_global = $monthly_fixed_charges * $active_months;
+$stmtMonthCa->execute([':month' => $selected_month]);
+$ca_selected_month = (float)$stmtMonthCa->fetchColumn();
 
-// Ventes validées par apporteur tous mois confondus
-$stmtCommissions = $pdo->query("
+// 2. Ventes validées par apporteur sur le mois sélectionné uniquement
+$stmtCommissions = $pdo->prepare("
     SELECT r.referrer_name,
            r.commission_percentage,
-           COALESCE(SUM(p.montant), 0) AS total_ventes
+           COALESCE(SUM(GREATEST(0, p.montant - COALESCE(p.refunded_amount, 0))), 0) AS total_ventes
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
     WHERE p.statut = 'valide'
       AND r.is_test = false
       AND r.referrer_name IS NOT NULL
       AND TRIM(r.referrer_name) != ''
+      AND TO_CHAR(p.created_at, 'YYYY-MM') = :month
     GROUP BY r.referrer_name, r.commission_percentage
     ORDER BY r.referrer_name ASC
 ");
+$stmtCommissions->execute([':month' => $selected_month]);
 $raw_commissions = $stmtCommissions->fetchAll();
 
-// Regrouper par apporteur (même s'il a plusieurs % selon les restaurants)
+// 3. Statuts de paiement des apporteurs pour ce mois
+$stmtPayouts = $pdo->prepare("
+    SELECT referrer_name, amount_paid, is_paid, paid_at
+    FROM referrer_payouts
+    WHERE payout_month = :month
+");
+$stmtPayouts->execute([':month' => $selected_month]);
+$payouts_by_ref = [];
+while ($pr = $stmtPayouts->fetch()) {
+    $payouts_by_ref[trim($pr['referrer_name'])] = $pr;
+}
+
+// 4. Regrouper par apporteur pour le mois sélectionné
 $grouped_commissions = [];
 foreach ($raw_commissions as $row) {
     $name          = trim($row['referrer_name']);
@@ -168,14 +197,15 @@ foreach ($raw_commissions as $row) {
     $apres_impot_v = max(0.0, $ventes_brutes - $impot_vente);
 
     $part_fixes = 0.0;
-    if ($ca_total_global > 0 && $total_fixed_charges_global > 0) {
-        $part_fixes = round($total_fixed_charges_global * ($ventes_brutes / $ca_total_global), 2);
+    if ($ca_selected_month > 0 && $monthly_fixed_charges > 0) {
+        $part_fixes = round($monthly_fixed_charges * ($ventes_brutes / $ca_selected_month), 2);
     }
 
     $base_nette = max(0.0, round($apres_impot_v - $part_fixes, 2));
     $commission = round($base_nette * ($pct_comm / 100.0), 2);
 
     if (!isset($grouped_commissions[$name])) {
+        $payoutInfo = $payouts_by_ref[$name] ?? null;
         $grouped_commissions[$name] = [
             'referrer_name'    => $name,
             'rates'            => [],
@@ -183,6 +213,9 @@ foreach ($raw_commissions as $row) {
             'deductions_total' => 0.0,
             'base_nette'       => 0.0,
             'total_commission' => 0.0,
+            'is_paid'          => !empty($payoutInfo['is_paid']),
+            'paid_at'          => $payoutInfo['paid_at'] ?? null,
+            'amount_paid'      => (float)($payoutInfo['amount_paid'] ?? 0),
         ];
     }
 
@@ -194,13 +227,21 @@ foreach ($raw_commissions as $row) {
     $grouped_commissions[$name]['base_nette']       += $base_nette;
     $grouped_commissions[$name]['total_commission'] += $commission;
 }
-// --- CALCUL DU BÉNÉFICE NET RÉEL (CUMUL GLOBAL) ---
-$total_sales_tax_deducted = round((float)$total_rev * ($tax_sales_percent / 100.0), 2);
-$total_commissions_payout = 0.0;
-foreach ($grouped_commissions as $gc) {
-    $total_commissions_payout += (float)$gc['total_commission'];
-}
-$total_commissions_payout = round($total_commissions_payout, 2);
+
+$commissions_data = array_values($grouped_commissions);
+
+// --- CALCUL DU BÉNÉFICE NET RÉEL (CUMUL GLOBAL POUR LA CARTE DU HAUT) ---
+$stmtGlobalAll = $pdo->query("
+    SELECT COALESCE(SUM(GREATEST(0, p.montant - COALESCE(p.refunded_amount, 0))), 0) AS total_ca,
+           COUNT(DISTINCT TO_CHAR(p.created_at, 'YYYY-MM')) AS active_months
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE p.statut = 'valide' AND r.is_test = false
+");
+$globalAllRow = $stmtGlobalAll->fetch();
+$total_fixed_charges_global = $monthly_fixed_charges * max(1, (int)($globalAllRow['active_months'] ?? 1));
+$total_sales_tax_deducted   = round((float)$total_rev * ($tax_sales_percent / 100.0), 2);
+$total_commissions_payout   = (float)$pdo->query("SELECT COALESCE(SUM(amount_paid), 0) FROM referrer_payouts WHERE is_paid = true")->fetchColumn();
 
 $net_profit = round(
     (float)$total_rev - $total_sales_tax_deducted - $total_fixed_charges_global - $total_commissions_payout,
@@ -455,44 +496,101 @@ $suggestions = $stmtSugg->fetchAll();
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><h3 class="text-lg font-bold text-gray-800 mb-4">Nouveaux Clients</h3><div class="h-64 w-full"><canvas id="clientsChart"></canvas></div></div>
             </div>
 
-<?php if (!empty($commissions_data)): ?>
-            <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                    <h3 class="text-lg font-bold text-gray-800">
-                        <i class="fa-solid fa-handshake text-purple-500 mr-2"></i>
-                        Commissions des apporteurs d'affaires (Cumul global)
-                    </h3>
-                    <span class="text-xs text-gray-500">
-                        Charges mensuelles : <strong><?= number_format($monthly_fixed_charges, 2, ',', ' ') ?> DZD/mois</strong>
-                        <?php if ($tax_sales_percent > 0): ?> · Impôt vente : <strong><?= htmlspecialchars((string)$tax_sales_percent) ?>%</strong><?php endif; ?>
-                    </span>
+<div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800">
+                            <i class="fa-solid fa-handshake text-purple-500 mr-2"></i>
+                            Commissions des apporteurs d'affaires
+                        </h3>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Remise à zéro automatique chaque 1er du mois · Charges : <strong><?= number_format($monthly_fixed_charges, 2, ',', ' ') ?> DZD/mois</strong>
+                            <?php if ($tax_sales_percent > 0): ?> · Impôt vente : <strong><?= htmlspecialchars((string)$tax_sales_percent) ?>%</strong><?php endif; ?>
+                        </p>
+                    </div>
+
+                    <form method="GET" action="super_admin.php" class="flex items-center gap-2">
+                        <label for="comm_month" class="text-xs font-bold uppercase text-gray-500">Mois :</label>
+                        <select name="comm_month" id="comm_month" onchange="this.form.submit()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-800 bg-gray-50 focus:border-purple-500 outline-none">
+                            <?php foreach ($available_months as $m):
+                                $ts = strtotime($m . '-01');
+                                $label = date('m/Y', $ts) . ($m === $current_month ? ' (Mois en cours)' : '');
+                            ?>
+                                <option value="<?= htmlspecialchars($m) ?>" <?= $m === $selected_month ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($label) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </form>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <?php foreach ($commissions_data as $comm):
-                        $ratesLabel = implode('% / ', array_map(fn($r) => rtrim(rtrim(number_format($r, 2, '.', ''), '0'), '.'), $comm['rates'])) . '%';
-                    ?>
-                        <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex flex-col justify-between gap-3">
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
-                                    <p class="text-xs text-gray-500">Taux : <?= htmlspecialchars($ratesLabel) ?> sur base nette</p>
+
+                <?php if (empty($commissions_data)): ?>
+                    <div class="p-6 bg-gray-50 rounded-xl border border-dashed border-gray-200 text-center text-sm text-gray-500">
+                        Aucune commission générée sur le mois <strong><?= htmlspecialchars(date('m/Y', strtotime($selected_month . '-01'))) ?></strong> (compteur à <strong>0,00 DZD</strong>).
+                    </div>
+                <?php else: ?>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <?php foreach ($commissions_data as $comm):
+                            $ratesLabel = implode('% / ', array_map(fn($r) => rtrim(rtrim(number_format($r, 2, '.', ''), '0'), '.'), $comm['rates'])) . '%';
+                            $isPaid = !empty($comm['is_paid']);
+                        ?>
+                            <div class="p-4 rounded-xl border flex flex-col justify-between gap-3 <?= $isPaid ? 'bg-emerald-50/40 border-emerald-200' : 'bg-gray-50 border-gray-200' ?>">
+                                <div class="flex justify-between items-start gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
+                                            <?php if ($isPaid): ?>
+                                                <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                    <i class="fa-solid fa-check mr-1"></i>PAYÉ
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="bg-amber-100 text-amber-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                                    EN ATTENTE
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <p class="text-xs text-gray-500 mt-0.5">Taux : <?= htmlspecialchars($ratesLabel) ?> sur base nette</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-xs text-gray-500 uppercase font-bold"><?= $isPaid ? 'Versé' : 'À payer' ?></p>
+                                        <p class="text-lg font-extrabold <?= $isPaid ? 'text-emerald-600' : 'text-purple-600' ?>">
+                                            <?= number_format($comm['total_commission'], 2, ',', ' ') ?> DZD
+                                        </p>
+                                    </div>
                                 </div>
-                                <div class="text-right">
-                                    <p class="text-xs text-gray-500 uppercase font-bold">À payer</p>
-                                    <p class="text-lg font-extrabold text-purple-600"><?= number_format($comm['total_commission'], 2, ',', ' ') ?> DZD</p>
+
+                                <div class="text-xs text-gray-600 border-t border-gray-200 pt-2 flex flex-col gap-1">
+                                    <div class="flex justify-between"><span>Ventes brutes :</span><span><?= number_format($comm['total_ventes'], 2, ',', ' ') ?> DZD</span></div>
+                                    <div class="flex justify-between text-red-600"><span>Charges déduites :</span><span>-<?= number_format($comm['deductions_total'], 2, ',', ' ') ?> DZD</span></div>
+                                    <div class="flex justify-between font-bold text-gray-800"><span>Base nette :</span><span><?= number_format($comm['base_nette'], 2, ',', ' ') ?> DZD</span></div>
                                 </div>
+
+                                <form action="actions/toggle_referrer_payout.php" method="POST" class="pt-2 border-t border-gray-200 flex items-center justify-between gap-2">
+                                    <input type="hidden" name="referrer_name" value="<?= htmlspecialchars($comm['referrer_name']) ?>">
+                                    <input type="hidden" name="payout_month" value="<?= htmlspecialchars($selected_month) ?>">
+                                    <input type="hidden" name="amount_paid" value="<?= htmlspecialchars((string)$comm['total_commission']) ?>">
+
+                                    <?php if ($isPaid): ?>
+                                        <span class="text-[11px] text-emerald-700 font-medium">
+                                            Payé le <?= !empty($comm['paid_at']) ? date('d/m/Y', strtotime($comm['paid_at'])) : '-' ?>
+                                        </span>
+                                        <input type="hidden" name="mark_paid" value="0">
+                                        <button type="submit" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-white border border-gray-300 px-3 py-1.5 rounded-lg transition">
+                                            Annuler
+                                        </button>
+                                    <?php else: ?>
+                                        <span class="text-[11px] text-gray-500">Mois <?= htmlspecialchars(date('m/Y', strtotime($selected_month . '-01'))) ?></span>
+                                        <input type="hidden" name="mark_paid" value="1">
+                                        <button type="submit" class="text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg transition">
+                                            <i class="fa-solid fa-check mr-1"></i>Marquer payé
+                                        </button>
+                                    <?php endif; ?>
+                                </form>
                             </div>
-                            <div class="text-xs text-gray-600 border-t border-gray-200 pt-2 flex flex-col gap-1">
-                                <div class="flex justify-between"><span>Ventes brutes :</span><span><?= number_format($comm['total_ventes'], 2, ',', ' ') ?> DZD</span></div>
-                                <div class="flex justify-between text-red-600"><span>Charges déduites :</span><span>-<?= number_format($comm['deductions_total'], 2, ',', ' ') ?> DZD</span></div>
-                                <div class="flex justify-between font-bold text-gray-800"><span>Base nette :</span><span><?= number_format($comm['base_nette'], 2, ',', ' ') ?> DZD</span></div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
-            <?php endif; ?>
-        </div>
 
         <!-- TAB: RESTAURANTS -->
         <div id="tab-restaurants" class="p-4 md:p-8 hidden">

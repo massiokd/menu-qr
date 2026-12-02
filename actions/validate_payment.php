@@ -43,10 +43,11 @@ if ($payment) {
     $stmtCurrent->execute([$resto_id]);
     $current_expiry = $stmtCurrent->fetchColumn();
 
-    // 3. Base de calcul : date la plus tardive entre maintenant et l'expiration actuelle
-    $now = new DateTime();
-    $baseDate = clone $now;
-    if (!empty($current_expiry) && strtotime($current_expiry) > $now->getTimestamp()) {
+// 3. Base de calcul : date d'envoi de la preuve (created_at), ou expiration actuelle si plus tardive
+    $requestDate = !empty($payment['created_at']) ? new DateTime($payment['created_at']) : new DateTime();
+    $baseDate = clone $requestDate;
+
+    if (!empty($current_expiry) && strtotime($current_expiry) > $baseDate->getTimestamp()) {
         $baseDate = new DateTime($current_expiry);
     }
 
