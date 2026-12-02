@@ -9,62 +9,149 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
 }
 
 $pdo = getDB();
+$plans_fr = [
+    'trial'    => 'Essai',
+    'monthly'  => 'Mensuel',
+    '3_months' => '3 Mois',
+    'yearly'   => 'Annuel',
+    'lifetime' => 'À vie',
+];
 
 // --- RÉCUPÉRATION DES TARIFS ---
 $stmtSettings = $pdo->query("SELECT * FROM app_settings");
 $settings = [];
-while ($row = $stmtSettings->fetch()) { $settings[$row['key']] = $row['value']; }
-$price_monthly = $settings['price_monthly'] ?? 900;
-$price_3_months = $settings['price_3_months'] ?? 2400;
-$price_yearly = $settings['price_yearly'] ?? 8400;
-$price_lifetime = $settings['price_lifetime'] ?? 14900;
+while ($row = $stmtSettings->fetch()) {
+    $settings[$row['key']] = $row['value'];
+}
+$price_monthly  = (float)($settings['price_monthly'] ?? 900);
+$price_3_months = (float)($settings['price_3_months'] ?? 2400);
+$price_yearly   = (float)($settings['price_yearly'] ?? 8400);
+$price_lifetime = (float)($settings['price_lifetime'] ?? 14900);
 
 // --- STATISTIQUES (FILTRÉES POUR IGNORER LES TESTS) ---
-$total_rev = $pdo->query("SELECT SUM(p.montant) FROM payments p JOIN restaurants r ON p.restaurant_id = r.id WHERE p.statut = 'valide' AND r.is_test = false")->fetchColumn() ?? 0;
-$mrr = $pdo->query("SELECT SUM(CASE WHEN plan = 'monthly' THEN $price_monthly WHEN plan = '3_months' THEN ($price_3_months / 3) WHEN plan = 'yearly' THEN ($price_yearly / 12) ELSE 0 END) FROM restaurants WHERE is_active = true AND is_test = false AND plan != 'lifetime' AND (expires_at > NOW() OR expires_at IS NULL)")->fetchColumn() ?? 0;
-$active_clients = $pdo->query("SELECT COUNT(*) FROM restaurants WHERE is_active = true AND is_test = false AND (plan = 'lifetime' OR expires_at > NOW())")->fetchColumn() ?? 0;
-$pending_payments = $pdo->query("SELECT COUNT(*) FROM payments WHERE statut = 'en_attente'")->fetchColumn() ?? 0;
+$total_rev = $pdo->query("
+    SELECT SUM(p.montant)
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE p.statut = 'valide' AND r.is_test = false
+")->fetchColumn() ?? 0;
+
+$stmtMrr = $pdo->prepare("
+    SELECT SUM(
+        CASE
+            WHEN plan = 'monthly' THEN :monthly
+            WHEN plan = '3_months' THEN (:three_months / 3.0)
+            WHEN plan = 'yearly' THEN (:yearly / 12.0)
+            ELSE 0
+        END
+    )
+    FROM restaurants
+    WHERE is_active = true
+      AND is_test = false
+      AND plan != 'lifetime'
+      AND (expires_at > NOW() OR expires_at IS NULL)
+");
+$stmtMrr->execute([
+    ':monthly'      => $price_monthly,
+    ':three_months' => $price_3_months,
+    ':yearly'       => $price_yearly,
+]);
+$mrr = $stmtMrr->fetchColumn() ?? 0;
+
+$active_clients = $pdo->query("
+    SELECT COUNT(*)
+    FROM restaurants
+    WHERE is_active = true
+      AND is_test = false
+      AND (plan = 'lifetime' OR expires_at > NOW())
+")->fetchColumn() ?? 0;
+
+$pending_payments = $pdo->query("
+    SELECT COUNT(*)
+    FROM payments
+    WHERE statut = 'en_attente'
+")->fetchColumn() ?? 0;
 
 // --- ALERTE EXPIRATION ---
-$stmtExpiring = $pdo->query("SELECT id, nom, expires_at FROM restaurants WHERE is_active = true AND is_test = false AND plan != 'lifetime' AND expires_at BETWEEN NOW() AND NOW() + INTERVAL '3 days' ORDER BY expires_at ASC");
+$stmtExpiring = $pdo->query("
+    SELECT id, nom, expires_at
+    FROM restaurants
+    WHERE is_active = true
+      AND is_test = false
+      AND plan != 'lifetime'
+      AND expires_at BETWEEN NOW() AND NOW() + INTERVAL '3 days'
+    ORDER BY expires_at ASC
+");
 $expiring_soon = $stmtExpiring->fetchAll();
 
 // --- GRAPHIQUES (FILTRÉS) ---
-$chart_data = $pdo->query("SELECT TO_CHAR(p.created_at, 'YYYY-MM') as month, SUM(p.montant) as total FROM payments p JOIN restaurants r ON p.restaurant_id = r.id WHERE p.statut = 'valide' AND r.is_test = false AND p.created_at >= NOW() - INTERVAL '6 months' GROUP BY month ORDER BY month ASC")->fetchAll();
-$chart_labels = []; $chart_values = [];
-foreach($chart_data as $row) { $chart_labels[] = $row['month']; $chart_values[] = $row['total']; }
+$chart_data = $pdo->query("
+    SELECT TO_CHAR(p.created_at, 'YYYY-MM') as month, SUM(p.montant) as total
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE p.statut = 'valide'
+      AND r.is_test = false
+      AND p.created_at >= NOW() - INTERVAL '6 months'
+    GROUP BY month
+    ORDER BY month ASC
+")->fetchAll();
+$chart_labels = [];
+$chart_values = [];
+foreach ($chart_data as $row) {
+    $chart_labels[] = $row['month'];
+    $chart_values[] = $row['total'];
+}
 
-$new_clients_data = $pdo->query("SELECT TO_CHAR(created_at, 'YYYY-MM') as month, COUNT(*) as total FROM restaurants WHERE is_test = false AND created_at >= NOW() - INTERVAL '6 months' GROUP BY month ORDER BY month ASC")->fetchAll();
-$new_clients_labels = []; $new_clients_values = [];
-foreach($new_clients_data as $row) { $new_clients_labels[] = $row['month']; $new_clients_values[] = $row['total']; }
+$new_clients_data = $pdo->query("
+    SELECT TO_CHAR(created_at, 'YYYY-MM') as month, COUNT(*) as total
+    FROM restaurants
+    WHERE is_test = false
+      AND created_at >= NOW() - INTERVAL '6 months'
+    GROUP BY month
+    ORDER BY month ASC
+")->fetchAll();
+$new_clients_labels = [];
+$new_clients_values = [];
+foreach ($new_clients_data as $row) {
+    $new_clients_labels[] = $row['month'];
+    $new_clients_values[] = $row['total'];
+}
 
 // --- CALCUL DES COMMISSIONS APPORTEURS ---
 $stmtCommissions = $pdo->query("
-    SELECT r.referrer_name, r.commission_percentage, SUM(p.montant) as total_ventes, SUM(p.montant * (r.commission_percentage / 100)) as total_commission
-    FROM payments p 
-    JOIN restaurants r ON p.restaurant_id = r.id 
-    WHERE p.statut = 'valide' AND r.referrer_name IS NOT NULL AND r.referrer_name != '' AND r.is_test = false
+    SELECT r.referrer_name,
+           r.commission_percentage,
+           SUM(p.montant) as total_ventes,
+           SUM(p.montant * (r.commission_percentage / 100.0)) as total_commission
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE p.statut = 'valide'
+      AND r.referrer_name IS NOT NULL
+      AND r.referrer_name != ''
+      AND r.is_test = false
     GROUP BY r.referrer_name, r.commission_percentage
 ");
 $commissions_data = $stmtCommissions->fetchAll();
 
 // --- RECHERCHE & PAGINATION ---
-$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
-$limit = 10;
+$page   = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+$limit  = 10;
 $offset = ($page - 1) * $limit;
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
 
 $whereClause = "WHERE 1=1";
 $params = [];
-if (!empty($search)) {
+if ($search !== '') {
     $whereClause .= " AND (nom ILIKE ? OR slug ILIKE ? OR email ILIKE ?)";
-    $params[] = "%$search%"; $params[] = "%$search%"; $params[] = "%$search%";
+    $params[] = "%$search%";
+    $params[] = "%$search%";
+    $params[] = "%$search%";
 }
 
 $total_restos = $pdo->prepare("SELECT COUNT(*) FROM restaurants $whereClause");
 $total_restos->execute($params);
-$total_count = $total_restos->fetchColumn();
-$total_pages = ceil($total_count / $limit);
+$total_count = (int)$total_restos->fetchColumn();
+$total_pages = max(1, (int)ceil($total_count / $limit));
 
 $stmt = $pdo->prepare("SELECT * FROM restaurants $whereClause ORDER BY created_at DESC LIMIT $limit OFFSET $offset");
 $stmt->execute($params);
@@ -75,66 +162,80 @@ if (isset($_GET['ajax_search'])) {
     if (empty($restos)) {
         echo '<tr><td colspan="6" class="text-center py-6 text-gray-500">Aucun restaurant trouvé.</td></tr>';
     } else {
-        foreach ($restos as $r) { 
-            $is_expired = $r['plan'] !== 'lifetime' && strtotime($r['expires_at'] ?? 'now') < time();
-            $is_online = $r['is_active'] && !$is_expired;
-            $stmtP = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente' LIMIT 1");
-            $stmtP->execute([$r['id']]); $has_pending = $stmtP->fetch();
-            $plans_fr = ['trial' => 'Essai', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
+        $stmtP = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente' LIMIT 1");
+        foreach ($restos as $r) {
+            $is_expired = $r['plan'] !== 'lifetime' && !empty($r['expires_at']) && strtotime($r['expires_at']) < time();
+            $is_online  = !empty($r['is_active']) && !$is_expired;
+            $stmtP->execute([$r['id']]);
+            $has_pending = (bool)$stmtP->fetch();
+            $jsName = json_encode($r['nom'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT);
+            $jsExpiry = json_encode($r['expires_at'] ?? '', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT);
+            $jsResto = htmlspecialchars(json_encode($r, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8');
             ?>
-            <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors <?= $r['is_test'] ? 'bg-gray-100 opacity-60' : '' ?>">
+            <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors <?= !empty($r['is_test']) ? 'bg-gray-100 opacity-60' : '' ?>">
                 <td class="p-4">
                     <div class="font-bold text-gray-800"><?= htmlspecialchars($r['nom']) ?></div>
                     <div class="text-xs text-gray-500">/<?= htmlspecialchars($r['slug']) ?></div>
-                    <?php if($r['is_test']): ?><span class="inline-block mt-1 bg-gray-200 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">MODE TEST</span><?php endif; ?>
-                    <?php if($has_pending): ?><span class="inline-block mt-1 bg-yellow-100 text-yellow-700 text-[10px] font-bold px-2 py-0.5 rounded-full">⚠️ Paiement en attente</span><?php endif; ?>
-                    <?php if(!empty($r['referrer_name'])): ?>
+                    <?php if (!empty($r['is_test'])): ?><span class="inline-block mt-1 bg-gray-200 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">MODE TEST</span><?php endif; ?>
+                    <?php if ($has_pending): ?><span class="inline-block mt-1 bg-yellow-100 text-yellow-700 text-[10px] font-bold px-2 py-0.5 rounded-full">⚠️ Paiement en attente</span><?php endif; ?>
+                    <?php if (!empty($r['referrer_name'])): ?>
                         <span class="inline-block mt-1 bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-0.5 rounded-full" title="Apporteur d'affaires">
-                            <i class="fa-solid fa-handshake"></i> <?= htmlspecialchars($r['referrer_name']) ?> (<?= $r['commission_percentage'] ?>%)
+                            <i class="fa-solid fa-handshake"></i> <?= htmlspecialchars($r['referrer_name']) ?> (<?= htmlspecialchars((string)$r['commission_percentage']) ?>%)
                         </span>
                     <?php endif; ?>
                 </td>
-                <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md text-xs font-bold uppercase"><?= $plans_fr[$r['plan']] ?? $r['plan'] ?></span></td>
-                <td class="p-4 text-sm text-gray-600"><?= $r['plan'] === 'lifetime' ? '<span class="text-green-600 font-bold">À vie</span>' : ($r['expires_at'] ? date('d/m/Y', strtotime($r['expires_at'])) : 'Non défini') ?></td>
-                <td class="p-4"><?php if($is_online): ?><span class="bg-green-100 text-green-700 px-2.5 py-1 rounded-md text-xs font-bold">En ligne</span><?php else: ?><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold">Hors ligne</span><?php endif; ?></td>
+                <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md text-xs font-bold uppercase"><?= htmlspecialchars($plans_fr[$r['plan']] ?? $r['plan']) ?></span></td>
+                <td class="p-4 text-sm text-gray-600"><?= $r['plan'] === 'lifetime' ? '<span class="text-green-600 font-bold">À vie</span>' : (!empty($r['expires_at']) ? date('d/m/Y', strtotime($r['expires_at'])) : 'Non défini') ?></td>
+                <td class="p-4"><?php if ($is_online): ?><span class="bg-green-100 text-green-700 px-2.5 py-1 rounded-md text-xs font-bold">En ligne</span><?php else: ?><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold">Hors ligne</span><?php endif; ?></td>
                 <td class="p-4 text-center">
-                    <button onclick="toggleTestMode(<?= $r['id'] ?>, this)" class="px-3 py-1 rounded-full text-xs font-bold transition-colors <?= $r['is_test'] ? 'bg-gray-800 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300' ?>">
-                        <?= $r['is_test'] ? 'TEST' : 'RÉEL' ?>
+                    <button type="button" onclick="toggleTestMode(<?= (int)$r['id'] ?>, this)" class="px-3 py-1 rounded-full text-xs font-bold transition-colors <?= !empty($r['is_test']) ? 'bg-gray-800 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300' ?>">
+                        <?= !empty($r['is_test']) ? 'TEST' : 'RÉEL' ?>
                     </button>
                 </td>
                 <td class="p-4 text-right whitespace-nowrap">
-                    <a href="actions/impersonate.php?resto_id=<?= $r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
-                    <button onclick="openStatsModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
-                    
+                    <a href="actions/impersonate.php?resto_id=<?= (int)$r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
+                    <button type="button" onclick='openStatsModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
+
                     <div class="relative inline-block text-left ml-1">
-                        <button onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-                        
+                        <button type="button" onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+
                         <div class="kebab-dropdown fixed w-48 bg-white rounded-xl shadow-xl border border-gray-100 flex-col z-[9999] py-1">
-                            <button onclick="openAddDaysModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>', '<?= $r['expires_at'] ? $r['expires_at'] : '' ?>')" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-calendar-plus w-4 text-green-500"></i> Ajouter des jours</button>
-                            <button onclick="openEmailModal(<?= $r['id'] ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-envelope w-4 text-indigo-500"></i> Envoyer un email</button>
+                            <button type="button" onclick='openAddDaysModal(<?= (int)$r['id'] ?>, <?= $jsName ?>, <?= $jsExpiry ?>)' class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-calendar-plus w-4 text-green-500"></i> Ajouter des jours</button>
+                            <button type="button" onclick="openEmailModal(<?= (int)$r['id'] ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-envelope w-4 text-indigo-500"></i> Envoyer un email</button>
                             <form action="actions/reset_password_admin.php" method="POST" onsubmit="return confirm('Réinitialiser le mot de passe ?')">
-                                <input type="hidden" name="resto_id" value="<?= $r['id'] ?>">
+                                <input type="hidden" name="resto_id" value="<?= (int)$r['id'] ?>">
                                 <button type="submit" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-key w-4 text-yellow-500"></i> Reset mot de passe</button>
                             </form>
                             <div class="h-px bg-gray-100 my-1"></div>
-                            <button onclick="openEditModal(<?= htmlspecialchars(json_encode($r)) ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-pen w-4 text-orange-500"></i> Modifier</button>
-                            <button onclick="openDeleteModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-left w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"><i class="fa-solid fa-trash w-4"></i> Supprimer</button>
+                            <button type="button" onclick="openEditModal(<?= $jsResto ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-pen w-4 text-orange-500"></i> Modifier</button>
+                            <button type="button" onclick='openDeleteModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-left w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"><i class="fa-solid fa-trash w-4"></i> Supprimer</button>
                         </div>
                     </div>
                 </td>
             </tr>
-            <?php 
+            <?php
         }
     }
     exit;
 }
 
 // --- HISTORIQUE PAIEMENTS ---
-$payments = $pdo->query("SELECT p.*, r.nom as resto_nom FROM payments p JOIN restaurants r ON p.restaurant_id = r.id ORDER BY p.created_at DESC LIMIT 50")->fetchAll();
+$payments = $pdo->query("
+    SELECT p.*, r.nom as resto_nom
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    ORDER BY p.created_at DESC
+    LIMIT 50
+")->fetchAll();
 $all_restos_for_select = $pdo->query("SELECT id, nom FROM restaurants ORDER BY nom ASC")->fetchAll();
 
 // --- SUGGESTIONS ---
-$stmtSugg = $pdo->query("SELECT s.*, r.nom as resto_nom FROM suggestions s JOIN restaurants r ON s.restaurant_id = r.id ORDER BY s.created_at DESC");
+$stmtSugg = $pdo->query("
+    SELECT s.*, r.nom as resto_nom
+    FROM suggestions s
+    JOIN restaurants r ON s.restaurant_id = r.id
+    ORDER BY s.created_at DESC
+");
 $suggestions = $stmtSugg->fetchAll();
 ?>
 <!DOCTYPE html>
@@ -153,8 +254,6 @@ $suggestions = $stmtSugg->fetchAll();
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-        
-        /* Menu Kebab caché par défaut */
         .kebab-dropdown { display: none; }
         .kebab-dropdown.show { display: flex; }
     </style>
@@ -167,14 +266,14 @@ $suggestions = $stmtSugg->fetchAll();
     <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-gray-900 text-white flex flex-col shadow-2xl z-40 transform -translate-x-full md:relative md:translate-x-0 transition-transform duration-300 ease-in-out">
         <div class="h-20 flex items-center justify-between px-4 border-b border-gray-800">
             <img src="assets/images/FenneTechLogo.png" alt="FenneTech" class="h-10 w-auto mx-auto">
-            <button class="md:hidden text-gray-400 hover:text-white" onclick="toggleSidebar()"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <button type="button" class="md:hidden text-gray-400 hover:text-white" onclick="toggleSidebar()"><i class="fa-solid fa-xmark text-xl"></i></button>
         </div>
         <nav class="flex-1 py-6 flex flex-col gap-2 px-4 overflow-y-auto">
-            <a href="#" onclick="showTab('dashboard')" id="nav-dashboard" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-600 text-white transition-all"><i class="fa-solid fa-chart-pie w-5"></i> Tableau de Bord</a>
-            <a href="#" onclick="showTab('restaurants')" id="nav-restaurants" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-store w-5"></i> Restaurants</a>
-            <a href="#" onclick="showTab('payments')" id="nav-payments" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-money-bill-wave w-5"></i> Paiements</a>
-            <a href="#" onclick="showTab('suggestions')" id="nav-suggestions" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-lightbulb w-5"></i> Suggestions</a>
-            <a href="#" onclick="showTab('settings')" id="nav-settings" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-gear w-5"></i> Paramètres</a>
+            <a href="#" onclick="showTab('dashboard'); return false;" id="nav-dashboard" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-600 text-white transition-all"><i class="fa-solid fa-chart-pie w-5"></i> Tableau de Bord</a>
+            <a href="#" onclick="showTab('restaurants'); return false;" id="nav-restaurants" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-store w-5"></i> Restaurants</a>
+            <a href="#" onclick="showTab('payments'); return false;" id="nav-payments" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-money-bill-wave w-5"></i> Paiements</a>
+            <a href="#" onclick="showTab('suggestions'); return false;" id="nav-suggestions" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-lightbulb w-5"></i> Suggestions</a>
+            <a href="#" onclick="showTab('settings'); return false;" id="nav-settings" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-gear w-5"></i> Paramètres</a>
         </nav>
         <div class="p-4 border-t border-gray-800">
             <a href="logout.php" class="flex items-center gap-3 px-4 py-3 rounded-lg text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-all"><i class="fa-solid fa-arrow-right-from-bracket w-5"></i> Déconnexion</a>
@@ -185,7 +284,7 @@ $suggestions = $stmtSugg->fetchAll();
     <main class="flex-1 flex flex-col overflow-y-auto">
         <header class="bg-white h-20 flex items-center justify-between px-4 md:px-8 shadow-sm z-10 shrink-0">
             <div class="flex items-center gap-3">
-                <button class="md:hidden text-gray-600 hover:text-gray-900" onclick="toggleSidebar()"><i class="fa-solid fa-bars text-xl"></i></button>
+                <button type="button" class="md:hidden text-gray-600 hover:text-gray-900" onclick="toggleSidebar()"><i class="fa-solid fa-bars text-xl"></i></button>
                 <h1 class="text-xl md:text-2xl font-bold text-gray-800" id="page-title">Tableau de Bord</h1>
             </div>
             <div class="flex items-center gap-4">
@@ -196,23 +295,27 @@ $suggestions = $stmtSugg->fetchAll();
 
         <!-- TAB: DASHBOARD -->
         <div id="tab-dashboard" class="p-4 md:p-8">
-            <?php if(count($expiring_soon) > 0): ?>
+            <?php if (count($expiring_soon) > 0): ?>
             <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-lg shadow-sm">
                 <div class="flex">
                     <div class="flex-shrink-0"><i class="fa-solid fa-triangle-exclamation text-red-500"></i></div>
                     <div class="ml-3">
                         <h3 class="text-sm font-bold text-red-800">Attention ! <?= count($expiring_soon) ?> abonnement(s) expire(nt) dans moins de 3 jours :</h3>
-                        <div class="mt-2 text-sm text-red-700 flex flex-wrap gap-2"><?php foreach($expiring_soon as $exp): ?><span class="bg-white px-2 py-1 rounded border border-red-200 font-medium"><?= htmlspecialchars($exp['nom']) ?> (<?= date('d/m', strtotime($exp['expires_at'])) ?>)</span><?php endforeach; ?></div>
+                        <div class="mt-2 text-sm text-red-700 flex flex-wrap gap-2">
+                            <?php foreach ($expiring_soon as $exp): ?>
+                                <span class="bg-white px-2 py-1 rounded border border-red-200 font-medium"><?= htmlspecialchars($exp['nom']) ?> (<?= date('d/m', strtotime($exp['expires_at'])) ?>)</span>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                 </div>
             </div>
             <?php endif; ?>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Revenu Total</h3><div class="w-8 h-8 bg-green-100 text-green-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-wallet"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format($total_rev, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">MRR (Mensuel)</h3><div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format($mrr, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Clients Actifs</h3><div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-users"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= $active_clients ?></p></div>
-                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 border-l-4 border-l-orange-500"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">À Valider</h3><div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-clock"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= $pending_payments ?></p></div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Revenu Total</h3><div class="w-8 h-8 bg-green-100 text-green-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-wallet"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$total_rev, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">MRR (Mensuel)</h3><div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$mrr, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Clients Actifs</h3><div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-users"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$active_clients ?></p></div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 border-l-4 border-l-orange-500"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">À Valider</h3><div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-clock"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$pending_payments ?></p></div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
@@ -220,19 +323,19 @@ $suggestions = $stmtSugg->fetchAll();
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><h3 class="text-lg font-bold text-gray-800 mb-4">Nouveaux Clients</h3><div class="h-64 w-full"><canvas id="clientsChart"></canvas></div></div>
             </div>
 
-            <?php if(!empty($commissions_data)): ?>
+            <?php if (!empty($commissions_data)): ?>
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8">
                 <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-handshake text-purple-500 mr-2"></i> Commissions des apporteurs d'affaires</h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <?php foreach($commissions_data as $comm): ?>
+                    <?php foreach ($commissions_data as $comm): ?>
                         <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex justify-between items-center">
                             <div>
                                 <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
-                                <p class="text-xs text-gray-500">Sur <?= number_format($comm['total_ventes'], 0, ',', ' ') ?> DZD générés</p>
+                                <p class="text-xs text-gray-500">Sur <?= number_format((float)$comm['total_ventes'], 0, ',', ' ') ?> DZD générés</p>
                             </div>
                             <div class="text-right">
                                 <p class="text-xs text-gray-500 uppercase font-bold">À payer</p>
-                                <p class="text-lg font-extrabold text-purple-600"><?= number_format($comm['total_commission'], 0, ',', ' ') ?> DZD</p>
+                                <p class="text-lg font-extrabold text-purple-600"><?= number_format((float)$comm['total_commission'], 0, ',', ' ') ?> DZD</p>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -244,16 +347,15 @@ $suggestions = $stmtSugg->fetchAll();
         <!-- TAB: RESTAURANTS -->
         <div id="tab-restaurants" class="p-4 md:p-8 hidden">
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                
                 <div class="flex-1 flex gap-2 w-full md:w-auto relative">
                     <i class="fa-solid fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
                     <input type="text" id="searchInput" value="<?= htmlspecialchars($search) ?>" placeholder="Rechercher un restaurant..." onkeyup="searchRestos(this.value)" onkeydown="if(event.key === 'Enter'){event.preventDefault();}" class="w-full md:w-80 border border-gray-300 rounded-lg pl-10 pr-4 py-2 focus:border-orange-500 outline-none">
                     <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="bg-gray-200 text-gray-700 px-3 py-2 rounded-lg font-bold hover:bg-gray-300 hidden items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-                
+
                 <div class="flex gap-2 w-full md:w-auto">
                     <a href="actions/export_csv.php?type=restos" class="flex-1 md:flex-none justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-sm flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Exporter</a>
-                    <button onclick="openModal('add-resto-modal')" class="flex-1 md:flex-none justify-center bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 rounded-lg font-bold shadow-md flex items-center gap-2"><i class="fa-solid fa-plus"></i> Ajouter</button>
+                    <button type="button" onclick="openModal('add-resto-modal')" class="flex-1 md:flex-none justify-center bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 rounded-lg font-bold shadow-md flex items-center gap-2"><i class="fa-solid fa-plus"></i> Ajouter</button>
                 </div>
             </div>
 
@@ -274,50 +376,55 @@ $suggestions = $stmtSugg->fetchAll();
                             <?php if (empty($restos)): ?>
                                 <tr><td colspan="6" class="text-center py-6 text-gray-500">Aucun restaurant trouvé.</td></tr>
                             <?php endif; ?>
-                            
-                            <?php foreach ($restos as $r): 
-                                $is_expired = $r['plan'] !== 'lifetime' && strtotime($r['expires_at'] ?? 'now') < time();
-                                $is_online = $r['is_active'] && !$is_expired;
-                                $stmtP = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente' LIMIT 1");
-                                $stmtP->execute([$r['id']]); $has_pending = $stmtP->fetch();
+
+                            <?php
+                            $stmtP = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente' LIMIT 1");
+                            foreach ($restos as $r):
+                                $is_expired = $r['plan'] !== 'lifetime' && !empty($r['expires_at']) && strtotime($r['expires_at']) < time();
+                                $is_online  = !empty($r['is_active']) && !$is_expired;
+                                $stmtP->execute([$r['id']]);
+                                $has_pending = (bool)$stmtP->fetch();
+                                $jsName = json_encode($r['nom'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT);
+                                $jsExpiry = json_encode($r['expires_at'] ?? '', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT);
+                                $jsResto = htmlspecialchars(json_encode($r, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8');
                             ?>
-                            <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors <?= $r['is_test'] ? 'bg-gray-100 opacity-60' : '' ?>">
+                            <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors <?= !empty($r['is_test']) ? 'bg-gray-100 opacity-60' : '' ?>">
                                 <td class="p-4">
                                     <div class="font-bold text-gray-800"><?= htmlspecialchars($r['nom']) ?></div>
                                     <div class="text-xs text-gray-500">/<?= htmlspecialchars($r['slug']) ?></div>
-                                    <?php if($r['is_test']): ?><span class="inline-block mt-1 bg-gray-200 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">MODE TEST</span><?php endif; ?>
-                                    <?php if($has_pending): ?><span class="inline-block mt-1 bg-yellow-100 text-yellow-700 text-[10px] font-bold px-2 py-0.5 rounded-full">⚠️ Paiement en attente</span><?php endif; ?>
-                                    <?php if(!empty($r['referrer_name'])): ?>
+                                    <?php if (!empty($r['is_test'])): ?><span class="inline-block mt-1 bg-gray-200 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">MODE TEST</span><?php endif; ?>
+                                    <?php if ($has_pending): ?><span class="inline-block mt-1 bg-yellow-100 text-yellow-700 text-[10px] font-bold px-2 py-0.5 rounded-full">⚠️ Paiement en attente</span><?php endif; ?>
+                                    <?php if (!empty($r['referrer_name'])): ?>
                                         <span class="inline-block mt-1 bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-0.5 rounded-full" title="Apporteur d'affaires">
-                                            <i class="fa-solid fa-handshake"></i> <?= htmlspecialchars($r['referrer_name']) ?> (<?= $r['commission_percentage'] ?>%)
+                                            <i class="fa-solid fa-handshake"></i> <?= htmlspecialchars($r['referrer_name']) ?> (<?= htmlspecialchars((string)$r['commission_percentage']) ?>%)
                                         </span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md text-xs font-bold uppercase"><?php $plans_fr = ['trial' => 'Essai', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie']; echo $plans_fr[$r['plan']] ?? $r['plan']; ?></span></td>
-                                <td class="p-4 text-sm text-gray-600"><?= $r['plan'] === 'lifetime' ? '<span class="text-green-600 font-bold">À vie</span>' : ($r['expires_at'] ? date('d/m/Y', strtotime($r['expires_at'])) : 'Non défini') ?></td>
-                                <td class="p-4"><?php if($is_online): ?><span class="bg-green-100 text-green-700 px-2.5 py-1 rounded-md text-xs font-bold">En ligne</span><?php else: ?><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold">Hors ligne</span><?php endif; ?></td>
+                                <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md text-xs font-bold uppercase"><?= htmlspecialchars($plans_fr[$r['plan']] ?? $r['plan']) ?></span></td>
+                                <td class="p-4 text-sm text-gray-600"><?= $r['plan'] === 'lifetime' ? '<span class="text-green-600 font-bold">À vie</span>' : (!empty($r['expires_at']) ? date('d/m/Y', strtotime($r['expires_at'])) : 'Non défini') ?></td>
+                                <td class="p-4"><?php if ($is_online): ?><span class="bg-green-100 text-green-700 px-2.5 py-1 rounded-md text-xs font-bold">En ligne</span><?php else: ?><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold">Hors ligne</span><?php endif; ?></td>
                                 <td class="p-4 text-center">
-                                    <button onclick="toggleTestMode(<?= $r['id'] ?>, this)" class="px-3 py-1 rounded-full text-xs font-bold transition-colors <?= $r['is_test'] ? 'bg-gray-800 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300' ?>">
-                                        <?= $r['is_test'] ? 'TEST' : 'RÉEL' ?>
+                                    <button type="button" onclick="toggleTestMode(<?= (int)$r['id'] ?>, this)" class="px-3 py-1 rounded-full text-xs font-bold transition-colors <?= !empty($r['is_test']) ? 'bg-gray-800 text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300' ?>">
+                                        <?= !empty($r['is_test']) ? 'TEST' : 'RÉEL' ?>
                                     </button>
                                 </td>
                                 <td class="p-4 text-right whitespace-nowrap">
-                                    <a href="actions/impersonate.php?resto_id=<?= $r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
-                                    <button onclick="openStatsModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
-                                    
+                                    <a href="actions/impersonate.php?resto_id=<?= (int)$r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
+                                    <button type="button" onclick='openStatsModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
+
                                     <div class="relative inline-block text-left ml-1">
-                                        <button onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-                                        
+                                        <button type="button" onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+
                                         <div class="kebab-dropdown fixed w-48 bg-white rounded-xl shadow-xl border border-gray-100 flex-col z-[9999] py-1">
-                                            <button onclick="openAddDaysModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>', '<?= $r['expires_at'] ? $r['expires_at'] : '' ?>')" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-calendar-plus w-4 text-green-500"></i> Ajouter des jours</button>
-                                            <button onclick="openEmailModal(<?= $r['id'] ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-envelope w-4 text-indigo-500"></i> Envoyer un email</button>
+                                            <button type="button" onclick='openAddDaysModal(<?= (int)$r['id'] ?>, <?= $jsName ?>, <?= $jsExpiry ?>)' class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-calendar-plus w-4 text-green-500"></i> Ajouter des jours</button>
+                                            <button type="button" onclick="openEmailModal(<?= (int)$r['id'] ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-envelope w-4 text-indigo-500"></i> Envoyer un email</button>
                                             <form action="actions/reset_password_admin.php" method="POST" onsubmit="return confirm('Réinitialiser le mot de passe ?')">
-                                                <input type="hidden" name="resto_id" value="<?= $r['id'] ?>">
+                                                <input type="hidden" name="resto_id" value="<?= (int)$r['id'] ?>">
                                                 <button type="submit" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-key w-4 text-yellow-500"></i> Reset mot de passe</button>
                                             </form>
                                             <div class="h-px bg-gray-100 my-1"></div>
-                                            <button onclick="openEditModal(<?= htmlspecialchars(json_encode($r)) ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-pen w-4 text-orange-500"></i> Modifier</button>
-                                            <button onclick="openDeleteModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['nom'])) ?>')" class="text-left w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"><i class="fa-solid fa-trash w-4"></i> Supprimer</button>
+                                            <button type="button" onclick="openEditModal(<?= $jsResto ?>)" class="text-left w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"><i class="fa-solid fa-pen w-4 text-orange-500"></i> Modifier</button>
+                                            <button type="button" onclick='openDeleteModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-left w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"><i class="fa-solid fa-trash w-4"></i> Supprimer</button>
                                         </div>
                                     </div>
                                 </td>
@@ -327,12 +434,16 @@ $suggestions = $stmtSugg->fetchAll();
                     </table>
                 </div>
             </div>
-            
-            <div id="pagination-container" class="<?= !empty($search) ? 'hidden' : '' ?>">
-                <?php if($total_pages > 1): ?>
+
+            <div id="pagination-container" class="<?= $search !== '' ? 'hidden' : '' ?>">
+                <?php if ($total_pages > 1): ?>
                 <div class="flex flex-col sm:flex-row justify-between items-center mt-6 bg-white px-4 py-3 rounded-2xl border border-gray-100 shadow-sm gap-4">
                     <span class="text-sm text-gray-500">Affichage <?= $offset + 1 ?> à <?= min($offset + $limit, $total_count) ?> sur <?= $total_count ?> restos</span>
-                    <div class="flex flex-wrap gap-1 justify-center"><?php for($i = 1; $i <= $total_pages; $i++): ?><a href="?page=<?= $i ?><?= $search ? '&search='.urlencode($search) : '' ?>" class="px-3 py-1 rounded <?= $i === $page ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' ?>"><?= $i ?></a><?php endfor; ?></div>
+                    <div class="flex flex-wrap gap-1 justify-center">
+                        <?php for ($i = 1; $i <= $total_pages; $i++): ?>
+                            <a href="?page=<?= $i ?><?= $search !== '' ? '&search=' . urlencode($search) : '' ?>" class="px-3 py-1 rounded <?= $i === $page ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' ?>"><?= $i ?></a>
+                        <?php endfor; ?>
+                    </div>
                 </div>
                 <?php endif; ?>
             </div>
@@ -343,7 +454,7 @@ $suggestions = $stmtSugg->fetchAll();
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
                 <h2 class="text-xl font-bold text-gray-800">Historique des Paiements</h2>
                 <div class="flex gap-2 w-full md:w-auto">
-                    <button onclick="openModal('manual-payment-modal')" class="flex-1 md:flex-none justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-md flex items-center gap-2"><i class="fa-solid fa-plus"></i> Ajouter (Cash)</button>
+                    <button type="button" onclick="openModal('manual-payment-modal')" class="flex-1 md:flex-none justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-md flex items-center gap-2"><i class="fa-solid fa-plus"></i> Ajouter (Cash)</button>
                     <a href="actions/export_csv.php?type=payments" class="flex-1 md:flex-none justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-sm flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Exporter</a>
                 </div>
             </div>
@@ -356,11 +467,11 @@ $suggestions = $stmtSugg->fetchAll();
                             <tr class="border-b border-gray-50 hover:bg-gray-50">
                                 <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= date('d/m/Y H:i', strtotime($p['created_at'])) ?></td>
                                 <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($p['resto_nom']) ?></td>
-                                <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= $plans_fr[$p['plan']] ?? $p['plan'] ?></td>
-                                <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format($p['montant'], 0, ',', ' ') ?> DZD</td>
-                                <td class="p-4"><?php if($p['statut'] === 'valide'): ?><span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Validé</span><?php elseif($p['statut'] === 'refuse'): ?><span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Refusé</span><?php else: ?><span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">En attente</span><?php endif; ?></td>
-                                <td class="p-4"><?php if($p['receipt_url']): ?><a href="<?= htmlspecialchars($p['receipt_url']) ?>" target="_blank" class="text-blue-500 hover:underline text-sm whitespace-nowrap"><i class="fa-solid fa-file-invoice"></i> Voir</a><?php endif; ?></td>
-                                <td class="p-4 text-right whitespace-nowrap"><?php if($p['statut'] === 'en_attente'): ?><a href="actions/validate_payment.php?id=<?= $p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a><button onclick="openRejectModal(<?= $p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button><?php endif; ?></td>
+                                <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$p['plan']] ?? $p['plan']) ?></td>
+                                <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$p['montant'], 0, ',', ' ') ?> DZD</td>
+                                <td class="p-4"><?php if ($p['statut'] === 'valide'): ?><span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Validé</span><?php elseif ($p['statut'] === 'refuse'): ?><span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Refusé</span><?php else: ?><span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">En attente</span><?php endif; ?></td>
+                                <td class="p-4"><?php if (!empty($p['receipt_url'])): ?><a href="<?= htmlspecialchars($p['receipt_url']) ?>" target="_blank" class="text-blue-500 hover:underline text-sm whitespace-nowrap"><i class="fa-solid fa-file-invoice"></i> Voir</a><?php endif; ?></td>
+                                <td class="p-4 text-right whitespace-nowrap"><?php if ($p['statut'] === 'en_attente'): ?><a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a><button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button><?php endif; ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -375,10 +486,10 @@ $suggestions = $stmtSugg->fetchAll();
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 max-w-2xl">
                 <form action="actions/save_settings.php" method="POST" class="flex flex-col gap-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix Mensuel (DZD)</label><input type="number" name="price_monthly" value="<?= $price_monthly ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
-                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix 3 Mois (DZD)</label><input type="number" name="price_3_months" value="<?= $price_3_months ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
-                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix Annuel (DZD)</label><input type="number" name="price_yearly" value="<?= $price_yearly ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
-                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix À Vie (DZD)</label><input type="number" name="price_lifetime" value="<?= $price_lifetime ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix Mensuel (DZD)</label><input type="number" name="price_monthly" value="<?= htmlspecialchars((string)$price_monthly) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix 3 Mois (DZD)</label><input type="number" name="price_3_months" value="<?= htmlspecialchars((string)$price_3_months) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix Annuel (DZD)</label><input type="number" name="price_yearly" value="<?= htmlspecialchars((string)$price_yearly) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix À Vie (DZD)</label><input type="number" name="price_lifetime" value="<?= htmlspecialchars((string)$price_lifetime) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
                     </div>
                     <button type="submit" class="bg-orange-600 text-white px-6 py-2.5 rounded-lg font-bold hover:bg-orange-700 w-full sm:w-max mt-2">Mettre à jour</button>
                 </form>
@@ -389,7 +500,7 @@ $suggestions = $stmtSugg->fetchAll();
         <div id="tab-suggestions" class="p-4 md:p-8 hidden">
             <h2 class="text-xl font-bold text-gray-800 mb-6">Boîte à idées des restaurateurs</h2>
             <div class="grid gap-4">
-                <?php if(empty($suggestions)): ?>
+                <?php if (empty($suggestions)): ?>
                     <p class="text-gray-500">Aucune suggestion pour le moment.</p>
                 <?php endif; ?>
                 <?php foreach ($suggestions as $s): ?>
@@ -408,11 +519,7 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </main>
 
-    <!-- ========================================== -->
-    <!-- MODALES                                     -->
-    <!-- ========================================== -->
-
-    <!-- 1. Add Resto -->
+    <!-- MODALES -->
     <div id="add-resto-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Créer un compte Restaurant</h2>
@@ -449,7 +556,6 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 2. Edit Resto -->
     <div id="edit-resto-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Modifier le restaurant</h2>
@@ -471,12 +577,11 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 3. Manual Payment -->
     <div id="manual-payment-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Ajouter un paiement (Espèces)</h2>
             <form action="actions/add_manual_payment.php" method="POST" class="flex flex-col gap-4">
-                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" required class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach($all_restos_for_select as $ar): ?><option value="<?= $ar['id'] ?>"><?= htmlspecialchars($ar['nom']) ?></option><?php endforeach; ?></select></div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" required class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>"><?= htmlspecialchars($ar['nom']) ?></option><?php endforeach; ?></select></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Formule</label><select name="plan" id="manual-plan" onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5">
                     <option value="monthly" data-price="<?= $price_monthly ?>">Mensuel (<?= $price_monthly ?> DZD)</option>
                     <option value="3_months" data-price="<?= $price_3_months ?>">3 Mois (<?= $price_3_months ?> DZD)</option>
@@ -489,17 +594,15 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 4. Stats Modal -->
     <div id="stats-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl text-center">
             <h2 class="text-lg font-bold text-gray-800 mb-4">Stats : <span id="stats-resto-name"></span></h2>
             <div class="text-4xl font-extrabold text-blue-600 mb-2" id="stats-scans">0</div>
             <p class="text-sm text-gray-500 mb-6">Scans du QR Code au total</p>
-            <button onclick="closeModal('stats-modal')" class="w-full bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Fermer</button>
+            <button type="button" onclick="closeModal('stats-modal')" class="w-full bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Fermer</button>
         </div>
     </div>
 
-    <!-- 5. Email Modal -->
     <div id="email-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Envoyer un email</h2>
@@ -512,7 +615,6 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 6. Delete Modal -->
     <div id="delete-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <div class="text-center mb-4 text-red-500 text-4xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
@@ -524,7 +626,6 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 7. REJECT MODAL -->
     <div id="reject-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-red-600 mb-2">Refuser le paiement</h2>
@@ -540,7 +641,6 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <!-- 8. Ajouter des jours modal -->
     <div id="add-days-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-gray-800 mb-2">Ajouter des jours</h2>
@@ -565,7 +665,6 @@ $suggestions = $stmtSugg->fetchAll();
     </div>
 
     <script>
-        // --- GESTION DU MENU MOBILE ---
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('mobile-overlay');
@@ -574,7 +673,7 @@ $suggestions = $stmtSugg->fetchAll();
         }
 
         function showTab(tabName) {
-            ['dashboard', 'restaurants', 'payments', 'settings', 'suggestions'].forEach(tab =>{
+            ['dashboard', 'restaurants', 'payments', 'settings', 'suggestions'].forEach(tab => {
                 document.getElementById('tab-' + tab).classList.add('hidden');
                 document.getElementById('nav-' + tab).classList.remove('bg-orange-600', 'text-white');
                 document.getElementById('nav-' + tab).classList.add('text-gray-400');
@@ -582,8 +681,14 @@ $suggestions = $stmtSugg->fetchAll();
             document.getElementById('tab-' + tabName).classList.remove('hidden');
             document.getElementById('nav-' + tabName).classList.remove('text-gray-400');
             document.getElementById('nav-' + tabName).classList.add('bg-orange-600', 'text-white');
-           const titles = { 'dashboard': 'Tableau de Bord', 'restaurants': 'Gestion des Restaurants', 'payments': 'Historique des Paiements', 'settings': 'Paramètres', 'suggestions': 'Boîte à Idées' };
-            document.getElementById('page-title').innerText = titles[tabName];
+            const titles = {
+                'dashboard': 'Tableau de Bord',
+                'restaurants': 'Gestion des Restaurants',
+                'payments': 'Historique des Paiements',
+                'settings': 'Paramètres',
+                'suggestions': 'Boîte à Idées'
+            };
+            document.getElementById('page-title').innerText = titles[tabName] || 'Super Admin';
 
             if (window.innerWidth < 768) {
                 const sidebar = document.getElementById('sidebar');
@@ -593,7 +698,6 @@ $suggestions = $stmtSugg->fetchAll();
             }
         }
 
-        // --- RECHERCHE EN TEMPS RÉEL (AJAX) ---
         let searchTimeout;
         function searchRestos(query) {
             clearTimeout(searchTimeout);
@@ -628,51 +732,48 @@ $suggestions = $stmtSugg->fetchAll();
             window.location.href = 'super_admin.php';
         }
 
-        // --- GESTION DES MODALES ---
-        function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
-        function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
-        
-        // --- MENU KEBAB INTELLIGENT (FIXED POSITION) ---
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
         function toggleKebab(e, btn) {
             e.stopPropagation();
             const dropdown = btn.nextElementSibling;
-            
-            // Si le menu est déjà ouvert, on le ferme
             if (dropdown.classList.contains('show')) {
                 dropdown.classList.remove('show');
                 return;
             }
-
-            // On ferme tous les autres menus
             document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
 
-            // On calcule la position du bouton
             const rect = btn.getBoundingClientRect();
-            
-            // On positionne le menu en "fixed" pour qu'il échappe au tableau
+            const menuWidth = 192;
+            const leftPos = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
             dropdown.style.position = 'fixed';
-            dropdown.style.left = (rect.right - 192) + 'px'; // 192 = largeur du menu (w-48)
-            
-            // On affiche le menu temporairement pour mesurer sa hauteur
+            dropdown.style.left = leftPos + 'px';
+
             dropdown.classList.add('show');
             const dropdownHeight = dropdown.offsetHeight;
-            
-            // On vérifie s'il y a assez de place en bas de l'écran
             if (rect.bottom + dropdownHeight + 10 > window.innerHeight) {
-                // Pas assez de place en bas : on ouvre vers le haut
-                dropdown.style.top = (rect.top - dropdownHeight - 5) + 'px';
+                dropdown.style.top = Math.max(8, rect.top - dropdownHeight - 5) + 'px';
             } else {
-                // Assez de place : on ouvre vers le bas
                 dropdown.style.top = (rect.bottom + 5) + 'px';
             }
         }
 
-        // Fermer les menus au clic ailleurs ou au scroll
         document.addEventListener('click', (e) => {
             if (!e.target.closest('.relative')) {
                 document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
             }
         });
+
         window.addEventListener('scroll', () => {
             document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
         }, true);
@@ -681,25 +782,48 @@ $suggestions = $stmtSugg->fetchAll();
             document.getElementById('edit-resto-id').value = resto.id;
             document.getElementById('edit-resto-nom').value = resto.nom;
             document.getElementById('edit-resto-plan').value = resto.plan;
-            document.getElementById('edit_is_test').checked = resto.is_test;
+            document.getElementById('edit_is_test').checked = Boolean(resto.is_test);
             document.getElementById('edit-referrer-name').value = resto.referrer_name || '';
             document.getElementById('edit-commission').value = resto.commission_percentage || 0;
             openModal('edit-resto-modal');
         }
-        function openRejectModal(id) { document.getElementById('reject-payment-id').value = id; openModal('reject-modal'); }
-        function openEmailModal(id) { document.getElementById('email-resto-id').value = id; openModal('email-modal'); }
-        function openDeleteModal(id, name) { document.getElementById('delete-resto-id').value = id; document.getElementById('delete-resto-name').innerText = name; openModal('delete-modal'); }
+
+        function openRejectModal(id) {
+            document.getElementById('reject-payment-id').value = id;
+            openModal('reject-modal');
+        }
+
+        function openEmailModal(id) {
+            document.getElementById('email-resto-id').value = id;
+            openModal('email-modal');
+        }
+
+        function openDeleteModal(id, name) {
+            document.getElementById('delete-resto-id').value = id;
+            document.getElementById('delete-resto-name').innerText = name;
+            openModal('delete-modal');
+        }
+
         function openStatsModal(id, name) {
             document.getElementById('stats-resto-name').innerText = name;
             document.getElementById('stats-scans').innerText = '...';
             openModal('stats-modal');
-            fetch('actions/get_resto_stats.php?id=' + id).then(res => res.json()).then(data => { document.getElementById('stats-scans').innerText = data.scans; });
+            fetch('actions/get_resto_stats.php?id=' + encodeURIComponent(id))
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('stats-scans').innerText = data.scans ?? 0;
+                })
+                .catch(() => {
+                    document.getElementById('stats-scans').innerText = '0';
+                });
         }
+
         function updateManualAmount() {
             const select = document.getElementById('manual-plan');
             const price = select.options[select.selectedIndex].getAttribute('data-price');
             document.getElementById('manual-amount').value = price;
         }
+
         function openAddDaysModal(id, name, currentExpiry) {
             document.getElementById('days-resto-id').value = id;
             document.getElementById('days-resto-name').innerText = name;
@@ -707,46 +831,95 @@ $suggestions = $stmtSugg->fetchAll();
             const expiryDate = document.getElementById('current-expiry-date');
             if (currentExpiry && currentExpiry !== '') {
                 const dateObj = new Date(currentExpiry);
-                const options = { day: '2-digit', month: '2-digit', year: 'numeric' };
-                expiryDate.innerText = dateObj.toLocaleDateString('fr-FR', options);
-                expiryBox.style.display = 'block';
-            } else { expiryBox.style.display = 'none'; }
+                if (!Number.isNaN(dateObj.getTime())) {
+                    expiryDate.innerText = dateObj.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                    expiryBox.style.display = 'block';
+                } else {
+                    expiryBox.style.display = 'none';
+                }
+            } else {
+                expiryBox.style.display = 'none';
+            }
             openModal('add-days-modal');
         }
+
         function togglePassword(inputId, iconElement) {
             const input = document.getElementById(inputId);
-            if (input.type === "password") { input.type = "text"; iconElement.innerHTML = '<i class="fa-solid fa-eye-slash"></i>'; } 
-            else { input.type = "password"; iconElement.innerHTML = '<i class="fa-solid fa-eye"></i>'; }
+            if (input.type === "password") {
+                input.type = "text";
+                iconElement.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
+            } else {
+                input.type = "password";
+                iconElement.innerHTML = '<i class="fa-solid fa-eye"></i>';
+            }
         }
 
         async function toggleTestMode(restoId, btn) {
             const isCurrentlyTest = btn.innerText.trim() === 'TEST';
             const newIsTest = !isCurrentlyTest;
             btn.innerText = newIsTest ? 'TEST' : 'RÉEL';
-            btn.className = newIsTest ? 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-800 text-white' : 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-200 text-gray-600 hover:bg-gray-300';
+            btn.className = newIsTest
+                ? 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-800 text-white'
+                : 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-200 text-gray-600 hover:bg-gray-300';
+
             const formData = new FormData();
             formData.append('resto_id', restoId);
             formData.append('is_test', newIsTest ? 'true' : 'false');
+
             try {
-                await fetch('actions/toggle_test_mode.php', { method: 'POST', body: formData });
+                const res = await fetch('actions/toggle_test_mode.php', { method: 'POST', body: formData });
+                if (!res.ok) throw new Error('HTTP error');
             } catch (e) {
                 alert('Erreur de connexion.');
                 btn.innerText = isCurrentlyTest ? 'TEST' : 'RÉEL';
-                btn.className = isCurrentlyTest ? 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-800 text-white' : 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-200 text-gray-600 hover:bg-gray-300';
+                btn.className = isCurrentlyTest
+                    ? 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-800 text-white'
+                    : 'px-3 py-1 rounded-full text-xs font-bold transition-colors bg-gray-200 text-gray-600 hover:bg-gray-300';
             }
         }
 
-        // --- GRAPHIQUES (Chart.js) ---
         const ctx1 = document.getElementById('revenueChart').getContext('2d');
         const gradient1 = ctx1.createLinearGradient(0, 0, 0, 400);
         gradient1.addColorStop(0, 'rgba(234, 88, 12, 0.5)');
         gradient1.addColorStop(1, 'rgba(234, 88, 12, 0.0)');
-        new Chart(ctx1, { type: 'line', data: { labels: <?= json_encode($chart_labels) ?>, datasets: [{ label: 'Revenus', data: <?= json_encode($chart_values) ?>, borderColor: '#ea580c', backgroundColor: gradient1, borderWidth: 3, fill: true, tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        new Chart(ctx1, {
+            type: 'line',
+            data: {
+                labels: <?= json_encode($chart_labels) ?>,
+                datasets: [{
+                    label: 'Revenus',
+                    data: <?= json_encode($chart_values) ?>,
+                    borderColor: '#ea580c',
+                    backgroundColor: gradient1,
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
 
         const ctx2 = document.getElementById('clientsChart').getContext('2d');
-        new Chart(ctx2, { type: 'bar', data: { labels: <?= json_encode($new_clients_labels) ?>, datasets: [{ label: 'Nouveaux Clients', data: <?= json_encode($new_clients_values) ?>, backgroundColor: '#3b82f6', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } } });
+        new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: <?= json_encode($new_clients_labels) ?>,
+                datasets: [{
+                    label: 'Nouveaux Clients',
+                    data: <?= json_encode($new_clients_values) ?>,
+                    backgroundColor: '#3b82f6',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
 
-        <?php if(isset($_GET['search']) || isset($_GET['page'])): ?>
+        <?php if (isset($_GET['search']) || isset($_GET['page'])): ?>
             showTab('restaurants');
         <?php endif; ?>
     </script>
