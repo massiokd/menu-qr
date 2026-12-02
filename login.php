@@ -1,53 +1,76 @@
 <?php
-session_start(); // Session temporaire
 require 'config/db.php';
 
-// Si déjà connecté, on redirige
-if (isset($_SESSION['user_id'])) {
-    if ($_SESSION['role'] === 'super_admin') { header('Location: super_admin.php'); }
-    else { header('Location: admin/admin.php'); }
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'secure'   => $isHttps,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+
+// Vérifie d'abord si une session FENNEC_ADMIN est déjà active
+session_name('FENNEC_ADMIN');
+session_start();
+if (!empty($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'super_admin') {
+    session_write_close();
+    header('Location: super_admin.php');
     exit;
 }
+session_write_close();
+
+// Vérifie ensuite si une session FENNEC_GERANT est déjà active
+session_name('FENNEC_GERANT');
+session_start();
+if (!empty($_SESSION['user_id']) && ($_SESSION['role'] ?? '') !== 'super_admin') {
+    session_write_close();
+    header('Location: admin/accueil.php');
+    exit;
+}
+session_write_close();
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? '';
-    
+
     $pdo = getDB();
     $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ? AND is_active = true");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
     if ($user) {
-        
-        if ($user['lockout_until'] && strtotime($user['lockout_until']) > time()) {
+        $lockoutTs = !empty($user['lockout_until']) ? strtotime((string)$user['lockout_until']) : false;
+        if ($lockoutTs !== false && $lockoutTs > time()) {
             $error = "Compte temporairement bloqué suite à plusieurs échecs. Réessayez plus tard.";
-        } 
-        elseif (password_verify($password, $user['password_hash'])) {
+        } elseif (password_verify($password, $user['password_hash'])) {
             $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
             $stmtReset->execute([$user['id']]);
 
-            // --- SÉPARATION DES SESSIONS ---
-            session_destroy(); // On ferme la session temporaire
-            
             if ($user['role'] === 'super_admin') {
                 session_name('FENNEC_ADMIN');
             } else {
                 session_name('FENNEC_GERANT');
             }
-            session_start(); // On ouvre la bonne session
+            session_start();
+            session_regenerate_id(true);
 
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['restaurant_id'] = $user['restaurant_id'];
             $_SESSION['role'] = $user['role'];
-            
-            if ($user['role'] === 'super_admin') { header('Location: super_admin.php'); }
-            else { header('Location: admin/accueil.php'); }
+            session_write_close();
+
+            if ($user['role'] === 'super_admin') {
+                header('Location: super_admin.php');
+            } else {
+                header('Location: admin/accueil.php');
+            }
             exit;
-        } 
-        else {
-            $attempts = $user['failed_attempts'] + 1;
+        } else {
+            $attempts = (int)($user['failed_attempts'] ?? 0) + 1;
             if ($attempts >= 5) {
                 $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
                 $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
@@ -63,6 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Email ou mot de passe incorrect.";
     }
 }
+?>
+?>
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -85,9 +110,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         <h1>Espace Gérant</h1>
         
-        <?php if($error): ?>
-            <div class="error-msg"><?= $error ?></div>
-        <?php endif; ?>
+<?php if($error): ?>
+    <div class="error-msg"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+<?php endif; ?>
 
         <form method="POST">
             <div class="form-group">
