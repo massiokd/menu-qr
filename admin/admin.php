@@ -124,17 +124,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <!-- ZONE STICKY (Recherche + Catégories + Actions) -->
             <div class="admin-sticky-container smart-sticky" id="smartSticky">
                 
-                <?php if ($resto['subscription_status'] === 'pending_verification' || ($days_left !== null && $days_left <= 7)): ?>
-                    <div class="admin-alerts">
-                        <?php if ($resto['subscription_status'] === 'pending_verification'): ?>
-                            <div class="alert-banner alert-info"><span>⏳ Paiement en vérification — menu actif.</span></div>
-                        <?php elseif ($days_left !== null && $days_left > 0 && $days_left <= 7): ?>
-                            <div class="alert-banner alert-warning"><span>⚠️ Expire dans <strong><?= $days_left ?> j</strong>.</span><a href="subscription.php">Renouveler</a></div>
-                        <?php elseif ($days_left !== null && $days_left <= 0): ?>
-                            <div class="alert-banner alert-danger"><span>🚨 Abonnement expiré.</span><a href="subscription.php">Réactiver</a></div>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
+>
 
                 <div class="search-bar-container">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
