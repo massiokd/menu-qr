@@ -965,5 +965,6 @@ $suggestions = $stmtSugg->fetchAll();
             }
         });
     </script>
+    
 </body>
 </html>
