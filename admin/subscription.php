@@ -78,7 +78,7 @@ $plans_fr = [
             <p class="plan-hero-eyebrow">Formule actuelle</p>
             <p class="plan-hero-title"><?= htmlspecialchars($plans_fr[$resto['plan']] ?? $resto['plan']) ?></p>
             <?php if ($resto['plan'] !== 'lifetime'): ?>
-                <p class="plan-hero-meta">Expire le <strong><?= date('d/m/Y', strtotime($resto['expires_at'])) ?></strong></p>
+                <p class="plan-hero-meta">Expire le <strong><?= !empty($resto['expires_at']) ? date('d/m/Y', strtotime($resto['expires_at'])) : 'Non définie'?></strong></p>
             <?php else: ?>
                 <p class="plan-hero-meta" style="color:#34d399; font-weight:700;">Accès illimité actif</p>
             <?php endif; ?>
