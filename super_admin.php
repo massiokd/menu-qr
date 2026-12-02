@@ -28,6 +28,8 @@ $price_3_months = (float)($settings['price_3_months'] ?? 2400);
 $price_yearly   = (float)($settings['price_yearly'] ?? 8400);
 $price_lifetime = (float)($settings['price_lifetime'] ?? 14900);
 
+
+
 // --- STATISTIQUES (FILTRÉES POUR IGNORER LES TESTS) ---
 $total_rev = $pdo->query("
     SELECT SUM(p.montant)
@@ -117,21 +119,71 @@ foreach ($new_clients_data as $row) {
     $new_clients_values[] = $row['total'];
 }
 
-// --- CALCUL DES COMMISSIONS APPORTEURS ---
-$stmtCommissions = $pdo->query("
-    SELECT r.referrer_name,
-           r.commission_percentage,
-           SUM(p.montant) as total_ventes,
-           SUM(p.montant * (r.commission_percentage / 100.0)) as total_commission
+// --- CALCUL DES COMMISSIONS APPORTEURS (APRÈS CHARGES) ---
+$selected_month = (isset($_GET['month']) && preg_match('/^\d{4}-\d{2}$/', $_GET['month']))
+    ? $_GET['month']
+    : date('Y-m');
+
+$tax_sales_percent     = max(0.0, min(100.0, (float)($settings['tax_sales_percent'] ?? 0)));
+$tax_fixed_monthly     = max(0.0, (float)($settings['tax_fixed_monthly'] ?? 0));
+$insurance_monthly     = max(0.0, (float)($settings['insurance_monthly'] ?? 0));
+$subscriptions_monthly = max(0.0, (float)($settings['subscriptions_monthly'] ?? 0));
+
+$total_fixed_charges_month = $tax_fixed_monthly + $insurance_monthly + $subscriptions_monthly;
+
+$stmtTotalMonth = $pdo->prepare("
+    SELECT COALESCE(SUM(p.montant), 0)
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
     WHERE p.statut = 'valide'
-      AND r.referrer_name IS NOT NULL
-      AND r.referrer_name != ''
       AND r.is_test = false
-    GROUP BY r.referrer_name, r.commission_percentage
+      AND TO_CHAR(p.created_at, 'YYYY-MM') = :month
 ");
-$commissions_data = $stmtCommissions->fetchAll();
+$stmtTotalMonth->execute([':month' => $selected_month]);
+$ca_total_month = (float)$stmtTotalMonth->fetchColumn();
+
+$stmtCommissions = $pdo->prepare("
+    SELECT r.referrer_name,
+           r.commission_percentage,
+           COALESCE(SUM(p.montant), 0) AS total_ventes
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE p.statut = 'valide'
+      AND r.is_test = false
+      AND r.referrer_name IS NOT NULL
+      AND TRIM(r.referrer_name) != ''
+      AND TO_CHAR(p.created_at, 'YYYY-MM') = :month
+    GROUP BY r.referrer_name, r.commission_percentage
+    ORDER BY r.referrer_name ASC
+");
+$stmtCommissions->execute([':month' => $selected_month]);
+$raw_commissions = $stmtCommissions->fetchAll();
+
+$commissions_data = [];
+foreach ($raw_commissions as $row) {
+    $ventes_brutes = (float)$row['total_ventes'];
+    $pct_comm      = (float)$row['commission_percentage'];
+
+    $impot_vente   = round($ventes_brutes * ($tax_sales_percent / 100.0), 2);
+    $apres_impot_v = max(0.0, $ventes_brutes - $impot_vente);
+
+    $part_fixes = 0.0;
+    if ($ca_total_month > 0 && $total_fixed_charges_month > 0) {
+        $part_fixes = round($total_fixed_charges_month * ($ventes_brutes / $ca_total_month), 2);
+    }
+
+    $base_nette = max(0.0, round($apres_impot_v - $part_fixes, 2));
+    $commission = round($base_nette * ($pct_comm / 100.0), 2);
+
+    $commissions_data[] = [
+        'referrer_name'       => $row['referrer_name'],
+        'commission_percentage' => $pct_comm,
+        'total_ventes'        => $ventes_brutes,
+        'deductions_total'    => round($impot_vente + $part_fixes, 2),
+        'base_nette'          => $base_nette,
+        'total_commission'    => $commission,
+    ];
+}
 
 // --- RECHERCHE & PAGINATION ---
 $page   = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
@@ -330,19 +382,35 @@ $suggestions = $stmtSugg->fetchAll();
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><h3 class="text-lg font-bold text-gray-800 mb-4">Nouveaux Clients</h3><div class="h-64 w-full"><canvas id="clientsChart"></canvas></div></div>
             </div>
 
-            <?php if (!empty($commissions_data)): ?>
+<?php if (!empty($commissions_data)): ?>
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8">
-                <h3 class="text-lg font-bold text-gray-800 mb-4"><i class="fa-solid fa-handshake text-purple-500 mr-2"></i> Commissions des apporteurs d'affaires</h3>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                    <h3 class="text-lg font-bold text-gray-800">
+                        <i class="fa-solid fa-handshake text-purple-500 mr-2"></i>
+                        Commissions des apporteurs d'affaires (<?= htmlspecialchars($selected_month) ?>)
+                    </h3>
+                    <span class="text-xs text-gray-500">
+                        Charges fixes du mois : <strong><?= number_format($total_fixed_charges_month, 0, ',', ' ') ?> DZD</strong>
+                        <?php if ($tax_sales_percent > 0): ?> · Impôt vente : <strong><?= htmlspecialchars((string)$tax_sales_percent) ?>%</strong><?php endif; ?>
+                    </span>
+                </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <?php foreach ($commissions_data as $comm): ?>
-                        <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex justify-between items-center">
-                            <div>
-                                <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
-                                <p class="text-xs text-gray-500">Sur <?= number_format((float)$comm['total_ventes'], 0, ',', ' ') ?> DZD générés</p>
+                        <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex flex-col justify-between gap-3">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="font-bold text-gray-800"><?= htmlspecialchars($comm['referrer_name']) ?></p>
+                                    <p class="text-xs text-gray-500">Taux : <?= htmlspecialchars((string)$comm['commission_percentage']) ?>% sur base nette</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-gray-500 uppercase font-bold">À payer</p>
+                                    <p class="text-lg font-extrabold text-purple-600"><?= number_format($comm['total_commission'], 0, ',', ' ') ?> DZD</p>
+                                </div>
                             </div>
-                            <div class="text-right">
-                                <p class="text-xs text-gray-500 uppercase font-bold">À payer</p>
-                                <p class="text-lg font-extrabold text-purple-600"><?= number_format((float)$comm['total_commission'], 0, ',', ' ') ?> DZD</p>
+                            <div class="text-xs text-gray-600 border-t border-gray-200 pt-2 flex flex-col gap-1">
+                                <div class="flex justify-between"><span>Ventes brutes :</span><span><?= number_format($comm['total_ventes'], 0, ',', ' ') ?> DZD</span></div>
+                                <div class="flex justify-between text-red-600"><span>Charges déduites :</span><span>-<?= number_format($comm['deductions_total'], 0, ',', ' ') ?> DZD</span></div>
+                                <div class="flex justify-between font-bold text-gray-800"><span>Base nette :</span><span><?= number_format($comm['base_nette'], 0, ',', ' ') ?> DZD</span></div>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -487,9 +555,9 @@ $suggestions = $stmtSugg->fetchAll();
             </div>
         </div>
 
-        <!-- TAB: SETTINGS -->
+<!-- TAB: SETTINGS -->
         <div id="tab-settings" class="p-4 md:p-8 hidden">
-            <h2 class="text-xl font-bold text-gray-800 mb-6">Paramètres des Tarifs</h2>
+            <h2 class="text-xl font-bold text-gray-800 mb-6">Paramètres des Tarifs & Charges</h2>
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 max-w-2xl">
                 <form action="actions/save_settings.php" method="POST" class="flex flex-col gap-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
@@ -498,6 +566,30 @@ $suggestions = $stmtSugg->fetchAll();
                         <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix Annuel (DZD)</label><input type="number" name="price_yearly" value="<?= htmlspecialchars((string)$price_yearly) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
                         <div><label class="block text-sm font-bold text-gray-700 mb-1">Prix À Vie (DZD)</label><input type="number" name="price_lifetime" value="<?= htmlspecialchars((string)$price_lifetime) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none"></div>
                     </div>
+
+                    <div class="border-t border-gray-100 pt-4 mt-2">
+                        <h3 class="text-base font-bold text-gray-800 mb-1">Charges & Déductions (Calcul des commissions)</h3>
+                        <p class="text-xs text-gray-500 mb-3">Déduites avant d'appliquer le pourcentage de l'apporteur sur le mois sélectionné.</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Impôt sur vente (%)</label>
+                                <input type="number" step="0.01" min="0" max="100" name="tax_sales_percent" value="<?= htmlspecialchars((string)$tax_sales_percent) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Impôt fixe mensuel (DZD)</label>
+                                <input type="number" step="0.01" min="0" name="tax_fixed_monthly" value="<?= htmlspecialchars((string)$tax_fixed_monthly) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Assurance mensuelle (DZD)</label>
+                                <input type="number" step="0.01" min="0" name="insurance_monthly" value="<?= htmlspecialchars((string)$insurance_monthly) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Abonnements / Outils / mois (DZD)</label>
+                                <input type="number" step="0.01" min="0" name="subscriptions_monthly" value="<?= htmlspecialchars((string)$subscriptions_monthly) ?>" class="w-full border border-gray-300 rounded-lg p-2.5 focus:border-orange-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
                     <button type="submit" class="bg-orange-600 text-white px-6 py-2.5 rounded-lg font-bold hover:bg-orange-700 w-full sm:w-max mt-2">Mettre à jour</button>
                 </form>
             </div>
@@ -965,6 +1057,6 @@ $suggestions = $stmtSugg->fetchAll();
             }
         });
     </script>
-    
+
 </body>
 </html>
