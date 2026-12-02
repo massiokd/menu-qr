@@ -595,3 +595,34 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     margin-top: 1rem;
     white-space: pre-line; /* Garde les sauts de ligne */
 }
+.lang-switcher {
+    position: fixed;
+    top: 14px;
+    inset-inline-start: 14px; /* s'adapte automatiquement à LTR et RTL (AR) */
+    z-index: 950;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--card);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.lang-switcher a {
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--gray);
+    transition: all 0.2s ease;
+}
+
+.lang-switcher a.active {
+    background: var(--brand);
+    color: #fff;
+}
