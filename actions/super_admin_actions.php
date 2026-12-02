@@ -11,16 +11,21 @@ $pdo = getDB();
 $action = $_POST['action'] ?? '';
 
 if ($action === 'add_resto') {
-    $nom = $_POST['nom'];
-    $slug = strtolower(trim($_POST['slug']));
-    $email = strtolower(trim($_POST['email']));
-    $telephone = $_POST['telephone'] ?? '';
+    $nom = trim($_POST['nom'] ?? '');
+    $slug = strtolower(trim($_POST['slug'] ?? ''));
+    $email = strtolower(trim($_POST['email'] ?? ''));
+    $telephone = trim($_POST['telephone'] ?? '');
     $password = $_POST['password'] ?? '';
-    $is_test = isset($_POST['is_test']) ? true : false;
+    $is_test = isset($_POST['is_test']);
     $referrer_name = trim($_POST['referrer_name'] ?? '');
     $commission = (float)($_POST['commission_percentage'] ?? 0);
-    
-    if (empty($password)) { die("Le mot de passe est obligatoire."); }
+
+    if ($nom === '' || $slug === '' || $email === '') {
+        die("Nom, slug et email sont obligatoires.");
+    }
+    if (empty($password)) {
+        die("Le mot de passe est obligatoire.");
+    }
 
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $expires_at = date('Y-m-d H:i:s', strtotime('+14 days'));
@@ -28,44 +33,101 @@ if ($action === 'add_resto') {
     try {
         $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare("INSERT INTO restaurants (nom, slug, email, telephone, plan, expires_at, is_active, is_test, referrer_name, commission_percentage) VALUES (?, ?, ?, ?, 'trial', ?, true, ?, ?, ?)");
-        $stmt->execute([$nom, $slug, $email, $telephone, $expires_at, $is_test, $referrer_name, $commission]);
-        $resto_id = $pdo->lastInsertId();
+        $stmt = $pdo->prepare("
+            INSERT INTO restaurants (nom, slug, email, telephone, plan, expires_at, is_active, is_test, referrer_name, commission_percentage)
+            VALUES (:nom, :slug, :email, :telephone, 'trial', :expires_at, :is_active, :is_test, :referrer_name, :commission)
+        ");
+        $stmt->bindValue(':nom', $nom, PDO::PARAM_STR);
+        $stmt->bindValue(':slug', $slug, PDO::PARAM_STR);
+        $stmt->bindValue(':email', $email, PDO::PARAM_STR);
+        $stmt->bindValue(':telephone', $telephone, PDO::PARAM_STR);
+        $stmt->bindValue(':expires_at', $expires_at, PDO::PARAM_STR);
+        $stmt->bindValue(':is_active', true, PDO::PARAM_BOOL);
+        $stmt->bindValue(':is_test', $is_test, PDO::PARAM_BOOL);
+        $stmt->bindValue(':referrer_name', $referrer_name !== '' ? $referrer_name : null, $referrer_name !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $stmt->bindValue(':commission', (string)$commission, PDO::PARAM_STR);
+        $stmt->execute();
 
-        $stmtUser = $pdo->prepare("INSERT INTO users (restaurant_id, email, password_hash, role, is_active, email_verified) VALUES (?, ?, ?, 'gerant', true, true)");
-        $stmtUser->execute([$resto_id, $email, $hash]);
+        $resto_id = (int)$pdo->lastInsertId();
 
-        $stmtCat = $pdo->prepare("INSERT INTO categories (restaurant_id, nom, ordre) VALUES (?, 'Menu Principal', 1)");
-        $stmtCat->execute([$resto_id]);
+        $stmtUser = $pdo->prepare("
+            INSERT INTO users (restaurant_id, email, password_hash, role, is_active, email_verified)
+            VALUES (:resto_id, :email, :password_hash, 'gerant', :is_active, :email_verified)
+        ");
+        $stmtUser->bindValue(':resto_id', $resto_id, PDO::PARAM_INT);
+        $stmtUser->bindValue(':email', $email, PDO::PARAM_STR);
+        $stmtUser->bindValue(':password_hash', $hash, PDO::PARAM_STR);
+        $stmtUser->bindValue(':is_active', true, PDO::PARAM_BOOL);
+        $stmtUser->bindValue(':email_verified', true, PDO::PARAM_BOOL);
+        $stmtUser->execute();
+
+        $stmtCat = $pdo->prepare("
+            INSERT INTO categories (restaurant_id, nom, ordre)
+            VALUES (:resto_id, 'Menu Principal', 1)
+        ");
+        $stmtCat->bindValue(':resto_id', $resto_id, PDO::PARAM_INT);
+        $stmtCat->execute();
 
         $pdo->commit();
         header('Location: ../super_admin.php?success=1');
+        exit;
     } catch (Exception $e) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         die("Erreur lors de la création : " . $e->getMessage());
     }
 }
 
 if ($action === 'update_resto') {
-    $resto_id = $_POST['resto_id'];
-    $plan = $_POST['plan'];
-    $is_test = isset($_POST['is_test']) ? true : false;
+    $resto_id = (int)($_POST['resto_id'] ?? 0);
+    $nom = trim($_POST['nom'] ?? '');
+    $plan = $_POST['plan'] ?? 'trial';
+    $is_test = isset($_POST['is_test']);
     $referrer_name = trim($_POST['referrer_name'] ?? '');
     $commission = (float)($_POST['commission_percentage'] ?? 0);
-    
-    $expires_at = null;
-    if ($plan === 'trial') { $expires_at = date('Y-m-d H:i:s', strtotime('+14 days')); }
-    elseif ($plan === 'monthly') { $expires_at = date('Y-m-d H:i:s', strtotime('+1 month')); }
-    elseif ($plan === 'yearly') { $expires_at = date('Y-m-d H:i:s', strtotime('+1 year')); }
 
-    // On met à jour le plan, les infos de commission, et le mode test
-    $stmt = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_test = ?, referrer_name = ?, commission_percentage = ? WHERE id = ?");
-    $stmt->execute([$plan, $expires_at, $is_test, $referrer_name, $commission, $resto_id]);
-
-    if (isset($_POST['toggle_active'])) {
-        $stmtToggle = $pdo->prepare("UPDATE restaurants SET is_active = NOT is_active WHERE id = ?");
-        $stmtToggle->execute([$resto_id]);
+    if ($resto_id <= 0) {
+        header('Location: ../super_admin.php?error=invalid_resto');
+        exit;
     }
 
-   header('Location: ../super_admin.php');
+    $expires_at = null;
+    if ($plan === 'trial') {
+        $expires_at = date('Y-m-d H:i:s', strtotime('+14 days'));
+    } elseif ($plan === 'monthly') {
+        $expires_at = date('Y-m-d H:i:s', strtotime('+1 month'));
+    } elseif ($plan === '3_months') {
+        $expires_at = date('Y-m-d H:i:s', strtotime('+3 months'));
+    } elseif ($plan === 'yearly') {
+        $expires_at = date('Y-m-d H:i:s', strtotime('+1 year'));
+    }
+
+    $sql = $nom !== ''
+        ? "UPDATE restaurants SET nom = :nom, plan = :plan, expires_at = :expires_at, is_test = :is_test, referrer_name = :referrer_name, commission_percentage = :commission WHERE id = :id"
+        : "UPDATE restaurants SET plan = :plan, expires_at = :expires_at, is_test = :is_test, referrer_name = :referrer_name, commission_percentage = :commission WHERE id = :id";
+
+    $stmt = $pdo->prepare($sql);
+    if ($nom !== '') {
+        $stmt->bindValue(':nom', $nom, PDO::PARAM_STR);
+    }
+    $stmt->bindValue(':plan', $plan, PDO::PARAM_STR);
+    $stmt->bindValue(':expires_at', $expires_at, $expires_at !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+    $stmt->bindValue(':is_test', $is_test, PDO::PARAM_BOOL);
+    $stmt->bindValue(':referrer_name', $referrer_name !== '' ? $referrer_name : null, $referrer_name !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+    $stmt->bindValue(':commission', (string)$commission, PDO::PARAM_STR);
+    $stmt->bindValue(':id', $resto_id, PDO::PARAM_INT);
+    $stmt->execute();
+
+    if (isset($_POST['toggle_active'])) {
+        $stmtToggle = $pdo->prepare("UPDATE restaurants SET is_active = NOT is_active WHERE id = :id");
+        $stmtToggle->bindValue(':id', $resto_id, PDO::PARAM_INT);
+        $stmtToggle->execute();
+    }
+
+    header('Location: ../super_admin.php');
+    exit;
 }
+
+header('Location: ../super_admin.php');
+exit;
