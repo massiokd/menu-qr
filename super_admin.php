@@ -755,41 +755,7 @@ $suggestions = $stmtSugg->fetchAll();
             </div>
         </div>
 
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
-                <div class="overflow-x-auto w-full rounded-2xl">
-                    <table class="w-full text-left border-collapse min-w-[750px]">
-                        <thead>
-                            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
-                                <th class="p-4 font-bold rounded-tl-2xl">Date</th>
-                                <th class="p-4 font-bold">Restaurant</th>
-                                <th class="p-4 font-bold">Plan</th>
-                                <th class="p-4 font-bold">Payé</th>
-                                <th class="p-4 font-bold">Remboursé</th>
-                                <th class="p-4 font-bold rounded-tr-2xl">Motif</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($refunds_list)): ?>
-                                <tr><td colspan="6" class="text-center py-6 text-gray-500">Aucun remboursement enregistré pour le moment.</td></tr>
-                            <?php else: ?>
-                                <?php foreach ($refunds_list as $rf): ?>
-                                    <tr class="border-b border-gray-50 hover:bg-gray-50">
-                                        <td class="p-4 text-sm text-gray-600 whitespace-nowrap">
-                                            <?= !empty($rf['refunded_at']) ? date('d/m/Y H:i', strtotime($rf['refunded_at'])) : date('d/m/Y H:i', strtotime($rf['created_at'])) ?>
-                                        </td>
-                                        <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($rf['resto_nom']) ?></td>
-                                        <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$rf['plan']] ?? $rf['plan']) ?></td>
-                                        <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$rf['montant'], 0, ',', ' ') ?> DZD</td>
-                                        <td class="p-4 font-bold text-rose-600 whitespace-nowrap"><?= number_format((float)$rf['refunded_amount'], 0, ',', ' ') ?> DZD</td>
-                                        <td class="p-4 text-sm text-gray-600"><?= htmlspecialchars($rf['refund_reason'] ?? '-') ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+
 
 <!-- TAB: SETTINGS -->
         <div id="tab-settings" class="p-4 md:p-8 hidden">
