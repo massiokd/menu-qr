@@ -247,8 +247,6 @@ $net_profit = round(
     (float)$total_rev - $total_sales_tax_deducted - $total_fixed_charges_global - $total_commissions_payout,
     2
 );
-
-$commissions_data = array_values($grouped_commissions);
 // --- REMBOURSEMENTS (HORS TESTS) ---
 $total_refunded_global = (float)$pdo->query("
     SELECT COALESCE(SUM(COALESCE(p.refunded_amount, 0)), 0)
@@ -578,8 +576,8 @@ $suggestions = $stmtSugg->fetchAll();
                                         <button type="submit" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-white border border-gray-300 px-3 py-1.5 rounded-lg transition">
                                             Annuler
                                         </button>
-                                    <?php else: ?>
-                                        <span class="text-[11px] text-gray-500">Mois <?= htmlspecialchars(date('m/Y', strtotime($selected_month . '-01'))) ?></span>
+<?php else: ?>
+                                        <span class="text-[11px] text-gray-500">Mois <?= htmlspecialchars(preg_match('/^\d{4}-\d{2}$/', $selected_month) ? date('m/Y', strtotime($selected_month . '-01')) : $selected_month) ?></span>
                                         <input type="hidden" name="mark_paid" value="1">
                                         <button type="submit" class="text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg transition">
                                             <i class="fa-solid fa-check mr-1"></i>Marquer payé
@@ -591,6 +589,7 @@ $suggestions = $stmtSugg->fetchAll();
                     </div>
                 <?php endif; ?>
             </div>
+        </div>
 
         <!-- TAB: RESTAURANTS -->
         <div id="tab-restaurants" class="p-4 md:p-8 hidden">
