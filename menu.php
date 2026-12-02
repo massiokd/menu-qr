@@ -207,36 +207,43 @@ $t = $ui_texts[$lang];
         </button>
 
         <!-- SÉLECTEUR DE LANGUE -->
-<?php if ($has_translations): ?>
-    <div class="lang-switcher" aria-label="Langue">
-        <a href="?slug=<?= urlencode($slug) ?>&lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>" title="Français">
-            <svg viewBox="0 0 3 2" aria-hidden="true">
-                <rect width="1" height="2" x="0" fill="#0055A4"/>
-                <rect width="1" height="2" x="1" fill="#FFFFFF"/>
-                <rect width="1" height="2" x="2" fill="#EF4135"/>
-            </svg>
-            <span>FR</span>
-        </a>
-        <a href="?slug=<?= urlencode($slug) ?>&lang=ar" class="<?= $lang === 'ar' ? 'active' : '' ?>" title="العربية">
-            <svg viewBox="0 0 3 2" aria-hidden="true">
-                <rect width="1.5" height="2" x="0" fill="#006233"/>
-                <rect width="1.5" height="2" x="1.5" fill="#FFFFFF"/>
-                <circle cx="1.62" cy="1" r="0.46" fill="#D21034"/>
-                <circle cx="1.73" cy="1" r="0.37" fill="#FFFFFF"/>
-                <polygon points="1.68,0.82 1.73,0.96 1.88,0.96 1.76,1.05 1.81,1.19 1.68,1.1 1.55,1.19 1.6,1.05 1.48,0.96 1.63,0.96" fill="#D21034"/>
-            </svg>
-            <span>AR</span>
-        </a>
-        <a href="?slug=<?= urlencode($slug) ?>&lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>" title="English">
-            <svg viewBox="0 0 60 30" aria-hidden="true">
-                <rect width="60" height="30" fill="#012169"/>
-                <path d="M0,0 L60,30 M60,0 L0,30" stroke="#FFFFFF" stroke-width="6"/>
-                <path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="2.5"/>
-                <path d="M30,0 V30 M0,15 H60" stroke="#FFFFFF" stroke-width="10"/>
-                <path d="M30,0 V30 M0,15 H60" stroke="#C8102E" stroke-width="6"/>
-            </svg>
-            <span>EN</span>
-        </a>
+<?php if ($has_translations):
+    $lang_meta = [
+        'fr' => [
+            'label' => 'FR',
+            'title' => 'Français',
+            'flag'  => '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" x="0" fill="#0055A4"/><rect width="1" height="2" x="1" fill="#FFFFFF"/><rect width="1" height="2" x="2" fill="#EF4135"/></svg>'
+        ],
+        'ar' => [
+            'label' => 'AR',
+            'title' => 'العربية',
+            'flag'  => '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1.5" height="2" x="0" fill="#006233"/><rect width="1.5" height="2" x="1.5" fill="#FFFFFF"/><circle cx="1.62" cy="1" r="0.46" fill="#D21034"/><circle cx="1.73" cy="1" r="0.37" fill="#FFFFFF"/><polygon points="1.68,0.82 1.73,0.96 1.88,0.96 1.76,1.05 1.81,1.19 1.68,1.1 1.55,1.19 1.6,1.05 1.48,0.96 1.63,0.96" fill="#D21034"/></svg>'
+        ],
+        'en' => [
+            'label' => 'EN',
+            'title' => 'English',
+            'flag'  => '<svg viewBox="0 0 60 30" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#FFFFFF" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="2.5"/><path d="M30,0 V30 M0,15 H60" stroke="#FFFFFF" stroke-width="10"/><path d="M30,0 V30 M0,15 H60" stroke="#C8102E" stroke-width="6"/></svg>'
+        ]
+    ];
+    $current_meta = $lang_meta[$lang] ?? $lang_meta['fr'];
+?>
+    <div class="lang-switcher" id="langSwitcher">
+        <button type="button" class="lang-current-btn" onclick="toggleLangMenu(event)" aria-expanded="false" aria-label="Changer de langue" title="<?= htmlspecialchars($current_meta['title']) ?>">
+            <?= $current_meta['flag'] ?>
+            <span><?= $current_meta['label'] ?></span>
+            <i class="fa-solid fa-chevron-down lang-chevron" aria-hidden="true"></i>
+        </button>
+
+        <div class="lang-dropdown" id="langDropdown" role="menu">
+            <?php foreach ($lang_meta as $code => $meta):
+                if ($code === $lang) continue;
+            ?>
+                <a href="?slug=<?= urlencode($slug) ?>&lang=<?= $code ?>" class="lang-option" role="menuitem" title="<?= htmlspecialchars($meta['title']) ?>">
+                    <?= $meta['flag'] ?>
+                    <span><?= $meta['label'] ?></span>
+                </a>
+            <?php endforeach; ?>
+        </div>
     </div>
 <?php endif; ?>
 
@@ -677,6 +684,22 @@ $t = $ui_texts[$lang];
             if (window.scrollY > 300) { backToTopBtn.classList.add("show"); } else { backToTopBtn.classList.remove("show"); }
         });
         backToTopBtn.addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); });
+
+        function toggleLangMenu(e) {
+    if (e) e.stopPropagation();
+    const switcher = document.getElementById('langSwitcher');
+    const btn = switcher ? switcher.querySelector('.lang-current-btn') : null;
+    if (!switcher) return;
+    const isOpen = switcher.classList.toggle('open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+document.addEventListener('click', function () {
+    const switcher = document.getElementById('langSwitcher');
+    const btn = switcher ? switcher.querySelector('.lang-current-btn') : null;
+    if (switcher) switcher.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+});
     </script>
 </body>
 </html>
