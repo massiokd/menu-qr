@@ -671,7 +671,7 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
     </div>
 
-    <script>
+<script>
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('mobile-overlay');
@@ -688,6 +688,7 @@ $suggestions = $stmtSugg->fetchAll();
             document.getElementById('tab-' + tabName).classList.remove('hidden');
             document.getElementById('nav-' + tabName).classList.remove('text-gray-400');
             document.getElementById('nav-' + tabName).classList.add('bg-orange-600', 'text-white');
+
             const titles = {
                 'dashboard': 'Tableau de Bord',
                 'restaurants': 'Gestion des Restaurants',
@@ -696,6 +697,7 @@ $suggestions = $stmtSugg->fetchAll();
                 'suggestions': 'Boîte à Idées'
             };
             document.getElementById('page-title').innerText = titles[tabName] || 'Super Admin';
+            sessionStorage.setItem('super_admin_active_tab', tabName);
 
             if (window.innerWidth < 768) {
                 const sidebar = document.getElementById('sidebar');
@@ -751,51 +753,76 @@ $suggestions = $stmtSugg->fetchAll();
             el.classList.remove('flex');
         }
 
-function toggleKebab(e, btn) {
-    e.stopPropagation();
-    const dropdown = btn.nextElementSibling;
-    if (!dropdown) return;
+        function closeAllKebabs() {
+            document.querySelectorAll('.kebab-dropdown.show').forEach(el => {
+                el.classList.remove('show');
+            });
+        }
 
-    const isAlreadyOpen = dropdown.classList.contains('show');
+        function toggleKebab(e, btn) {
+            e.preventDefault();
+            e.stopPropagation();
 
-    document.querySelectorAll('.kebab-dropdown.show').forEach(el => {
-        el.classList.remove('show');
-    });
+            let dropdown = btn._kebabMenu;
+            if (!dropdown) {
+                dropdown = btn.nextElementSibling;
+                if (!dropdown) return;
+                btn._kebabMenu = dropdown;
+                document.body.appendChild(dropdown);
+            }
 
-    if (isAlreadyOpen) return;
+            const isAlreadyOpen = dropdown.classList.contains('show');
+            closeAllKebabs();
 
-    if (dropdown.parentElement !== document.body) {
-        dropdown._originalParent = dropdown.parentElement;
-        dropdown._originalNextSibling = dropdown.nextSibling;
-        document.body.appendChild(dropdown);
-    }
+            if (isAlreadyOpen) return;
 
-    const rect = btn.getBoundingClientRect();
-    const menuWidth = 192;
-    const leftPos = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+            const rect = btn.getBoundingClientRect();
+            const menuWidth = 192;
+            const leftPos = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
 
-    dropdown.style.position = 'fixed';
-    dropdown.style.left = leftPos + 'px';
-    dropdown.style.zIndex = '9999';
-    dropdown.classList.add('show');
+            dropdown.style.position = 'fixed';
+            dropdown.style.left = leftPos + 'px';
+            dropdown.style.zIndex = '9999';
+            dropdown.classList.add('show');
 
-    const dropdownHeight = dropdown.offsetHeight;
-    if (rect.bottom + dropdownHeight + 10 > window.innerHeight) {
-        dropdown.style.top = Math.max(8, rect.top - dropdownHeight - 5) + 'px';
-    } else {
-        dropdown.style.top = (rect.bottom + 5) + 'px';
-    }
-}
+            const dropdownHeight = dropdown.offsetHeight;
+            if (rect.bottom + dropdownHeight + 10 > window.innerHeight) {
+                dropdown.style.top = Math.max(8, rect.top - dropdownHeight - 5) + 'px';
+            } else {
+                dropdown.style.top = (rect.bottom + 5) + 'px';
+            }
+        }
 
         document.addEventListener('click', (e) => {
-            if (!e.target.closest('.relative')) {
-                document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
+            if (e.target.closest('.kebab-dropdown') || e.target.closest('[onclick*="toggleKebab"]')) {
+                return;
             }
+            closeAllKebabs();
         });
 
-        window.addEventListener('scroll', () => {
-            document.querySelectorAll('.kebab-dropdown').forEach(el => el.classList.remove('show'));
-        }, true);
+        window.addEventListener('scroll', closeAllKebabs, true);
+        window.addEventListener('resize', closeAllKebabs);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) {
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                });
+            }
+
+            const savedTab = sessionStorage.getItem('super_admin_active_tab');
+            <?php if (isset($_GET['search']) || isset($_GET['page'])): ?>
+                showTab('restaurants');
+            <?php else: ?>
+                if (savedTab && document.getElementById('tab-' + savedTab)) {
+                    showTab(savedTab);
+                }
+            <?php endif; ?>
+        });
 
         function openEditModal(resto) {
             document.getElementById('edit-resto-id').value = resto.id;
@@ -937,10 +964,6 @@ function toggleKebab(e, btn) {
                 scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
             }
         });
-
-        <?php if (isset($_GET['search']) || isset($_GET['page'])): ?>
-            showTab('restaurants');
-        <?php endif; ?>
     </script>
 </body>
 </html>
