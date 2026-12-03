@@ -392,7 +392,7 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             formData.append('notification_id', notifId);
 
             try {
-                const res = await fetch('actions/mark_notification_read.php', {
+                const res = await fetch('../actions/mark_notification_read.php', {
                     method: 'POST',
                     body: formData
                 });
