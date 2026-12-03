@@ -17,7 +17,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // 🛡️ SÉCURITÉ : Vérifier s'il n'y a pas déjà un paiement en attente
     $stmtCheck = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente'");
     $stmtCheck->execute([$resto_id]);
     if ($stmtCheck->fetch()) {
@@ -25,10 +24,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    $stmtResto = $pdo->prepare("SELECT is_early_adopter FROM restaurants WHERE id = ? LIMIT 1");
+    $stmtResto->execute([$resto_id]);
+    $hasEarlyDiscount = (bool)$stmtResto->fetchColumn();
+
     $plan = $_POST['plan'] ?? '';
     $reference = trim($_POST['reference'] ?? '');
 
-    // Récupération dynamique des tarifs depuis app_settings
     $stmtSettings = $pdo->query("SELECT key, value FROM app_settings");
     $settings = [];
     while ($row = $stmtSettings->fetch()) {
@@ -45,7 +47,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ../admin/subscription.php?error=invalid_plan');
         exit;
     }
-    $montant = $prix[$plan];
+
+    $discounts = [
+        'monthly'  => 0.25,
+        '3_months' => 0.20,
+        'yearly'   => 0.16,
+    ];
+
+    $montant = (int)round($prix[$plan]);
+    if ($hasEarlyDiscount && isset($discounts[$plan])) {
+        $montant = (int)round($prix[$plan] * (1 - $discounts[$plan]));
+    }
 
     $receipt_url = '';
     if (isset($_FILES['receipt']) && $_FILES['receipt']['size'] > 0) {
@@ -61,11 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // Enregistrer le paiement
     $stmt = $pdo->prepare("INSERT INTO payments (restaurant_id, plan, montant, reference, receipt_url, statut) VALUES (?, ?, ?, ?, ?, 'en_attente')");
     $stmt->execute([$resto_id, $plan, $montant, $reference, $receipt_url]);
 
-    // Activer le menu temporairement (en attente de vérification)
     $stmtUpdate = $pdo->prepare("UPDATE restaurants SET subscription_status = 'pending_verification', is_active = true WHERE id = ?");
     $stmtUpdate->execute([$resto_id]);
 
