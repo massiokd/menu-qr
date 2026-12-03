@@ -79,37 +79,39 @@ if ($payment) {
     $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
     $stmtUpdate->execute([$plan, $expires_at, $resto_id]);
 
+    $datePart = !empty($payment['created_at']) ? date('Ymd', strtotime($payment['created_at'])) : date('Ymd');
+    $cleanRef = !empty($payment['reference'])
+        ? $payment['reference']
+        : ('FNT-' . $datePart . '-' . str_pad((string)$payment_id, 5, '0', STR_PAD_LEFT));
+
     $note_admin = "Votre paiement a été vérifié et validé avec succès. Merci !";
-    $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', admin_note = ? WHERE id = ?");
-    $stmtPay->execute([$note_admin, $payment_id]);
+    $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
+    $stmtPay->execute([$cleanRef, $note_admin, $payment_id]);
 
     $stmtInfo = $pdo->prepare("SELECT u.email, r.nom as resto_nom, r.expires_at, r.plan FROM users u JOIN restaurants r ON u.restaurant_id = r.id WHERE u.restaurant_id = ? AND u.role = 'gerant'");
     $stmtInfo->execute([$resto_id]);
     $info = $stmtInfo->fetch();
 
-if ($info) {
-    $expiry_date_fr = ($info['plan'] === 'lifetime' || empty($info['expires_at'])) ? 'À vie' : date('d/m/Y', strtotime($info['expires_at']));
-    $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
-    $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
+    if ($info) {
+        $expiry_date_fr = ($info['plan'] === 'lifetime' || empty($info['expires_at'])) ? 'À vie' : date('d/m/Y', strtotime($info['expires_at']));
+        $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
+        $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
 
-    $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
-    $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
-    $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
+        $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
+        $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
+        $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
 
-    $refManuelle = !empty($payment['reference']) ? $payment['reference'] : ('MAN-' . $payment_id);
-    $amountValue = $payment['montant'] ?? null;
-
-    sendPaymentConfirmedEmail(
-        $info['email'],
-        $info['resto_nom'],
-        $plan_affichage,
-        $expiry_date_fr,
-        $amountValue,
-        $refManuelle,
-        date('d/m/Y'),
-        $receiptUrl
-    );
-}
+        sendPaymentConfirmedEmail(
+            $info['email'],
+            $info['resto_nom'],
+            $plan_affichage,
+            $expiry_date_fr,
+            $payment['montant'] ?? null,
+            $cleanRef,
+            date('d/m/Y'),
+            $receiptUrl
+        );
+    }
 }
 
 header('Location: ../super_admin.php');

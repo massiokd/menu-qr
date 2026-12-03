@@ -59,9 +59,15 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
         $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
         $stmtUpdate->execute([$plan, $expires_at, $resto_id]);
 
+        // Référence interne propre (ex: FNT-20261203-00024)
+        $datePart = !empty($payment['created_at']) ? date('Ymd', strtotime($payment['created_at'])) : date('Ymd');
+        $cleanRef = !empty($payment['reference'])
+            ? $payment['reference']
+            : ('FNT-' . $datePart . '-' . str_pad((string)$payment_id, 5, '0', STR_PAD_LEFT));
+
         $note = "Paiement électronique CIB/Edahabia validé automatiquement (Chargily ID: " . $checkoutId . ").";
         $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
-        $stmtPay->execute([$checkoutId, $note, $payment_id]);
+        $stmtPay->execute([$cleanRef, $note, $payment_id]);
 
         $stmtInfo = $pdo->prepare("SELECT u.email, r.nom as resto_nom, r.expires_at, r.plan FROM users u JOIN restaurants r ON u.restaurant_id = r.id WHERE u.restaurant_id = ? AND u.role = 'gerant'");
         $stmtInfo->execute([$resto_id]);
@@ -82,7 +88,7 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                 $plan_affichage,
                 $expiry_date_fr,
                 $payment['montant'] ?? null,
-                $checkoutId,
+                $cleanRef,
                 date('d/m/Y'),
                 $receiptUrl
             );

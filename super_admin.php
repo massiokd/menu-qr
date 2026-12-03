@@ -261,13 +261,14 @@ $net_revenue_after_refunds = max(0.0, round((float)$total_rev - $total_refunded_
 $net_profit = round($net_profit - $total_refunded_global, 2);
 
 $stmtEligiblePay = $pdo->query("
-    SELECT p.id, p.plan, p.montant, COALESCE(p.refunded_amount, 0) AS refunded_amount, p.statut, p.created_at, r.nom AS resto_nom
+    SELECT p.id, p.plan, p.montant, COALESCE(p.refunded_amount, 0) AS refunded_amount,
+           p.statut, p.created_at, p.reference, p.payment_method, p.chargily_checkout_id,
+           r.nom AS resto_nom, r.is_test
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
-    WHERE r.is_test = false
-      AND p.statut IN ('valide', 'rembourse')
+    WHERE p.statut IN ('valide', 'rembourse')
     ORDER BY p.created_at DESC
-    LIMIT 100
+    LIMIT 200
 ");
 $eligible_payments = $stmtEligiblePay->fetchAll();
 
@@ -706,24 +707,73 @@ $suggestions = $stmtSugg->fetchAll();
                 </div>
             </div>
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
-                <div class="overflow-x-auto w-full rounded-2xl">
-                    <table class="w-full text-left border-collapse min-w-[800px]">
-                        <thead><tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100"><th class="p-4 font-bold rounded-tl-2xl">Date</th><th class="p-4 font-bold">Restaurant</th><th class="p-4 font-bold">Plan</th><th class="p-4 font-bold">Montant</th><th class="p-4 font-bold">Statut</th><th class="p-4 font-bold">Reçu</th><th class="p-4 font-bold text-right rounded-tr-2xl">Actions</th></tr></thead>
-                        <tbody>
-                            <?php foreach ($payments as $p): ?>
-                            <tr class="border-b border-gray-50 hover:bg-gray-50">
-                                <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= date('d/m/Y H:i', strtotime($p['created_at'])) ?></td>
-                                <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($p['resto_nom']) ?></td>
-                                <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$p['plan']] ?? $p['plan']) ?></td>
-                                <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$p['montant'], 0, ',', ' ') ?> DZD</td>
-                                <td class="p-4"><?php if ($p['statut'] === 'valide'): ?><span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Validé</span><?php elseif ($p['statut'] === 'refuse'): ?><span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Refusé</span><?php else: ?><span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">En attente</span><?php endif; ?></td>
-                                <td class="p-4"><?php if (!empty($p['receipt_url'])): ?><a href="<?= htmlspecialchars($p['receipt_url']) ?>" target="_blank" class="text-blue-500 hover:underline text-sm whitespace-nowrap"><i class="fa-solid fa-file-invoice"></i> Voir</a><?php endif; ?></td>
-                                <td class="p-4 text-right whitespace-nowrap"><?php if ($p['statut'] === 'en_attente'): ?><a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a><button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button><?php endif; ?></td>
-                            </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
+<div class="overflow-x-auto w-full rounded-2xl">
+    <table class="w-full text-left border-collapse min-w-[900px]">
+        <thead>
+            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                <th class="p-4 font-bold rounded-tl-2xl">Date</th>
+                <th class="p-4 font-bold">Restaurant</th>
+                <th class="p-4 font-bold">Référence</th>
+                <th class="p-4 font-bold">Mode</th>
+                <th class="p-4 font-bold">Plan</th>
+                <th class="p-4 font-bold">Montant</th>
+                <th class="p-4 font-bold">Statut</th>
+                <th class="p-4 font-bold">Reçu</th>
+                <th class="p-4 font-bold text-right rounded-tr-2xl">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($payments as $p):
+                $datePart = !empty($p['created_at']) ? date('Ymd', strtotime($p['created_at'])) : date('Ymd');
+                $refDisplay = !empty($p['reference'])
+                    ? $p['reference']
+                    : ('FNT-' . $datePart . '-' . str_pad((string)$p['id'], 5, '0', STR_PAD_LEFT));
+                $isChargily = (($p['payment_method'] ?? '') === 'chargily');
+            ?>
+            <tr class="border-b border-gray-50 hover:bg-gray-50">
+                <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= date('d/m/Y H:i', strtotime($p['created_at'])) ?></td>
+                <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($p['resto_nom']) ?></td>
+                <td class="p-4 text-xs font-mono font-semibold text-gray-700 whitespace-nowrap"><?= htmlspecialchars($refDisplay) ?></td>
+                <td class="p-4 whitespace-nowrap">
+                    <?php if ($isChargily): ?>
+                        <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-xs font-bold">E-Paiement</span>
+                    <?php else: ?>
+                        <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs font-bold">Manuel</span>
+                    <?php endif; ?>
+                </td>
+                <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$p['plan']] ?? $p['plan']) ?></td>
+                <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$p['montant'], 0, ',', ' ') ?> DZD</td>
+                <td class="p-4">
+                    <?php if ($p['statut'] === 'valide'): ?>
+                        <span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Validé</span>
+                    <?php elseif ($p['statut'] === 'refuse'): ?>
+                        <span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Refusé</span>
+                    <?php elseif ($p['statut'] === 'rembourse'): ?>
+                        <span class="bg-rose-100 text-rose-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Remboursé</span>
+                    <?php else: ?>
+                        <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">En attente</span>
+                    <?php endif; ?>
+                </td>
+                <td class="p-4">
+                    <?php if (!empty($p['receipt_url'])): ?>
+                        <a href="<?= htmlspecialchars($p['receipt_url']) ?>" target="_blank" class="text-blue-500 hover:underline text-sm whitespace-nowrap"><i class="fa-solid fa-file-invoice"></i> Voir</a>
+                    <?php endif; ?>
+                </td>
+                <td class="p-4 text-right whitespace-nowrap">
+                    <?php if ($p['statut'] === 'en_attente'): ?>
+                        <?php if ($isChargily): ?>
+                            <span class="text-xs text-gray-500 italic">Auto (Chargily)</span>
+                        <?php else: ?>
+                            <a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a>
+                            <button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
             </div>
         </div>
 
@@ -763,33 +813,40 @@ $suggestions = $stmtSugg->fetchAll();
                         </div>
                     </div>
 
-                    <!-- Étape 3 : Recherche + sélection du paiement -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">2. Rechercher un paiement</label>
-                            <input type="text" id="refund-payment-search" oninput="filterRefundPayments()" placeholder="N°, formule, montant, date..." class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Paiement concerné</label>
-                            <select name="payment_id" id="refund-payment-select" required class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
-                                <option value="">— Choisir un paiement —</option>
-                                <?php foreach ($eligible_payments as $ep):
-                                    $reste = max(0, (float)$ep['montant'] - (float)$ep['refunded_amount']);
-                                    $planLabel = $plans_fr[$ep['plan']] ?? $ep['plan'];
-                                    $dateLabel = !empty($ep['created_at']) ? date('d/m/Y', strtotime($ep['created_at'])) : '';
-                                    $optionText = '#' . (int)$ep['id'] . ' — ' . $ep['resto_nom'] . ' · ' . $planLabel . ' (' . number_format((float)$ep['montant'], 0, ',', ' ') . ' DZD, reste ' . number_format($reste, 0, ',', ' ') . ' DZD · ' . $dateLabel . ')';
-                                    $searchBlob = mb_strtolower('#' . (int)$ep['id'] . ' ' . $ep['resto_nom'] . ' ' . $planLabel . ' ' . $ep['plan'] . ' ' . $ep['montant'] . ' ' . $dateLabel, 'UTF-8');
-                                ?>
-                                    <option value="<?= (int)$ep['id'] ?>"
-                                            data-resto="<?= htmlspecialchars(mb_strtolower($ep['resto_nom'], 'UTF-8')) ?>"
-                                            data-search="<?= htmlspecialchars($searchBlob) ?>"
-                                            data-reste="<?= htmlspecialchars((string)$reste) ?>">
-                                        <?= htmlspecialchars($optionText) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    </div>
+<!-- Étape 3 : Recherche + sélection du paiement -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">2. Rechercher un paiement (Référence, N°, formule...)</label>
+        <input type="text" id="refund-payment-search" oninput="filterRefundPayments()" placeholder="Ex: FNT-20261203-00024, #24, Mensuel..." class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
+    </div>
+    <div>
+        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Paiement concerné</label>
+        <select name="payment_id" id="refund-payment-select" required class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
+            <option value="">— Choisir un paiement —</option>
+            <?php foreach ($eligible_payments as $ep):
+                $reste = max(0, (float)$ep['montant'] - (float)$ep['refunded_amount']);
+                $planLabel = $plans_fr[$ep['plan']] ?? $ep['plan'];
+                $dateLabel = !empty($ep['created_at']) ? date('d/m/Y', strtotime($ep['created_at'])) : '';
+                $datePart  = !empty($ep['created_at']) ? date('Ymd', strtotime($ep['created_at'])) : date('Ymd');
+                $refLabel  = !empty($ep['reference'])
+                    ? $ep['reference']
+                    : ('FNT-' . $datePart . '-' . str_pad((string)$ep['id'], 5, '0', STR_PAD_LEFT));
+                $modeTag   = (($ep['payment_method'] ?? '') === 'chargily') ? 'E-Paiement' : 'Manuel';
+                $extraId   = !empty($ep['chargily_checkout_id']) ? (' ' . $ep['chargily_checkout_id']) : '';
+
+                $optionText = $refLabel . ' (#' . (int)$ep['id'] . ' · ' . $modeTag . ') — ' . $ep['resto_nom'] . ' · ' . $planLabel . ' (' . number_format((float)$ep['montant'], 0, ',', ' ') . ' DZD, reste ' . number_format($reste, 0, ',', ' ') . ' DZD · ' . $dateLabel . ')';
+                $searchBlob = mb_strtolower($refLabel . ' #' . (int)$ep['id'] . ' ' . $modeTag . $extraId . ' ' . $ep['resto_nom'] . ' ' . $planLabel . ' ' . $ep['plan'] . ' ' . $ep['montant'] . ' ' . $dateLabel, 'UTF-8');
+            ?>
+                <option value="<?= (int)$ep['id'] ?>"
+                        data-resto="<?= htmlspecialchars(mb_strtolower($ep['resto_nom'], 'UTF-8')) ?>"
+                        data-search="<?= htmlspecialchars($searchBlob) ?>"
+                        data-reste="<?= htmlspecialchars((string)$reste) ?>">
+                    <?= htmlspecialchars($optionText) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+</div>
 
                     <!-- Montant, motif et validation -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
