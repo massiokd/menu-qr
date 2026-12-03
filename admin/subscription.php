@@ -21,6 +21,18 @@ $last_payment = $stmtP->fetch();
 
 $pending_payment = ($last_payment && $last_payment['statut'] === 'en_attente') ? $last_payment : null;
 
+$stmtSettings = $pdo->query("SELECT key, value FROM app_settings WHERE key IN ('price_monthly', 'price_3_months', 'price_yearly')");
+$settings = [];
+while ($row = $stmtSettings->fetch()) {
+    $settings[$row['key']] = (float)$row['value'];
+}
+
+$prices = [
+    'monthly'  => $settings['price_monthly'] ?? 900,
+    '3_months' => $settings['price_3_months'] ?? 2400,
+    'yearly'   => $settings['price_yearly'] ?? 8400,
+];
+
 $plans_fr = [
     'trial'    => 'Essai gratuit',
     'monthly'  => 'Mensuel',
@@ -56,16 +68,15 @@ $plans_fr = [
             <h1>Abonnement</h1>
         </div>
         <div class="header-actions">
-                        <!-- Bouton Mode Sombre -->
+            <!-- Bouton Mode Sombre -->
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
                 <!-- L'icône changera automatiquement via le JS -->
             </button>
-            
         </div>
     </header>
 
     <nav class="admin-tabs" aria-label="Navigation principale">
-                <a href="accueil.php">Accueil</a>
+        <a href="accueil.php">Accueil</a>
         <a href="admin.php">Gérer le Menu</a>
         <a href="stats.php">Statistiques</a>
         <a href="settings.php">Paramètres</a>
@@ -99,7 +110,7 @@ $plans_fr = [
                 </div>
             <?php endif; ?>
 
-<?php if (isset($_GET['success']) && $_GET['success'] === '1'): ?>
+            <?php if (isset($_GET['success']) && $_GET['success'] === '1'): ?>
                 <div class="feedback-banner feedback-success">
                     Votre justificatif a bien été envoyé. Il est en cours de vérification.
                 </div>
@@ -134,9 +145,9 @@ $plans_fr = [
                         <div class="field-group">
                             <label class="field-label">1. Durée de renouvellement</label>
                             <select name="plan" class="form-control" required>
-                                <option value="monthly">Mensuel — 900 DZD</option>
-                                <option value="3_months">3 Mois — 2 400 DZD</option>
-                                <option value="yearly">Annuel — 8 400 DZD</option>
+                                <option value="monthly">Mensuel — <?= number_format($prices['monthly'], 0, ',', ' ') ?> DZD</option>
+                                <option value="3_months">3 Mois — <?= number_format($prices['3_months'], 0, ',', ' ') ?> DZD</option>
+                                <option value="yearly">Annuel — <?= number_format($prices['yearly'], 0, ',', ' ') ?> DZD</option>
                             </select>
                         </div>
 
@@ -198,15 +209,14 @@ $plans_fr = [
             }).catch(() => alert("Erreur lors de la copie."));
         }
 
-       // ==========================================
+        // ==========================================
         // GESTION DU MODE SOMBRE (Standardisée)
         // ==========================================
         function applyTheme() {
             const isDark = localStorage.getItem('admin_theme') === 'dark';
             const btn = document.getElementById('theme-toggle-btn');
-            
+
             if (isDark) {
-                // On applique sur <html>, la page change INSTANTANÉMENT
                 document.documentElement.setAttribute('data-theme', 'dark');
                 if (btn) {
                     btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
@@ -226,10 +236,9 @@ $plans_fr = [
             } else {
                 localStorage.setItem('admin_theme', 'dark');
             }
-            applyTheme(); // Met à jour l'écran actuel en direct
+            applyTheme();
         }
 
-        // Appliquer le thème au chargement
         document.addEventListener("DOMContentLoaded", applyTheme);
         document.addEventListener("turbo:load", applyTheme);
     </script>
