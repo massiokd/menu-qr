@@ -2,7 +2,7 @@
 // actions/email_helper.php
 
 function sendEmailBrevo($apiKey, $to, $subject, $html) {
-    $senderEmail = "contact@fennetech.com"; 
+    $senderEmail = "contact@fennetech.com";
     $senderName = "FenneTech";
 
     $data = [
@@ -41,7 +41,7 @@ function sendEmailBrevo($apiKey, $to, $subject, $html) {
 // --- FONCTION DE DESIGN COMMUNE ---
 function getEmailTemplate($title, $content, $btnText = '', $btnLink = '') {
     $logoUrl = "https://menu.fennetech.com/assets/images/FenneTechLogo.png";
-    
+
     $buttonHtml = '';
     if (!empty($btnText) && !empty($btnLink)) {
         $buttonHtml = "
@@ -140,7 +140,7 @@ function sendExpiringSoonEmail($toEmail, $restoName, $daysLeft, $expiryDate) {
         <p>Pour éviter que votre menu ne soit inaccessible à vos clients, nous vous invitons à renouveler votre abonnement dès maintenant.</p>
     ";
 
-  $html = getEmailTemplate($title, $content, "Se connecter pour renouveler", "https://menu.fennetech.com/admin/subscription.php");
+    $html = getEmailTemplate($title, $content, "Se connecter pour renouveler", "https://menu.fennetech.com/admin/subscription.php");
     return sendEmailBrevo($apiKey, $toEmail, $title, $html);
 }
 
@@ -160,20 +160,56 @@ function sendExpiredEmail($toEmail, $restoName) {
     return sendEmailBrevo($apiKey, $toEmail, $title, $html);
 }
 
-// 5. Paiement validé
-function sendPaymentConfirmedEmail($toEmail, $restoName, $plan, $expiryDate) {
+// 5. Paiement validé + Reçu professionnel avec NIF
+function sendPaymentConfirmedEmail(
+    $toEmail,
+    $restoName,
+    $plan,
+    $expiryDate,
+    $amount = null,
+    $reference = '',
+    $paymentDate = null,
+    $receiptUrl = ''
+) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
+
+    $nif = "10515010079718301580";
+    $dateStr = $paymentDate ?: date('d/m/Y');
+    $refStr = $reference ? htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') : 'N/A';
+    $amountStr = ($amount !== null && $amount !== '')
+        ? number_format((float)$amount, 0, ',', ' ') . ' DZD'
+        : 'Selon formule';
+
+    $safeResto = htmlspecialchars($restoName, ENT_QUOTES, 'UTF-8');
+    $safePlan  = htmlspecialchars($plan, ENT_QUOTES, 'UTF-8');
+    $safeExp   = htmlspecialchars($expiryDate, ENT_QUOTES, 'UTF-8');
+
+    $receiptBox = "
+        <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:18px; margin:20px 0; font-size:14px; color:#1c1917;'>
+            <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>REÇU DE PAIEMENT PROFESSIONNEL</div>
+            <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech — NIF : <strong>{$nif}</strong></p>
+            <p style='margin:4px 0;'><strong>Client / Établissement :</strong> {$safeResto}</p>
+            <p style='margin:4px 0;'><strong>Date du paiement :</strong> {$dateStr}</p>
+            <p style='margin:4px 0;'><strong>Référence :</strong> {$refStr}</p>
+            <p style='margin:4px 0;'><strong>Formule :</strong> {$safePlan} (valide jusqu'au {$safeExp})</p>
+            <p style='margin:8px 0 0 0; font-size:15px;'><strong>Montant payé :</strong> {$amountStr}</p>
+        </div>
+    ";
 
     $title = "Votre paiement a été validé";
     $content = "
         <p>Bonjour,</p>
-        <p>Nous avons le plaisir de vous informer que le paiement pour votre restaurant <strong>{$restoName}</strong> a bien été validé.</p>
-        <p>Votre abonnement <strong>{$plan}</strong> est maintenant actif jusqu'au <strong>{$expiryDate}</strong>.</p>
+        <p>Nous avons le plaisir de vous informer que le paiement pour votre restaurant <strong>{$safeResto}</strong> a bien été validé.</p>
+        <p>Votre abonnement <strong>{$safePlan}</strong> est maintenant actif jusqu'au <strong>{$safeExp}</strong>.</p>
+        {$receiptBox}
         <p>Merci pour votre confiance.</p>
     ";
 
-  $html = getEmailTemplate($title, $content, "Accéder à mon menu", "https://menu.fennetech.com/admin/admin.php");
+    $btnText = !empty($receiptUrl) ? "Télécharger / Imprimer le reçu" : "Accéder à mon menu";
+    $btnLink = !empty($receiptUrl) ? $receiptUrl : "https://menu.fennetech.com/admin/admin.php";
+
+    $html = getEmailTemplate($title, $content, $btnText, $btnLink);
     return sendEmailBrevo($apiKey, $toEmail, $title, $html);
 }
 
