@@ -182,25 +182,26 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 ?>
                     <div id="cat-<?= $cat['id'] ?>" class="category-block <?= $first_category_id == $cat['id'] ? 'active-category' : '' ?>">
                         
-                        <div class="category-header-row">
-                            <div class="category-title-wrap">
-                                <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
-                                <span class="category-count"><?= count($items) ?></span>
-                            </div>
-<div class="category-actions">
-    <button type="button" class="icon-btn edit" onclick="openEditCategory(this)" 
-            data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>" 
-            data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '', ENT_QUOTES, 'UTF-8') ?>" 
-            data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" title="Modifier la catégorie">
-        <i class="fa-solid fa-pen"></i>
-    </button>
-    <button type="button" class="icon-btn delete"
-            data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
-            data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
-            onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
-        <i class="fa-solid fa-trash"></i>
-    </button>
-    <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
+<div class="category-header-row">
+    <div class="category-title-wrap">
+        <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
+        <span class="category-count"><?= count($items) ?></span>
+    </div>
+    <div class="category-actions">
+        <button type="button" class="icon-btn edit" onclick="openEditCategory(this)" 
+                data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>" 
+                data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '', ENT_QUOTES, 'UTF-8') ?>" 
+                data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" title="Modifier la catégorie">
+            <i class="fa-solid fa-pen"></i>
+        </button>
+        <button type="button" class="icon-btn delete"
+                data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
+                data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
+                onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
+            <i class="fa-solid fa-trash"></i>
+        </button>
+        <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
+    </div>
 </div>
                         
 
