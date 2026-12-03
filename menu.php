@@ -311,7 +311,7 @@ $t = $ui_texts[$lang];
             <?php endif; ?>
         </div>
     </header>
-
+    
     <div class="sticky-container" id="stickyHeader">
         <div class="client-search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -321,36 +321,7 @@ $t = $ui_texts[$lang];
             </button>
         </div>
 
-        <div class="category-tabs-wrapper" id="tabsWrapper">
-            <div class="category-tabs">
-                <?php foreach ($categories as $cat): 
-                    if ($cat['id'] === 'tout') { $count = count($all_items); } else { $count = count($items_by_category[$cat['id']] ?? []); }
-                    if ($count === 0) continue;
-                ?>
-                    <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
-                        <?php if (!empty($cat['image_url'])): ?>
-                            <div class="tab-img-wrapper">
-                                <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
-                            </div>
-                        <?php else: ?>
-                            <div class="tab-img-wrapper" style="background:var(--brand-light); color:var(--brand);">
-                                <?php if($cat['id'] === 'tout'): ?>
-                                    <i class="fa-solid fa-border-all" style="font-size:1.2rem;"></i>
-                                <?php elseif($cat['id'] === 'promo'): ?>
-                                    <i class="fa-solid fa-fire" style="font-size:1.2rem;"></i>
-                                <?php else: ?>
-                                    <i class="fa-solid fa-utensils" style="font-size:1.2rem;"></i>
-                                <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
-                        <span class="tab-name"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></span>
-                    </button>
-                <?php endforeach; ?>
-            </div>
-        </div>
-    </div>
-
-        <!-- NOUVEAU : Barre de catégories en texte pour le scroll -->
+        <!-- NOUVEAU : Barre de catégories en texte (DANS le sticky) -->
         <div class="scrolled-category-tabs-wrapper" id="scrolledTabsWrapper">
             <div class="scrolled-category-tabs">
                 <?php foreach ($categories as $cat): 
@@ -364,6 +335,49 @@ $t = $ui_texts[$lang];
             </div>
         </div>
     </div> <!-- Fin de sticky-container -->
+
+    <!-- Catégories avec images (EN DEHORS du sticky, elles défilent normalement) -->
+    <div class="category-tabs-wrapper" id="tabsWrapper">
+        <div class="category-tabs">
+            <?php foreach ($categories as $cat): 
+                if ($cat['id'] === 'tout') { $count = count($all_items); } else { $count = count($items_by_category[$cat['id']] ?? []); }
+                if ($count === 0) continue;
+            ?>
+                <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
+                    <?php if (!empty($cat['image_url'])): ?>
+                        <div class="tab-img-wrapper">
+                            <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
+                        </div>
+                    <?php else: ?>
+                        <div class="tab-img-wrapper" style="background:var(--brand-light); color:var(--brand);">
+                            <?php if($cat['id'] === 'tout'): ?>
+                                <i class="fa-solid fa-border-all" style="font-size:1.2rem;"></i>
+                            <?php elseif($cat['id'] === 'promo'): ?>
+                                <i class="fa-solid fa-fire" style="font-size:1.2rem;"></i>
+                            <?php else: ?>
+                                <i class="fa-solid fa-utensils" style="font-size:1.2rem;"></i>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                    <span class="tab-name"><?= htmlspecialchars(__t($cat, 'nom', $lang)) ?></span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+    </div>
+        <!-- NOUVEAU : Barre de catégories en texte pour le scroll -->
+        <div class="scrolled-category-tabs-wrapper" id="scrolledTabsWrapper">
+            <div class="scrolled-category-tabs">
+                <?php foreach ($categories as $cat): 
+                    if ($cat['id'] === 'tout') { $count = count($all_items); } else { $count = count($items_by_category[$cat['id']] ?? []); }
+                    if ($count === 0) continue;
+                ?>
+                    <button class="scrolled-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
+                        <?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div> <!-- Fin de sticky-container (Maintenant bien placé) -->
     <main class="main-content">
         <div id="noResultMsg" class="no-result-container">
             <p class="no-result-icon">🦊</p>

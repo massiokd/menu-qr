@@ -225,25 +225,27 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 }
 
 /* ====================================================
-   NOUVELLE BARRE DE CATÉGORIES EN TEXTE (AU SCROLL)
+   NOUVELLE BARRE DE CATÉGORIES EN TEXTE (ANIMATION)
    ==================================================== */
 .scrolled-category-tabs-wrapper {
-    display: none; /* Caché par défaut */
+    /* État initial : caché, décalé vers le haut et invisible */
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-15px); 
+    overflow: hidden;
+    pointer-events: none;
+    
+    /* Animation fluide */
+    transition: max-height 0.3s ease, opacity 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    
     max-width: 32rem;
     margin: 0 auto;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
 }
-
-.scrolled-category-tabs-wrapper::-webkit-scrollbar { display: none; }
 
 .scrolled-category-tabs {
     display: flex;
     gap: 0.5rem;
-    padding: 0.4rem 1rem 0.75rem;
+    padding: 0 1rem 0.75rem;
     width: max-content;
 }
 
@@ -268,27 +270,25 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     color: #fff;
 }
 
-/* Quand on scrolle : on cache les images et on montre le texte */
-.sticky-container.is-scrolled .category-tabs-wrapper {
-    display: none;
-}
-
+/* Quand on scrolle : La barre de texte "pop" en glissant du haut */
 .sticky-container.is-scrolled .scrolled-category-tabs-wrapper {
-    display: block;
+    max-height: 100px; /* Assez grand pour contenir les boutons */
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+    padding-top: 0.5rem;
 }
 
 /* Adaptation pour les grands écrans */
 @media (min-width: 768px) {
     .scrolled-category-tabs-wrapper {
         max-width: 56rem;
-        -webkit-mask-image: none;
-        mask-image: none;
     }
     .scrolled-category-tabs {
         justify-content: center;
         flex-wrap: wrap;
         gap: 0.75rem;
-        padding: 0.5rem 1rem;
+        padding: 0 1rem 0.5rem;
     }
 }
 
