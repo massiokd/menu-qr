@@ -1,26 +1,39 @@
-const CACHE_NAME = 'fennetech-menu-v4';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'fennetech-menu-v5';
+const LOCAL_ASSETS_TO_CACHE = [
   'admin.php',
   'stats.php',
   'settings.php',
   'subscription.php',
-  '../assets/css/admin.css',
-  'https://cdn.tailwindcss.com',
+  '../assets/css/admin.css'
+];
+const EXTERNAL_ASSETS_TO_CACHE = [
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
   'https://cdn.jsdelivr.net/npm/chart.js'
 ];
 
-// 1. Installation : on met les fichiers en cache
+// 1. Installation : mise en cache des fichiers locaux + externes tolérants
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(LOCAL_ASSETS_TO_CACHE);
+
+      await Promise.all(
+        EXTERNAL_ASSETS_TO_CACHE.map(async (url) => {
+          try {
+            const req = new Request(url, { mode: 'no-cors' });
+            const res = await fetch(req);
+            await cache.put(req, res);
+          } catch (err) {
+            // Ignore l'échec d'une ressource externe sans bloquer l'installation du SW
+          }
+        })
+      );
     })
   );
   self.skipWaiting();
 });
 
-// 2. Activation : on nettoie les anciens caches
+// 2. Activation : nettoyage des anciens caches + prise de contrôle immédiate
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -31,21 +44,20 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
 // 3. Interception des requêtes
 self.addEventListener('fetch', (event) => {
-  // On ne met pas en cache les requêtes POST (modifications de prix, AJAX)
   if (event.request.method !== 'GET') return;
-  
-  // On ne met pas en cache les requêtes vers Supabase ou les actions PHP
   if (event.request.url.includes('/actions/') || event.request.url.includes('supabase')) return;
+
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(event.request).then((response) => {
-      // Si c'est dans le cache, on renvoie le cache, sinon on va sur internet
       return response || fetch(event.request);
     })
   );
