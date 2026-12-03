@@ -926,6 +926,76 @@ $suggestions = $stmtSugg->fetchAll();
                     </div>
                 <?php endif; ?>
             </div>
+            <?php
+$early_adopters_list = $pdo->query("SELECT id, nom, slug, is_early_adopter FROM restaurants ORDER BY nom ASC")->fetchAll();
+$early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !empty($item['is_early_adopter'])));
+?>
+
+<div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 max-w-2xl mt-6">
+    <div class="flex items-center justify-between gap-2 mb-1">
+        <h3 class="text-lg font-bold text-gray-800">
+            <i class="fa-solid fa-crown text-amber-500 mr-2"></i> Offre 10 premiers clients
+        </h3>
+        <span class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
+            <?= (int)$early_adopters_count ?> / 10 sélectionnés
+        </span>
+    </div>
+    <p class="text-xs text-gray-500 mb-4">
+        Réductions automatiques : <strong>-25 %</strong> (Mensuel), <strong>-20 %</strong> (3 Mois), <strong>-16 %</strong> (Annuel).
+    </p>
+
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'early_adopter_limit'): ?>
+        <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+            Limite atteinte : maximum 10 restaurants peuvent bénéficier de cette offre.
+        </div>
+    <?php elseif (isset($_GET['success']) && $_GET['success'] === 'early_adopter_updated'): ?>
+        <div class="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+            Liste des 10 premiers clients mise à jour.
+        </div>
+    <?php endif; ?>
+
+    <form action="actions/toggle_early_adopter.php" method="POST" class="flex flex-col sm:flex-row gap-3 mb-5">
+        <select name="restaurant_id" required class="flex-1 border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-amber-500 outline-none">
+            <option value="">-- Choisir un restaurant à ajouter --</option>
+            <?php foreach ($early_adopters_list as $ea): ?>
+                <?php if (empty($ea['is_early_adopter'])): ?>
+                    <option value="<?= (int)$ea['id'] ?>">
+                        <?= htmlspecialchars($ea['nom']) ?> (/<?= htmlspecialchars($ea['slug']) ?>)
+                    </option>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </select>
+        <input type="hidden" name="is_early_adopter" value="1">
+        <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-5 py-2.5 rounded-lg font-bold text-sm">
+            Ajouter à la liste
+        </button>
+    </form>
+
+    <div class="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+        <?php
+        $activeEarly = array_filter($early_adopters_list, fn($item) => !empty($item['is_early_adopter']));
+        if (empty($activeEarly)):
+        ?>
+            <p class="text-sm text-gray-400 italic p-4">Aucun restaurant dans la liste des 10 premiers clients.</p>
+        <?php else: ?>
+            <?php foreach ($activeEarly as $ea): ?>
+                <div class="flex items-center justify-between px-4 py-3 bg-amber-50/40">
+                    <div>
+                        <span class="font-bold text-gray-800"><?= htmlspecialchars($ea['nom']) ?></span>
+                        <span class="ml-2 text-xs text-gray-500">/<?= htmlspecialchars($ea['slug']) ?></span>
+                    </div>
+                    <form action="actions/toggle_early_adopter.php" method="POST" onsubmit="return confirm('Retirer ce restaurant de la liste des 10 premiers clients ?')">
+                        <input type="hidden" name="restaurant_id" value="<?= (int)$ea['id'] ?>">
+                        <input type="hidden" name="is_early_adopter" value="0">
+                        <button type="submit" class="text-xs font-bold text-red-600 hover:text-red-800 bg-white border border-red-200 px-3 py-1.5 rounded-lg">
+                            Retirer
+                        </button>
+                    </form>
+                </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </div>
+</div>
         </div>
 
         <!-- TAB: SUGGESTIONS -->
