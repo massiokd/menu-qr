@@ -40,12 +40,15 @@ $discounts = [
     'yearly'   => 0.16,
 ];
 
+$basePrices = [];
 $finalPrices = [];
 foreach ($prices as $key => $baseVal) {
+    $baseInt = (int)round($baseVal);
+    $basePrices[$key] = $baseInt;
     if ($hasEarlyDiscount && isset($discounts[$key])) {
         $finalPrices[$key] = (int)round($baseVal * (1 - $discounts[$key]));
     } else {
-        $finalPrices[$key] = (int)round($baseVal);
+        $finalPrices[$key] = $baseInt;
     }
 }
 
@@ -56,6 +59,21 @@ $plans_fr = [
     'yearly'   => 'Annuel',
     'lifetime' => 'À vie'
 ];
+
+$plan_labels_short = [
+    'monthly'  => '1 Mois',
+    '3_months' => '3 Mois',
+    'yearly'   => '1 An',
+];
+
+$plan_badges = [
+    'monthly'  => '-25%',
+    '3_months' => '-20%',
+    'yearly'   => '-16%',
+];
+
+$defaultPlan = '3_months';
+$defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -67,6 +85,7 @@ $plans_fr = [
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
     <script>
@@ -95,23 +114,24 @@ $plans_fr = [
         <a href="subscription.php" class="active">Abonnement</a>
     </nav>
 
-    <main class="container">
+    <main class="container sub-page-container">
 
         <div class="plan-hero-card">
-            <p class="plan-hero-eyebrow">Formule actuelle</p>
-            <p class="plan-hero-title"><?= htmlspecialchars($plans_fr[$resto['plan']] ?? $resto['plan']) ?></p>
-            <?php if ($resto['plan'] !== 'lifetime'): ?>
-                <p class="plan-hero-meta">Expire le <strong><?= !empty($resto['expires_at']) ? date('d/m/Y', strtotime($resto['expires_at'])) : 'Non définie'?></strong></p>
-            <?php else: ?>
-                <p class="plan-hero-meta" style="color:#34d399; font-weight:700;">Accès illimité actif</p>
-            <?php endif; ?>
-        </div>
-
-        <?php if ($hasEarlyDiscount): ?>
-            <div class="feedback-banner feedback-success">
-                Vous bénéficiez de réductions (-25 % sur l'abonnement du mois, -20 % sur l'abonnement de 3 mois et -16 % sur l'abonnement de l'année) car vous faites partie des 10 premiers clients.
+            <div class="plan-hero-top">
+                <span class="plan-hero-eyebrow">FORMULE ACTUELLE</span>
+                <?php if ($hasEarlyDiscount): ?>
+                    <span class="early-badge"><i class="fa-solid fa-sparkles"></i> Offre 10 premiers clients active</span>
+                <?php endif; ?>
             </div>
-        <?php endif; ?>
+            <div class="plan-hero-bottom">
+                <p class="plan-hero-title"><?= htmlspecialchars($plans_fr[$resto['plan']] ?? $resto['plan']) ?></p>
+                <?php if ($resto['plan'] !== 'lifetime'): ?>
+                    <p class="plan-hero-meta">Expire le <strong><?= !empty($resto['expires_at']) ? date('d/m/Y', strtotime($resto['expires_at'])) : 'Non définie' ?></strong></p>
+                <?php else: ?>
+                    <p class="plan-hero-meta" style="color:#34d399; font-weight:700;">Accès illimité actif</p>
+                <?php endif; ?>
+            </div>
+        </div>
 
         <?php if ($resto['plan'] === 'lifetime'): ?>
             <div class="app-card" style="text-align:center;">
@@ -159,93 +179,276 @@ $plans_fr = [
                 </div>
             <?php endif; ?>
 
-            <div class="app-card">
-                <div class="app-card-header">
-                    <h2>Renouveler mon abonnement</h2>
-                    <p>Payez par carte CIB / Edahabia ou effectuez un virement puis envoyez votre justificatif.</p>
-                </div>
-
+            <div class="app-card sub-checkout-card">
                 <?php if ($pending_payment): ?>
+                    <div class="app-card-header">
+                        <h2>Renouveler mon abonnement</h2>
+                        <p>Payez par carte CIB / Edahabia ou effectuez un virement puis envoyez votre justificatif.</p>
+                    </div>
                     <div class="feedback-banner feedback-warning" style="margin-bottom:0;">
                         Vérification en cours pour la formule <strong><?= htmlspecialchars($plans_fr[$pending_payment['plan']] ?? $pending_payment['plan']) ?></strong>. Votre menu reste actif.
                     </div>
                 <?php else: ?>
-                    <form action="../actions/chargily_checkout.php" method="POST" class="stack-form" data-turbo="false" style="margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-light);">
-                        <div class="field-group">
-                            <label class="field-label">Paiement par carte CIB / Edahabia</label>
-                            <select name="plan" class="form-control" required>
-                                <option value="monthly">Mensuel — <?= number_format($finalPrices['monthly'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-25 %)' : '' ?></option>
-                                <option value="3_months">3 Mois — <?= number_format($finalPrices['3_months'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-20 %)' : '' ?></option>
-                                <option value="yearly">Annuel — <?= number_format($finalPrices['yearly'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-16 %)' : '' ?></option>
-                            </select>
+
+                    <!-- ÉTAPE 1 : CHOISISSEZ LA DURÉE -->
+                    <div class="sub-step-header">
+                        <div class="sub-step-left">
+                            <span class="sub-step-num">1</span>
+                            <h2 class="sub-step-title">Choisissez la durée</h2>
                         </div>
-                        <button type="submit" class="btn-primary" style="background: #0f766e;">Payer par carte CIB / Edahabia</button>
-                    </form>
+                        <?php if ($hasEarlyDiscount): ?>
+                            <span class="sub-step-hint">Tarifs remisés appliqués</span>
+                        <?php endif; ?>
+                    </div>
 
-                    <form action="../actions/request_payment.php" method="POST" enctype="multipart/form-data" class="stack-form">
-                        <div class="field-group">
-                            <label class="field-label">1. Durée de renouvellement</label>
-                            <select name="plan" class="form-control" required>
-                                <option value="monthly">Mensuel — <?= number_format($finalPrices['monthly'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-25 %)' : '' ?></option>
-                                <option value="3_months">3 Mois — <?= number_format($finalPrices['3_months'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-20 %)' : '' ?></option>
-                                <option value="yearly">Annuel — <?= number_format($finalPrices['yearly'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-16 %)' : '' ?></option>
-                            </select>
+                    <div class="duration-grid" role="radiogroup" aria-label="Durée de l'abonnement">
+                        <?php foreach (['monthly', '3_months', 'yearly'] as $planKey):
+                            $isSelected = ($planKey === $defaultPlan);
+                            $finalVal = $finalPrices[$planKey];
+                            $baseVal = $basePrices[$planKey];
+                            $showStrike = ($hasEarlyDiscount && $baseVal > $finalVal);
+                        ?>
+                            <button
+                                type="button"
+                                class="duration-card <?= $isSelected ? 'selected' : '' ?>"
+                                data-plan="<?= htmlspecialchars($planKey) ?>"
+                                data-label="<?= htmlspecialchars($plan_labels_short[$planKey]) ?>"
+                                data-price="<?= (int)$finalVal ?>"
+                                onclick="selectDurationCard(this)"
+                                aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
+                            >
+                                <div class="duration-top">
+                                    <span class="duration-name"><?= htmlspecialchars($plan_labels_short[$planKey]) ?></span>
+                                    <?php if ($hasEarlyDiscount && isset($plan_badges[$planKey])): ?>
+                                        <span class="duration-badge"><?= htmlspecialchars($plan_badges[$planKey]) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if ($showStrike): ?>
+                                    <div class="duration-old-price"><?= number_format($baseVal, 0, ',', ' ') ?> DZD</div>
+                                <?php else: ?>
+                                    <div class="duration-old-price duration-old-placeholder">&nbsp;</div>
+                                <?php endif; ?>
+                                <div class="duration-price-row">
+                                    <span class="duration-amount"><?= number_format($finalVal, 0, ',', ' ') ?></span>
+                                    <span class="duration-currency">DZD</span>
+                                </div>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <hr class="sub-divider">
+
+                    <!-- ÉTAPE 2 : CHOISISSEZ COMMENT PAYER -->
+                    <div class="sub-step-header">
+                        <div class="sub-step-left">
+                            <span class="sub-step-num">2</span>
+                            <h2 class="sub-step-title">Choisissez comment payer</h2>
                         </div>
+                    </div>
 
-                        <div class="payment-box">
-                            <p class="field-label">2. Coordonnées de virement (Ouaked Massinissa)</p>
+                    <div class="method-segmented" role="tablist" aria-label="Mode de paiement">
+                        <button
+                            type="button"
+                            id="method-tab-chargily"
+                            class="method-tab active"
+                            data-method="chargily"
+                            onclick="selectPaymentMethod('chargily')"
+                        >
+                            <span class="method-icon-box method-icon-teal">
+                                <i class="fa-regular fa-credit-card"></i>
+                            </span>
+                            <span class="method-text-col">
+                                <span class="method-title">CIB / Edahabia</span>
+                                <span class="method-sub">Activation immédiate</span>
+                            </span>
+                        </button>
 
-                            <div class="payment-account-card">
-                                <span class="payment-account-label">Compte CCP (Algérie Poste)</span>
-                                <span class="payment-account-value">00413557550 — Clé 62</span>
-                                <button type="button" class="btn-copy-full" onclick="copyText('00413557550 Clé 62', this)">Copier le CCP</button>
+                        <button
+                            type="button"
+                            id="method-tab-manual"
+                            class="method-tab"
+                            data-method="manual"
+                            onclick="selectPaymentMethod('manual')"
+                        >
+                            <span class="method-icon-box method-icon-orange">
+                                <i class="fa-solid fa-mobile-screen-button"></i>
+                            </span>
+                            <span class="method-text-col">
+                                <span class="method-title">BaridiMob / CCP</span>
+                                <span class="method-sub">Virement + Reçu</span>
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- PANNEAU 1 : CIB / EDAHABIA (CHARGILY) -->
+                    <div id="panel-chargily" class="payment-panel active">
+                        <form action="../actions/chargily_checkout.php" method="POST" data-turbo="false">
+                            <input type="hidden" name="plan" id="chargily-plan-input" value="<?= htmlspecialchars($defaultPlan) ?>">
+
+                            <div class="total-summary-box">
+                                <div class="total-summary-left">
+                                    <span class="total-summary-label">Total à régler (<span id="summary-duration-chargily"><?= htmlspecialchars($plan_labels_short[$defaultPlan]) ?></span>)</span>
+                                    <div class="total-summary-value"><span id="summary-amount-chargily"><?= number_format($defaultAmount, 0, ',', ' ') ?></span> DZD</div>
+                                </div>
+                                <div class="card-network-badges">
+                                    <span class="badge-cib">CIB</span>
+                                    <span class="badge-edahabia">EDAHABIA</span>
+                                </div>
                             </div>
 
-                            <div class="payment-account-card">
-                                <span class="payment-account-label">Baridimob (RIP)</span>
-                                <span class="payment-account-value">00799999004135755062</span>
-                                <button type="button" class="btn-copy-full" onclick="copyText('00799999004135755062', this)">Copier le RIP</button>
+                            <button type="submit" class="btn-pay-chargily" id="btn-submit-chargily">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <span>Payer <span id="btn-amount-chargily"><?= number_format($defaultAmount, 0, ',', ' ') ?></span> DZD par carte CIB / Edahabia</span>
+                            </button>
+
+                            <p class="chargily-footer-note">
+                                Redirection sécurisée vers Chargily Pay • Votre abonnement est prolongé automatiquement.
+                            </p>
+                        </form>
+                    </div>
+
+                    <!-- PANNEAU 2 : BARIDIMOB / CCP -->
+                    <div id="panel-manual" class="payment-panel">
+                        <form action="../actions/request_payment.php" method="POST" enctype="multipart/form-data" class="stack-form">
+                            <input type="hidden" name="plan" id="manual-plan-input" value="<?= htmlspecialchars($defaultPlan) ?>">
+
+                            <div class="ccp-transfer-card">
+                                <div class="ccp-transfer-top">
+                                    <span class="ccp-beneficiary">Bénéficiaire : <strong>Ouaked Massinissa</strong></span>
+                                    <span class="ccp-amount-pill"><span id="summary-amount-manual"><?= number_format($defaultAmount, 0, ',', ' ') ?></span> DZD</span>
+                                </div>
+
+                                <div class="ccp-detail-row">
+                                    <div class="ccp-detail-info">
+                                        <span class="ccp-detail-label">COMPTE CCP</span>
+                                        <span class="ccp-detail-value">00413557550 — Clé 62</span>
+                                    </div>
+                                    <button type="button" class="btn-copy-sm" onclick="copyText('00413557550 Clé 62', this)">
+                                        <i class="fa-regular fa-copy"></i> <span>Copier</span>
+                                    </button>
+                                </div>
+
+                                <div class="ccp-detail-row">
+                                    <div class="ccp-detail-info">
+                                        <span class="ccp-detail-label">RIP BARIDIMOB</span>
+                                        <span class="ccp-detail-value">00799999004135755062</span>
+                                    </div>
+                                    <button type="button" class="btn-copy-sm" onclick="copyText('00799999004135755062', this)">
+                                        <i class="fa-regular fa-copy"></i> <span>Copier</span>
+                                    </button>
+                                </div>
+
+                                <a href="intent://#Intent;package=ru.bpc.mobilebank.bpc;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dru.bpc.mobilebank.bpc;end" class="btn-open-baridimob">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Ouvrir BaridiMob
+                                </a>
                             </div>
 
-                            <a href="intent://#Intent;package=ru.bpc.mobilebank.bpc;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dru.bpc.mobilebank.bpc;end" class="btn-baridimob">
-                                Ouvrir Baridimob
-                            </a>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">3. Preuve de paiement</label>
-                            <div class="feedback-banner feedback-info" style="margin-bottom:0.4rem; font-weight:500;">
-                                <strong>Baridimob :</strong> capture de l'email de confirmation.<br>
-                                <strong>Guichet CCP :</strong> photo du reçu cacheté.
+                            <div class="field-group">
+                                <label class="field-label">Preuve de paiement <span class="req-star">*</span></label>
+                                <p class="field-subhint">Capture d'écran BaridiMob ou photo du reçu guichet CCP</p>
+                                <div class="upload-dropzone-v2" onclick="document.getElementById('receipt-upload').click()">
+                                    <div class="upload-icon-circle">
+                                        <i class="fa-solid fa-image"></i>
+                                        <i class="fa-solid fa-plus upload-plus-badge"></i>
+                                    </div>
+                                    <p class="upload-main-text" id="file-name-display">Ajouter une capture ou photo</p>
+                                    <p class="upload-sub-text">Appuyez ici pour sélectionner l'image</p>
+                                    <input type="file" id="receipt-upload" name="receipt" accept="image/*" required style="display:none;" onchange="handleReceiptChange(this)">
+                                </div>
                             </div>
-                            <div class="upload-dropzone" onclick="document.getElementById('receipt-upload').click()">
-                                <p style="font-weight:700; margin-bottom:0.2rem;" id="file-name-display">Ajouter une capture ou photo</p>
-                                <p style="font-size:0.78rem; color:var(--text-gray);">Appuyez ici pour sélectionner l'image</p>
-                                <input type="file" id="receipt-upload" name="receipt" accept="image/*" required style="display:none;" onchange="if(this.files[0]) document.getElementById('file-name-display').innerText = this.files[0].name;">
+
+                            <div class="field-group">
+                                <label class="field-label">Référence (optionnel)</label>
+                                <input type="text" name="reference" class="form-control" placeholder="Numéro de transaction ou versement">
                             </div>
-                        </div>
 
-                        <div class="field-group">
-                            <label class="field-label">4. Référence (optionnel)</label>
-                            <input type="text" name="reference" class="form-control" placeholder="Numéro de transaction ou versement">
-                        </div>
+                            <button type="submit" class="btn-send-proof">
+                                <i class="fa-regular fa-paper-plane"></i>
+                                <span>Envoyer le justificatif (<span id="btn-amount-manual"><?= number_format($defaultAmount, 0, ',', ' ') ?></span> DZD)</span>
+                            </button>
+                        </form>
+                    </div>
 
-                        <button type="submit" class="btn-primary">Envoyer pour validation</button>
-                    </form>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
     </main>
 
     <script>
+        function formatDzdNumber(num) {
+            return Number(num || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        }
+
+        function selectDurationCard(cardEl) {
+            if (!cardEl) return;
+            const plan = cardEl.getAttribute('data-plan');
+            const label = cardEl.getAttribute('data-label');
+            const price = parseInt(cardEl.getAttribute('data-price') || '0', 10);
+            const formatted = formatDzdNumber(price);
+
+            document.querySelectorAll('.duration-card').forEach(btn => {
+                btn.classList.remove('selected');
+                btn.setAttribute('aria-pressed', 'false');
+            });
+            cardEl.classList.add('selected');
+            cardEl.setAttribute('aria-pressed', 'true');
+
+            const chargilyInput = document.getElementById('chargily-plan-input');
+            const manualInput = document.getElementById('manual-plan-input');
+            if (chargilyInput) chargilyInput.value = plan;
+            if (manualInput) manualInput.value = plan;
+
+            const sumDurChargily = document.getElementById('summary-duration-chargily');
+            const sumAmtChargily = document.getElementById('summary-amount-chargily');
+            const btnAmtChargily = document.getElementById('btn-amount-chargily');
+            if (sumDurChargily) sumDurChargily.textContent = label;
+            if (sumAmtChargily) sumAmtChargily.textContent = formatted;
+            if (btnAmtChargily) btnAmtChargily.textContent = formatted;
+
+            const sumAmtManual = document.getElementById('summary-amount-manual');
+            const btnAmtManual = document.getElementById('btn-amount-manual');
+            if (sumAmtManual) sumAmtManual.textContent = formatted;
+            if (btnAmtManual) btnAmtManual.textContent = formatted;
+        }
+
+        function selectPaymentMethod(method) {
+            const tabChargily = document.getElementById('method-tab-chargily');
+            const tabManual = document.getElementById('method-tab-manual');
+            const panelChargily = document.getElementById('panel-chargily');
+            const panelManual = document.getElementById('panel-manual');
+
+            if (method === 'manual') {
+                if (tabManual) tabManual.classList.add('active');
+                if (tabChargily) tabChargily.classList.remove('active');
+                if (panelManual) panelManual.classList.add('active');
+                if (panelChargily) panelChargily.classList.remove('active');
+            } else {
+                if (tabChargily) tabChargily.classList.add('active');
+                if (tabManual) tabManual.classList.remove('active');
+                if (panelChargily) panelChargily.classList.add('active');
+                if (panelManual) panelManual.classList.remove('active');
+            }
+        }
+
+        function handleReceiptChange(input) {
+            const display = document.getElementById('file-name-display');
+            if (input.files && input.files[0] && display) {
+                display.textContent = input.files[0].name;
+            }
+        }
+
         function copyText(textToCopy, btnElement) {
             navigator.clipboard.writeText(textToCopy).then(() => {
-                const originalText = btnElement.innerText;
-                btnElement.innerText = "Copié";
+                const span = btnElement.querySelector('span');
+                const prevText = span ? span.innerText : btnElement.innerText;
+                const prevBg = btnElement.style.background;
+                if (span) span.innerText = "Copié";
+                else btnElement.innerText = "Copié";
                 btnElement.style.background = "#10b981";
                 setTimeout(() => {
-                    btnElement.innerText = originalText;
-                    btnElement.style.background = "var(--brand-color)";
+                    if (span) span.innerText = prevText;
+                    else btnElement.innerText = prevText;
+                    btnElement.style.background = prevBg || "";
                 }, 1800);
             }).catch(() => alert("Erreur lors de la copie."));
         }
