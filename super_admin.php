@@ -29,50 +29,125 @@ $price_yearly   = (float)($settings['price_yearly'] ?? 8400);
 $price_lifetime = (float)($settings['price_lifetime'] ?? 14900);
 
 
+// --- FILTRES DU TABLEAU DE BORD ---
+$allowed_periods = ['this_month', '7d', '30d', '3m', '6m', 'year', 'all', 'custom'];
+$f_period  = (isset($_GET['f_period']) && in_array($_GET['f_period'], $allowed_periods, true)) ? $_GET['f_period'] : 'all';
+$f_from    = (isset($_GET['f_from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['f_from'])) ? $_GET['f_from'] : '';
+$f_to      = (isset($_GET['f_to']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['f_to'])) ? $_GET['f_to'] : '';
+$f_plan    = (isset($_GET['f_plan']) && array_key_exists($_GET['f_plan'], $plans_fr)) ? $_GET['f_plan'] : '';
+$f_method  = (isset($_GET['f_method']) && in_array($_GET['f_method'], ['chargily', 'manual'], true)) ? $_GET['f_method'] : '';
+$f_ref     = isset($_GET['f_ref']) ? trim($_GET['f_ref']) : '';
 
-// --- STATISTIQUES (FILTRÉES POUR IGNORER LES TESTS) ---
-$total_rev = $pdo->query("
-    SELECT SUM(p.montant)
+// Construction des conditions SQL (paiements & restaurants)
+$payWhere    = ["p.statut = 'valide'", "r.is_test = false"];
+$payParams   = [];
+$restoWhere  = ["r.is_test = false"];
+$restoParams = [];
+
+if ($f_period === 'this_month') {
+    $payWhere[]    = "TO_CHAR(p.created_at, 'YYYY-MM') = TO_CHAR(NOW(), 'YYYY-MM')";
+    $restoWhere[]  = "TO_CHAR(r.created_at, 'YYYY-MM') = TO_CHAR(NOW(), 'YYYY-MM')";
+} elseif ($f_period === '7d') {
+    $payWhere[]    = "p.created_at >= NOW() - INTERVAL '7 days'";
+    $restoWhere[]  = "r.created_at >= NOW() - INTERVAL '7 days'";
+} elseif ($f_period === '30d') {
+    $payWhere[]    = "p.created_at >= NOW() - INTERVAL '30 days'";
+    $restoWhere[]  = "r.created_at >= NOW() - INTERVAL '30 days'";
+} elseif ($f_period === '3m') {
+    $payWhere[]    = "p.created_at >= NOW() - INTERVAL '3 months'";
+    $restoWhere[]  = "r.created_at >= NOW() - INTERVAL '3 months'";
+} elseif ($f_period === '6m') {
+    $payWhere[]    = "p.created_at >= NOW() - INTERVAL '6 months'";
+    $restoWhere[]  = "r.created_at >= NOW() - INTERVAL '6 months'";
+} elseif ($f_period === 'year') {
+    $payWhere[]    = "DATE_PART('year', p.created_at) = DATE_PART('year', NOW())";
+    $restoWhere[]  = "DATE_PART('year', r.created_at) = DATE_PART('year', NOW())";
+} elseif ($f_period === 'custom') {
+    if ($f_from !== '') {
+        $payWhere[]    = "p.created_at::date >= :from_d";
+        $restoWhere[]  = "r.created_at::date >= :from_d";
+        $payParams[':from_d']   = $f_from;
+        $restoParams[':from_d'] = $f_from;
+    }
+    if ($f_to !== '') {
+        $payWhere[]    = "p.created_at::date <= :to_d";
+        $restoWhere[]  = "r.created_at::date <= :to_d";
+        $payParams[':to_d']   = $f_to;
+        $restoParams[':to_d'] = $f_to;
+    }
+}
+
+if ($f_plan !== '') {
+    $payWhere[]    = "p.plan = :plan";
+    $restoWhere[]  = "r.plan = :plan";
+    $payParams[':plan']   = $f_plan;
+    $restoParams[':plan'] = $f_plan;
+}
+
+if ($f_method === 'chargily') {
+    $payWhere[] = "p.payment_method = 'chargily'";
+} elseif ($f_method === 'manual') {
+    $payWhere[] = "(p.payment_method IS NULL OR p.payment_method != 'chargily')";
+}
+
+if ($f_ref !== '') {
+    $payWhere[]    = "r.referrer_name = :ref";
+    $restoWhere[]  = "r.referrer_name = :ref";
+    $payParams[':ref']   = $f_ref;
+    $restoParams[':ref'] = $f_ref;
+}
+
+$paySqlWhere   = implode(' AND ', $payWhere);
+$restoSqlWhere = implode(' AND ', $restoWhere);
+
+// --- STATISTIQUES FILTRÉES ---
+$stmtRev = $pdo->prepare("
+    SELECT COALESCE(SUM(p.montant), 0)
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
-    WHERE p.statut = 'valide' AND r.is_test = false
-")->fetchColumn() ?? 0;
+    WHERE $paySqlWhere
+");
+$stmtRev->execute($payParams);
+$total_rev = (float)$stmtRev->fetchColumn();
 
 $stmtMrr = $pdo->prepare("
-    SELECT SUM(
+    SELECT COALESCE(SUM(
         CASE
-            WHEN plan = 'monthly' THEN :monthly
-            WHEN plan = '3_months' THEN (:three_months / 3.0)
-            WHEN plan = 'yearly' THEN (:yearly / 12.0)
+            WHEN r.plan = 'monthly' THEN :monthly
+            WHEN r.plan = '3_months' THEN (:three_months / 3.0)
+            WHEN r.plan = 'yearly' THEN (:yearly / 12.0)
             ELSE 0
         END
-    )
-    FROM restaurants
-    WHERE is_active = true
-      AND is_test = false
-      AND plan != 'lifetime'
-      AND (expires_at > NOW() OR expires_at IS NULL)
-");
-$stmtMrr->execute([
+    ), 0)
+    FROM restaurants r
+    WHERE r.is_active = true
+      AND r.plan != 'lifetime'
+      AND (r.expires_at > NOW() OR r.expires_at IS NULL)
+      AND " . str_replace('r.', 'r.', $restoSqlWhere)
+);
+$stmtMrr->execute(array_merge($restoParams, [
     ':monthly'      => $price_monthly,
     ':three_months' => $price_3_months,
     ':yearly'       => $price_yearly,
-]);
-$mrr = $stmtMrr->fetchColumn() ?? 0;
+]));
+$mrr = (float)$stmtMrr->fetchColumn();
 
-$active_clients = $pdo->query("
+$stmtActive = $pdo->prepare("
     SELECT COUNT(*)
-    FROM restaurants
-    WHERE is_active = true
-      AND is_test = false
-      AND (plan = 'lifetime' OR expires_at > NOW())
-")->fetchColumn() ?? 0;
+    FROM restaurants r
+    WHERE r.is_active = true
+      AND (r.plan = 'lifetime' OR r.expires_at > NOW())
+      AND $restoSqlWhere
+");
+$stmtActive->execute($restoParams);
+$active_clients = (int)$stmtActive->fetchColumn();
 
-$pending_payments = $pdo->query("
+$pending_payments = (int)$pdo->query("
     SELECT COUNT(*)
     FROM payments
     WHERE statut = 'en_attente'
-")->fetchColumn() ?? 0;
+")->fetchColumn();
+
 
 // --- ALERTE EXPIRATION ---
 $stmtExpiring = $pdo->query("
@@ -87,36 +162,49 @@ $stmtExpiring = $pdo->query("
 $expiring_soon = $stmtExpiring->fetchAll();
 
 // --- GRAPHIQUES (FILTRÉS) ---
-$chart_data = $pdo->query("
-    SELECT TO_CHAR(p.created_at, 'YYYY-MM') as month, SUM(p.montant) as total
+$chartPayWhere  = $paySqlWhere;
+$chartPayParams = $payParams;
+if ($f_period === 'all') {
+    $chartPayWhere .= " AND p.created_at >= NOW() - INTERVAL '6 months'";
+}
+
+$stmtChartRev = $pdo->prepare("
+    SELECT TO_CHAR(p.created_at, 'YYYY-MM') as month, COALESCE(SUM(p.montant), 0) as total
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
-    WHERE p.statut = 'valide'
-      AND r.is_test = false
-      AND p.created_at >= NOW() - INTERVAL '6 months'
+    WHERE $chartPayWhere
     GROUP BY month
     ORDER BY month ASC
-")->fetchAll();
+");
+$stmtChartRev->execute($chartPayParams);
+$chart_data = $stmtChartRev->fetchAll();
 $chart_labels = [];
 $chart_values = [];
 foreach ($chart_data as $row) {
     $chart_labels[] = $row['month'];
-    $chart_values[] = $row['total'];
+    $chart_values[] = (float)$row['total'];
 }
 
-$new_clients_data = $pdo->query("
-    SELECT TO_CHAR(created_at, 'YYYY-MM') as month, COUNT(*) as total
-    FROM restaurants
-    WHERE is_test = false
-      AND created_at >= NOW() - INTERVAL '6 months'
+$chartRestoWhere  = $restoSqlWhere;
+$chartRestoParams = $restoParams;
+if ($f_period === 'all') {
+    $chartRestoWhere .= " AND r.created_at >= NOW() - INTERVAL '6 months'";
+}
+
+$stmtChartClients = $pdo->prepare("
+    SELECT TO_CHAR(r.created_at, 'YYYY-MM') as month, COUNT(*) as total
+    FROM restaurants r
+    WHERE $chartRestoWhere
     GROUP BY month
     ORDER BY month ASC
-")->fetchAll();
+");
+$stmtChartClients->execute($chartRestoParams);
+$new_clients_data = $stmtChartClients->fetchAll();
 $new_clients_labels = [];
 $new_clients_values = [];
 foreach ($new_clients_data as $row) {
     $new_clients_labels[] = $row['month'];
-    $new_clients_values[] = $row['total'];
+    $new_clients_values[] = (int)$row['total'];
 }
 
 // --- CALCUL DES COMMISSIONS APPORTEURS PAR MOIS (REMISE À 0 CHAQUE MOIS) ---
@@ -452,34 +540,113 @@ $suggestions = $stmtSugg->fetchAll();
             </div>
         </header>
 
-        <!-- TAB: DASHBOARD -->
+
+
+<!-- TAB: DASHBOARD -->
         <div id="tab-dashboard" class="p-4 md:p-8">
-            <?php if (count($expiring_soon) > 0): ?>
-            <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-lg shadow-sm">
-                <div class="flex">
-                    <div class="flex-shrink-0"><i class="fa-solid fa-triangle-exclamation text-red-500"></i></div>
-                    <div class="ml-3">
-                        <h3 class="text-sm font-bold text-red-800">Attention ! <?= count($expiring_soon) ?> abonnement(s) expire(nt) dans moins de 3 jours :</h3>
-                        <div class="mt-2 text-sm text-red-700 flex flex-wrap gap-2">
-                            <?php foreach ($expiring_soon as $exp): ?>
-                                <span class="bg-white px-2 py-1 rounded border border-red-200 font-medium"><?= htmlspecialchars($exp['nom']) ?> (<?= date('d/m', strtotime($exp['expires_at'])) ?>)</span>
+            <form method="GET" action="super_admin.php" id="dashboard-filters-form" class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 mb-6">
+                <input type="hidden" name="comm_month" value="<?= htmlspecialchars($selected_month) ?>">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                        <label for="f_period" class="block text-xs font-bold text-gray-500 uppercase mb-1">Période</label>
+                        <select name="f_period" id="f_period" onchange="toggleCustomDates(this.value)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:border-orange-500 outline-none">
+                            <option value="all" <?= $f_period === 'all' ? 'selected' : '' ?>>Toute la période</option>
+                            <option value="this_month" <?= $f_period === 'this_month' ? 'selected' : '' ?>>Mois en cours</option>
+                            <option value="7d" <?= $f_period === '7d' ? 'selected' : '' ?>>7 derniers jours</option>
+                            <option value="30d" <?= $f_period === '30d' ? 'selected' : '' ?>>30 derniers jours</option>
+                            <option value="3m" <?= $f_period === '3m' ? 'selected' : '' ?>>3 derniers mois</option>
+                            <option value="6m" <?= $f_period === '6m' ? 'selected' : '' ?>>6 derniers mois</option>
+                            <option value="year" <?= $f_period === 'year' ? 'selected' : '' ?>>Cette année</option>
+                            <option value="custom" <?= $f_period === 'custom' ? 'selected' : '' ?>>Dates personnalisées</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="f_plan" class="block text-xs font-bold text-gray-500 uppercase mb-1">Formule</label>
+                        <select name="f_plan" id="f_plan" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:border-orange-500 outline-none">
+                            <option value="">Toutes les formules</option>
+                            <?php foreach ($plans_fr as $pKey => $pLabel): ?>
+                                <option value="<?= htmlspecialchars($pKey) ?>" <?= $f_plan === $pKey ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($pLabel) ?>
+                                </option>
                             <?php endforeach; ?>
-                        </div>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="f_method" class="block text-xs font-bold text-gray-500 uppercase mb-1">Mode de paiement</label>
+                        <select name="f_method" id="f_method" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:border-orange-500 outline-none">
+                            <option value="">Tous les modes</option>
+                            <option value="chargily" <?= $f_method === 'chargily' ? 'selected' : '' ?>>E-Paiement (Chargily)</option>
+                            <option value="manual" <?= $f_method === 'manual' ? 'selected' : '' ?>>Manuel (Cash / CCP / BaridiMob)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="f_ref" class="block text-xs font-bold text-gray-500 uppercase mb-1">Apporteur</label>
+                        <select name="f_ref" id="f_ref" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:border-orange-500 outline-none">
+                            <option value="">Tous les apporteurs</option>
+                            <?php foreach ($referrers_list as $ref): ?>
+                                <option value="<?= htmlspecialchars($ref['name']) ?>" <?= $f_ref === $ref['name'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($ref['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button type="submit" class="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition">
+                            <i class="fa-solid fa-filter mr-1"></i> Filtrer
+                        </button>
+                        <a href="super_admin.php" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2 px-3 rounded-lg text-sm transition" title="Réinitialiser">
+                            <i class="fa-solid fa-rotate-left"></i>
+                        </a>
+</div>
+                </div>
+
+                <div id="custom-dates-row" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-gray-100 <?= $f_period === 'custom' ? '' : 'hidden' ?>">
+                    <div>
+                        <label for="f_from" class="block text-xs font-bold text-gray-500 uppercase mb-1">Du</label>
+                        <input type="date" name="f_from" id="f_from" value="<?= htmlspecialchars($f_from) ?>" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:border-orange-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="f_to" class="block text-xs font-bold text-gray-500 uppercase mb-1">Au</label>
+                        <input type="date" name="f_to" id="f_to" value="<?= htmlspecialchars($f_to) ?>" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:border-orange-500 outline-none">
                     </div>
                 </div>
-            </div>
+            </form>
+
+            <?php if (count($expiring_soon) > 0): ?>
+                <div class="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-r-xl mb-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-3">
+                        <i class="fa-solid fa-triangle-exclamation text-orange-500 text-xl mt-1 sm:mt-0"></i>
+                        <div>
+                            <h4 class="font-bold text-orange-800 text-sm">Abonnements expirant bientôt (dans moins de 3 jours) :</h4>
+                            <div class="text-xs text-orange-700 mt-1 flex flex-wrap gap-2">
+                                <?php foreach ($expiring_soon as $exp): ?>
+                                    <span class="bg-orange-100 px-2 py-0.5 rounded font-semibold">
+                                        <?= htmlspecialchars($exp['nom']) ?> (le <?= date('d/m', strtotime($exp['expires_at'])) ?>)
+                                    </span>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="showTab('restaurants')" class="text-xs bg-orange-600 text-white px-3 py-1.5 rounded-lg font-bold hover:bg-orange-700 self-start sm:self-auto shrink-0">Gérer</button>
+                </div>
             <?php endif; ?>
 
-           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-8">
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Revenu Total</h3><div class="w-8 h-8 bg-green-100 text-green-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-wallet"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$total_rev, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">MRR (Mensuel)</h3><div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$mrr, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Clients Actifs</h3><div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-users"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$active_clients ?></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 border-l-4 border-l-orange-500"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">À Valider</h3><div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-clock"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$pending_payments ?></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 border-l-4 <?= $net_profit >= 0 ? 'border-l-emerald-500' : 'border-l-red-500' ?>">
-    <div class="flex items-center justify-between mb-4">
-        <h3 class="text-sm font-bold text-gray-500 uppercase">Bénéfice Net</h3>
-        <div class="w-8 h-8 <?= $net_profit >= 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600' ?> rounded-full flex items-center justify-center">
-            <i class="fa-solid fa-sack-dollar"></i>
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-bold text-gray-500 uppercase">Bénéfice Net</h3>
+                        <div class="w-8 h-8 <?= $net_profit >= 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600' ?> rounded-full flex items-center justify-center">
+                            <i class="fa-solid fa-sack-dollar"></i>
+                        </div>
+                    </div>
         </div>
     </div>
     <p class="text-2xl xl:text-3xl font-extrabold <?= $net_profit >= 0 ? 'text-emerald-700' : 'text-red-600' ?>">
@@ -509,7 +676,13 @@ $suggestions = $stmtSugg->fetchAll();
                         </p>
                     </div>
 
-                    <form method="GET" action="super_admin.php" class="flex items-center gap-2">
+<form method="GET" action="super_admin.php" class="flex items-center gap-2">
+                        <input type="hidden" name="f_period" value="<?= htmlspecialchars($f_period) ?>">
+                        <input type="hidden" name="f_from" value="<?= htmlspecialchars($f_from) ?>">
+                        <input type="hidden" name="f_to" value="<?= htmlspecialchars($f_to) ?>">
+                        <input type="hidden" name="f_plan" value="<?= htmlspecialchars($f_plan) ?>">
+                        <input type="hidden" name="f_method" value="<?= htmlspecialchars($f_method) ?>">
+                        <input type="hidden" name="f_ref" value="<?= htmlspecialchars($f_ref) ?>">
                         <label for="comm_month" class="text-xs font-bold uppercase text-gray-500">Mois :</label>
                         <select name="comm_month" id="comm_month" onchange="this.form.submit()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-800 bg-gray-50 focus:border-purple-500 outline-none">
                             <?php foreach ($available_months as $m):
@@ -1675,6 +1848,15 @@ function filterRefundPayments() {
         emptyRow.style.display = '';
     } else if (emptyRow) {
         emptyRow.style.display = 'none';
+    }
+}
+function toggleCustomDates(val) {
+    const row = document.getElementById('custom-dates-row');
+    if (!row) return;
+    if (val === 'custom') {
+        row.classList.remove('hidden');
+    } else {
+        row.classList.add('hidden');
     }
 }
     </script>
