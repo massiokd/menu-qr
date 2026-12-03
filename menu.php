@@ -672,10 +672,13 @@ $t = $ui_texts[$lang];
             lastScrollState = false;
 
             setTimeout(() => {
-                let targetElement = catId === 'tout' ? document.querySelector('.main-content') : document.getElementById('cat-' + catId);
+                // NOUVEAU : On cible la barre de catégories avec images pour remonter jusqu'à elle
+                let targetElement = document.getElementById('tabsWrapper');
+                
                 if (targetElement) {
                     const stickyHeader = document.getElementById('stickyHeader');
                     const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
+                    // On calcule la position pour que les catégories avec images soient juste sous la barre de recherche
                     const targetPosition = targetElement.getBoundingClientRect().top + window.scrollY - stickyHeight - 20;
                     
                     window.scrollTo({ top: targetPosition, behavior: 'smooth' });
