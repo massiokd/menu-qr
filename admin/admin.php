@@ -1,6 +1,7 @@
 <?php
-startSession('FENNEC_GERANT');
 require '../config/db.php';
+startSession('FENNEC_GERANT');
+
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
     header('Location: ../login.php');
