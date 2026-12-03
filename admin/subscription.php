@@ -19,7 +19,7 @@ $stmtP = $pdo->prepare("SELECT * FROM payments WHERE restaurant_id = ? ORDER BY 
 $stmtP->execute([$resto_id]);
 $last_payment = $stmtP->fetch();
 
-$pending_payment = ($last_payment && $last_payment['statut'] === 'en_attente') ? $last_payment : null;
+$pending_payment = ($last_payment && $last_payment['statut'] === 'en_attente' && ($last_payment['payment_method'] ?? '') !== 'chargily') ? $last_payment : null;
 
 $stmtSettings = $pdo->query("SELECT key, value FROM app_settings WHERE key IN ('price_monthly', 'price_3_months', 'price_yearly')");
 $settings = [];
@@ -122,6 +122,16 @@ $plans_fr = [
             </div>
         <?php else: ?>
 
+            <?php if (isset($_GET['chargily']) && $_GET['chargily'] === 'success'): ?>
+                <div class="feedback-banner feedback-success">
+                    Paiement par carte CIB / Edahabia reçu ! Votre abonnement est mis à jour automatiquement.
+                </div>
+            <?php elseif (isset($_GET['chargily']) && $_GET['chargily'] === 'failed'): ?>
+                <div class="feedback-banner feedback-danger">
+                    Le paiement par carte CIB / Edahabia a été annulé ou refusé. Vous pouvez réessayer.
+                </div>
+            <?php endif; ?>
+
             <?php if ($last_payment && $last_payment['statut'] === 'refuse' && !$pending_payment): ?>
                 <div class="feedback-banner feedback-danger">
                     Paiement refusé : <?= htmlspecialchars($last_payment['admin_note'] ?? 'Aucune raison précisée.') ?>
@@ -140,6 +150,7 @@ $plans_fr = [
                     'upload_failed'   => 'Échec de l\'envoi du justificatif. Veuillez réessayer avec une image valide.',
                     'no_receipt'      => 'Veuillez ajouter une capture ou photo du reçu avant d\'envoyer.',
                     'invalid_plan'    => 'La formule sélectionnée est invalide.',
+                    'chargily_init'   => 'Impossible d\'initialiser le paiement CIB / Edahabia pour le moment.',
                 ];
                 $err_msg = $error_messages[$_GET['error']] ?? 'Une erreur est survenue lors de l\'envoi.';
             ?>
@@ -151,7 +162,7 @@ $plans_fr = [
             <div class="app-card">
                 <div class="app-card-header">
                     <h2>Renouveler mon abonnement</h2>
-                    <p>Sélectionnez une durée, effectuez le virement puis envoyez votre justificatif.</p>
+                    <p>Payez par carte CIB / Edahabia ou effectuez un virement puis envoyez votre justificatif.</p>
                 </div>
 
                 <?php if ($pending_payment): ?>
@@ -159,6 +170,18 @@ $plans_fr = [
                         Vérification en cours pour la formule <strong><?= htmlspecialchars($plans_fr[$pending_payment['plan']] ?? $pending_payment['plan']) ?></strong>. Votre menu reste actif.
                     </div>
                 <?php else: ?>
+                    <form action="../actions/chargily_checkout.php" method="POST" class="stack-form" data-turbo="false" style="margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-light);">
+                        <div class="field-group">
+                            <label class="field-label">Paiement par carte CIB / Edahabia</label>
+                            <select name="plan" class="form-control" required>
+                                <option value="monthly">Mensuel — <?= number_format($finalPrices['monthly'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-25 %)' : '' ?></option>
+                                <option value="3_months">3 Mois — <?= number_format($finalPrices['3_months'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-20 %)' : '' ?></option>
+                                <option value="yearly">Annuel — <?= number_format($finalPrices['yearly'], 0, ',', ' ') ?> DZD<?= $hasEarlyDiscount ? ' (-16 %)' : '' ?></option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-primary" style="background: #0f766e;">Payer par carte CIB / Edahabia</button>
+                    </form>
+
                     <form action="../actions/request_payment.php" method="POST" enctype="multipart/form-data" class="stack-form">
                         <div class="field-group">
                             <label class="field-label">1. Durée de renouvellement</label>
