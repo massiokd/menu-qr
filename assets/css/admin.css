@@ -821,3 +821,5 @@ html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::pl
     background: var(--surface);
     padding: 0.5rem;
 }
+.icon-btn.delete { width: 36px; height: 36px; background: var(--surface); border: 1px solid var(--border-light); color: var(--danger); }
+.icon-btn.delete:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }

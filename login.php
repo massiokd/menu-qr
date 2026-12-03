@@ -193,7 +193,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="POST">
                 <div class="form-group">
                     <label>Code de sécurité Super Admin</label>
-                    <input type="text" name="second_code" placeholder="Saisissez votre code texte" required autocomplete="off" autofocus>
+                    <div class="password-wrapper">
+                        <input type="password" name="second_code" id="second-code-input" placeholder="Saisissez votre code texte" required autocomplete="off" autofocus>
+                        <button type="button" class="toggle-password" onclick="togglePassword('second-code-input', this)">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        </button>
+                    </div>
                 </div>
                 <button type="submit" class="btn-submit">Valider et accéder</button>
             </form>
