@@ -225,48 +225,71 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 }
 
 /* ====================================================
-   EFFET AU SCROLL (Images disparaissent, boutons pilules)
+   NOUVELLE BARRE DE CATÉGORIES EN TEXTE (AU SCROLL)
    ==================================================== */
+.scrolled-category-tabs-wrapper {
+    display: none; /* Caché par défaut */
+    max-width: 32rem;
+    margin: 0 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+}
+
+.scrolled-category-tabs-wrapper::-webkit-scrollbar { display: none; }
+
+.scrolled-category-tabs {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.4rem 1rem 0.75rem;
+    width: max-content;
+}
+
+.scrolled-tab-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.45rem 1rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--gray);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
+}
+
+.scrolled-tab-btn.active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+}
+
+/* Quand on scrolle : on cache les images et on montre le texte */
 .sticky-container.is-scrolled .category-tabs-wrapper {
-    scroll-snap-type: none !important;
+    display: none;
 }
 
-.sticky-container.is-scrolled .tab-btn {
-    width: auto !important;
-    min-width: auto !important;
-    max-width: none !important;
-    flex-direction: row !important;
-    background: var(--card) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 999px !important;
-    padding: 0.4rem 1rem !important;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03) !important;
-    gap: 0.5rem !important;
-    height: auto !important;
-    transition: none !important;
-    scroll-snap-align: none !important;
-}
-
-.sticky-container.is-scrolled .tab-btn.active {
-    background: var(--brand) !important;
-    border-color: var(--brand) !important;
-}
-
-.sticky-container.is-scrolled .tab-btn.active .tab-name {
-    color: #fff !important;
-}
-
-.sticky-container.is-scrolled .tab-name {
-    white-space: nowrap !important;
+.sticky-container.is-scrolled .scrolled-category-tabs-wrapper {
     display: block;
-    width: auto !important;
-    -webkit-line-clamp: initial !important;
-    font-size: 0.85rem !important;
-    font-weight: 700 !important;
 }
 
-.sticky-container.is-scrolled .tab-img-wrapper {
-    display: none !important;
+/* Adaptation pour les grands écrans */
+@media (min-width: 768px) {
+    .scrolled-category-tabs-wrapper {
+        max-width: 56rem;
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+    .scrolled-category-tabs {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 0.5rem 1rem;
+    }
 }
 
 /* ====================================================

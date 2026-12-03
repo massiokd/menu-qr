@@ -350,6 +350,20 @@ $t = $ui_texts[$lang];
         </div>
     </div>
 
+        <!-- NOUVEAU : Barre de catégories en texte pour le scroll -->
+        <div class="scrolled-category-tabs-wrapper" id="scrolledTabsWrapper">
+            <div class="scrolled-category-tabs">
+                <?php foreach ($categories as $cat): 
+                    if ($cat['id'] === 'tout') { $count = count($all_items); } else { $count = count($items_by_category[$cat['id']] ?? []); }
+                    if ($count === 0) continue;
+                ?>
+                    <button class="scrolled-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
+                        <?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div> <!-- Fin de sticky-container -->
     <main class="main-content">
         <div id="noResultMsg" class="no-result-container">
             <p class="no-result-icon">🦊</p>
@@ -620,9 +634,19 @@ $t = $ui_texts[$lang];
                 if(target) target.classList.add('active');
             }
 
+            // Gestion des onglets avec images
             document.querySelectorAll('.tab-btn').forEach(b => {
                 b.classList.remove('active');
                 if (b.getAttribute('data-id') == catId) { b.classList.add('active'); b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
+            });
+
+            // NOUVEAU : Gestion des onglets en texte
+            document.querySelectorAll('.scrolled-tab-btn').forEach(b => {
+                b.classList.remove('active');
+                if (b.getAttribute('data-id') == catId) { 
+                    b.classList.add('active'); 
+                    b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); 
+                }
             });
             
             // --- NOUVEAU : LE VERROU ANTI-MODE TEXTE ---
