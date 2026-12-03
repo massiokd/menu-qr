@@ -60,13 +60,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Gérer le Menu — <?= htmlspecialchars($resto['nom']) ?></title>
-    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
-    <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
-    
+
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
-    
+
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
     <script>
         if (localStorage.getItem('admin_theme') === 'dark') {
@@ -87,7 +85,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <a href="../actions/stop_impersonate.php" class="btn-impersonate">Retour Admin</a>
             <?php endif; ?>
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" id="theme-toggle-btn"></button>
-            
+
             <!-- Bouton Voir le menu (avec texte) -->
             <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" class="btn-header-action" title="Voir le menu">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>Voir le menu</span>
@@ -105,10 +103,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
     <!-- LAYOUT (Une seule colonne centrée) -->
     <div class="app-layout">
-        
+
         <!-- COLONNE PRINCIPALE : GESTION DU MENU -->
         <main class="menu-editor-col">
-            
+
             <!-- CHECKLIST ONBOARDING -->
             <?php if ($total_items < 5): ?>
             <div class="onboarding-card">
@@ -136,7 +134,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     <div class="admin-category-tabs">
                         <?php foreach ($categories as $cat): ?>
                             <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
-                                
+
                                 <?php if (!empty($cat['image_url'])): ?>
                                     <div class="admin-tab-img-wrapper">
                                         <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
@@ -146,7 +144,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                         <i class="fa-solid fa-utensils"></i>
                                     </div>
                                 <?php endif; ?>
-                                
+
                                 <span class="admin-tab-name"><?= htmlspecialchars($cat['nom']) ?></span>
                             </button>
                         <?php endforeach; ?>
@@ -181,40 +179,39 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     $items = $items_by_category[$cat['id']] ?? [];
                 ?>
                     <div id="cat-<?= $cat['id'] ?>" class="category-block <?= $first_category_id == $cat['id'] ? 'active-category' : '' ?>">
-                        
-<div class="category-header-row">
-    <div class="category-title-wrap">
-        <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
-        <span class="category-count"><?= count($items) ?></span>
-    </div>
-    <div class="category-actions">
-        <button type="button" class="icon-btn edit" onclick="openEditCategory(this)" 
-                data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>" 
-                data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '', ENT_QUOTES, 'UTF-8') ?>" 
-                data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" title="Modifier la catégorie">
-            <i class="fa-solid fa-pen"></i>
-        </button>
-        <button type="button" class="icon-btn delete"
-                data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
-                data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
-                onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
-            <i class="fa-solid fa-trash"></i>
-        </button>
-        <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
-    </div>
-</div>
-                        
+
+                        <div class="category-header-row">
+                            <div class="category-title-wrap">
+                                <h2 class="category-header"><?= htmlspecialchars($cat['nom']) ?></h2>
+                                <span class="category-count"><?= count($items) ?></span>
+                            </div>
+                            <div class="category-actions">
+                                <button type="button" class="icon-btn edit" onclick="openEditCategory(this)"
+                                        data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
+                                        data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                        data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" title="Modifier la catégorie">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button type="button" class="icon-btn delete"
+                                        data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
+                                        data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
+                                        onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                                <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
+                            </div>
+                        </div>
 
                         <div class="items-list-container">
                             <?php if (empty($items)): ?>
                                 <div class="empty-category-box"><p>Aucun plat dans cette catégorie.</p></div>
                             <?php endif; ?>
 
-                            <?php foreach ($items as $item): 
+                            <?php foreach ($items as $item):
                                 $img_url = !empty($item['image_url']) ? htmlspecialchars($item['image_url']) : '';
                             ?>
                                 <div class="item-compact-row searchable-item <?= !$item['disponible'] ? 'is-out-stock' : '' ?>" data-id="<?= $item['id'] ?>">
-                                    
+
                                     <div class="item-thumb">
                                         <?php if($img_url): ?>
                                             <img src="<?= $img_url ?>" alt="Photo" loading="lazy">
@@ -239,8 +236,8 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                         <span class="slider"></span>
                                     </label>
 
-                                   <div class="item-actions-menu">
-                                        <button class="btn-kebab" onclick="toggleKebab(event, this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                    <div class="item-actions-menu">
+                                        <button type="button" class="btn-kebab" onclick="toggleKebab(event, this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                         <div class="kebab-dropdown">
                                             <a href="item_form.php?id=<?= $item['id'] ?>" data-turbo-frame="item-form-frame"><i class="fa-solid fa-pen"></i> Modifier</a>
                                             <a href="#" onclick="openDuplicateModal('../actions/duplicate_item.php?id=<?= $item['id'] ?>', 'Dupliquer le plat <strong><?= htmlspecialchars(addslashes($item['nom'])) ?></strong> ?')"><i class="fa-solid fa-copy"></i> Dupliquer</a>
@@ -250,8 +247,8 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                        
-                       <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
+
+                        <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
                             <i class="fa-solid fa-plus"></i> Ajouter dans <?= htmlspecialchars($cat['nom']) ?>
                         </a>
                     </div>
@@ -270,10 +267,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             <div class="sheet-handle"></div>
             <h2 class="modal-title">Nouvelle catégorie</h2>
             <p class="sheet-subtitle">Organisez votre carte par famille de produits.</p>
-            
+
             <form action="../actions/add_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
                 <input type="text" name="nom" class="form-control sheet-input" placeholder="Nom en Français (ex: Burgers...)" required>
-                
+
                 <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
                     <input type="text" name="nom_ar" class="form-control" placeholder="Nom en Arabe (Optionnel)">
                     <input type="text" name="nom_en" class="form-control" placeholder="Nom en Anglais (Optionnel)">
@@ -281,7 +278,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Image de la catégorie (Optionnel)</label>
-                    
+
                     <!-- BOUTON UPLOAD -->
                     <label for="add-cat-image" class="upload-zone-btn">
                         <div id="add-cat-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;">
@@ -291,7 +288,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         </div>
                         <img id="add-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 120px; object-fit: contain; border-radius: 0.5rem;" alt="Aperçu">
                     </label>
-                    
+
                     <input type="file" id="add-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
                 </div>
 
@@ -308,19 +305,19 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         <div class="modal-box sheet-box">
             <div class="sheet-handle"></div>
             <h2 class="modal-title">Modifier la catégorie</h2>
-            
+
             <form action="../actions/update_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
                 <input type="hidden" name="category_id" id="edit-cat-id">
                 <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" placeholder="Nom en Français" required>
-                
+
                 <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
                     <input type="text" name="nom_ar" id="edit-cat-name-ar" class="form-control" placeholder="Nom en Arabe">
                     <input type="text" name="nom_en" id="edit-cat-name-en" class="form-control" placeholder="Nom en Anglais">
                 </div>
-                
+
                 <div class="field-group" style="text-align:left; margin-bottom:1rem;">
                     <label class="field-label">Image (Optionnel)</label>
-                    
+
                     <!-- Image existante -->
                     <div id="edit-cat-existing-img-box" style="display:none; position:relative; margin-bottom:0.5rem; width:fit-content;">
                         <img id="edit-cat-existing-img" src="" style="width: 80px; height: 80px; border-radius:0.5rem; object-fit:cover; border: 1px solid var(--border-light);">
@@ -406,32 +403,15 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         <button type="button" id="toastUndoBtn" onclick="undoPriceChange()" style="display:none; margin-left:1rem; background:none; border:none; color:#60a5fa; font-weight:bold; cursor:pointer;">Annuler</button>
     </div>
 
-    <!-- BANNIÈRE PWA -->
-    <div id="pwa-install-banner" class="pwa-banner">
-        <div class="pwa-content">
-            <img src="icons/1android-chrome-192x192.png" alt="FenneTech" class="pwa-icon">
-            <div>
-                <p class="pwa-title">Installer FenneTech</p>
-                <p class="pwa-text" id="pwa-install-text">Accès rapide depuis l'écran d'accueil.</p>
-            </div>
-        </div>
-        <div class="pwa-actions">
-            <button type="button" onclick="dismissPwa()" class="pwa-btn-later">Plus tard</button>
-            <button type="button" id="pwa-install-btn" onclick="installPwa()" class="pwa-btn-install">Installer</button>
-        </div>
-    </div>
-    
     <!-- MODAL : FORMULAIRE PLAT (Géré par Turbo) -->
     <div id="item-modal" class="modal-overlay" role="dialog" aria-modal="true" onclick="closeItemModal(event)">
         <div class="modal-box sheet-box" style="padding: 0; background: transparent; box-shadow: none; overflow-y: auto; max-height: 90vh;" onclick="event.stopPropagation()">
-            <!-- C'est ici que Turbo va injecter le contenu de item_form.php -->
             <turbo-frame id="item-form-frame"></turbo-frame>
         </div>
     </div>
 
 <script>
     let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
-    let deferredPrompt;
     let priceSaveTimeout;
     let lastUndoData = null;
 
@@ -442,11 +422,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         currentCategoryId = catId;
         document.getElementById('searchInput').value = '';
         document.getElementById('clearSearchBtn').style.display = 'none';
-        
+
         document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
         const targetElement = document.getElementById('cat-' + catId);
         if (targetElement) targetElement.classList.add('active-category');
-        
+
         document.querySelectorAll('.admin-tab-btn').forEach(b => {
             b.classList.remove('active');
             if (b.getAttribute('data-id') == catId) {
@@ -455,13 +435,12 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
             }
         });
 
-        // On scrolle simplement vers la catégorie
         setTimeout(() => {
             if (targetElement) {
                 const stickyContainer = document.getElementById('smartSticky');
                 const stickyHeight = stickyContainer ? stickyContainer.offsetHeight : 0;
                 const elementPosition = targetElement.getBoundingClientRect().top + window.scrollY;
-                
+
                 window.scrollTo({
                     top: elementPosition - stickyHeight - 10,
                     behavior: 'smooth'
@@ -476,7 +455,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     function autoSavePrice(itemId, inputEl) {
         const newPrice = inputEl.value;
         const oldPrice = inputEl.getAttribute('data-old-price');
-        if (newPrice === oldPrice) return; 
+        if (newPrice === oldPrice) return;
 
         clearTimeout(priceSaveTimeout);
         priceSaveTimeout = setTimeout(() => {
@@ -534,7 +513,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     // 4. MENU KEBAB (...)
     // ==========================================
     function toggleKebab(e, btn) {
-        e.stopPropagation(); 
+        e.stopPropagation();
         const dropdown = btn.nextElementSibling;
         document.querySelectorAll('.kebab-dropdown').forEach(el => {
             if (el !== dropdown) el.classList.remove('show');
@@ -554,7 +533,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         const toast = document.getElementById('toast');
         const msgSpan = document.getElementById('toastMessage');
         const undoBtn = document.getElementById('toastUndoBtn');
-        
+
         msgSpan.textContent = message;
         toast.classList.add('show');
 
@@ -593,7 +572,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
         document.getElementById('edit-cat-name-ar').value = element.getAttribute('data-nom-ar') || '';
         document.getElementById('edit-cat-name-en').value = element.getAttribute('data-nom-en') || '';
-        
+
         const imgUrl = element.getAttribute('data-image-url');
         const existingBox = document.getElementById('edit-cat-existing-img-box');
         if (imgUrl && imgUrl !== '') {
@@ -634,12 +613,12 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         if (input.files && input.files[0]) {
             const file = input.files[0];
             const reader = new FileReader();
-            
+
             reader.onload = function(e) {
                 const img = new Image();
                 img.onload = function() {
                     const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 800; 
+                    const MAX_WIDTH = 800;
                     let width = img.width;
                     let height = img.height;
 
@@ -658,14 +637,14 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     const imgPreview = document.getElementById(previewId);
                     imgPreview.src = compressedBase64;
                     imgPreview.style.display = 'block';
-                    imgPreview.style.width = '100%';         
-                    imgPreview.style.maxHeight = '150px';    
-                    imgPreview.style.objectFit = 'contain';  
+                    imgPreview.style.width = '100%';
+                    imgPreview.style.maxHeight = '150px';
+                    imgPreview.style.objectFit = 'contain';
                     imgPreview.style.borderRadius = '0.5rem';
                     imgPreview.style.background = 'var(--surface-muted)';
                     imgPreview.style.border = '1px solid var(--border-light)';
                     imgPreview.style.padding = '0.5rem';
-                    
+
                     document.getElementById(placeholderId).style.display = 'none';
                     const existingBox = document.getElementById('edit-cat-existing-img-box');
                     if (existingBox) existingBox.style.display = 'none';
@@ -676,7 +655,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                             const compressedFile = new File([blob], "image.jpg", { type: "image/jpeg" });
                             const dataTransfer = new DataTransfer();
                             dataTransfer.items.add(compressedFile);
-                            input.files = dataTransfer.files; 
+                            input.files = dataTransfer.files;
                         });
                 };
                 img.src = e.target.result;
@@ -691,7 +670,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     function filterItems() {
         const query = document.getElementById('searchInput').value.toLowerCase().trim();
         document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
-        
+
         if (query === '') {
             document.querySelectorAll('.category-block').forEach(sec => {
                 sec.style.display = '';
@@ -734,40 +713,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     function showOnboarding() { document.getElementById('onboarding-modal').classList.add('active'); }
 
     // ==========================================
-    // 9. PWA (Progressive Web App)
-    // ==========================================
-    window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredPrompt = e;
-    });
-    
-    document.addEventListener("turbo:load", function () {
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('service-worker.js').catch(error => console.log(error));
-        }
-        const pwaBanner = document.getElementById('pwa-install-banner');
-        if (!pwaBanner) return;
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-        if (!isStandalone && !localStorage.getItem('pwa_dismissed')) {
-            setTimeout(() => pwaBanner.classList.add('show'), 3000);
-        }
-    });
-    
-    window.installPwa = function () {
-        if (deferredPrompt) {
-            deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(() => { deferredPrompt = null; document.getElementById('pwa-install-banner').classList.remove('show'); });
-        } else {
-            alert("Ouvrez le menu du navigateur (⋮) puis « Installer l'application ».");
-        }
-    };
-    window.dismissPwa = function () {
-        document.getElementById('pwa-install-banner').classList.remove('show');
-        localStorage.setItem('pwa_dismissed', Date.now());
-    };
-
-    // ==========================================
-    // 10. THEME (Mode Sombre)
+    // 9. THEME (Mode Sombre)
     // ==========================================
     function applyTheme() {
         const isDark = localStorage.getItem('admin_theme') === 'dark';
@@ -785,40 +731,34 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         localStorage.setItem('admin_theme', isDark ? 'light' : 'dark');
         applyTheme();
     }
-    
+
     document.addEventListener("turbo:load", applyTheme);
 
     // ==========================================
-    // 11. MODALE PLAT (Turbo Frame)
+    // 10. MODALE PLAT (Turbo Frame)
     // ==========================================
     document.addEventListener("turbo:frame-load", (e) => {
         if (e.target.id === "item-form-frame") {
             document.getElementById("item-modal").classList.add("active");
-            document.body.style.overflow = 'hidden'; 
+            document.body.style.overflow = 'hidden';
         }
     });
 
     function closeItemModal(e) {
         if (e && e.target !== e.currentTarget) return;
         document.getElementById("item-modal").classList.remove("active");
-        document.getElementById("item-form-frame").innerHTML = ""; 
-        document.body.style.overflow = ''; 
+        document.getElementById("item-form-frame").innerHTML = "";
+        document.body.style.overflow = '';
     }
     document.addEventListener("turbo:before-cache", () => {
         closeItemModal();
     });
 
     function triggerDeleteCategory(btn) {
-    const url = btn.getAttribute('data-delete-url');
-    const name = btn.getAttribute('data-delete-label') || 'cette catégorie';
-    openDeleteModal(url, 'Supprimer la catégorie « ' + name + ' » ?');
-}
-
-function openDeleteModal(url, message) {
-    document.getElementById('modal-message').textContent = message;
-    document.getElementById('modal-confirm-btn').href = url;
-    document.getElementById('delete-modal').classList.add('active');
-}
+        const url = btn.getAttribute('data-delete-url');
+        const name = btn.getAttribute('data-delete-label') || 'cette catégorie';
+        openDeleteModal(url, 'Supprimer la catégorie « ' + name + ' » ?');
+    }
 </script>
 </body>
 </html>

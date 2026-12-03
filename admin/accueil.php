@@ -20,18 +20,15 @@ if (!$resto) {
     exit;
 }
 
-// Calcul des jours restants
 $days_left = null;
 if (($resto['plan'] ?? '') !== 'lifetime' && !empty($resto['expires_at'])) {
     $days_left = (int)ceil((strtotime($resto['expires_at']) - time()) / 86400);
 }
 
-// Récupérer les 3 derniers jours de scans pour le résumé
 $stmtScans = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '3 days'");
 $stmtScans->execute([$resto_id]);
 $recent_scans = (int)$stmtScans->fetchColumn();
 
-// NOUVEAU : Compter le nombre de plats au total
 $stmtCountItems = $pdo->prepare("SELECT COUNT(*) FROM items i JOIN categories c ON i.category_id = c.id WHERE c.restaurant_id = ?");
 $stmtCountItems->execute([$resto_id]);
 $total_menu_items = $stmtCountItems->fetchColumn();
@@ -53,17 +50,16 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Accueil — <?= htmlspecialchars($resto['nom'] ?? '') ?></title>
-    
-    <!-- FAVICON AJOUTÉ ICI -->
+
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2410c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='2' ry='2'></rect><path d='M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01'></path></svg>">
-    
+
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
-    <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
+    <link rel="apple-touch-icon" href="icons/android-chrome-192x192.png">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
-    
+
     <style>
         .home-hero {
             display: flex;
@@ -77,9 +73,9 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             font-weight: 700;
             line-height: 1.2;
             margin: 0.2rem 0;
-            white-space: nowrap; /* Empêche le retour à la ligne */
+            white-space: nowrap;
         }
-        
+
         .info-bubble-trigger {
             display: inline-flex;
             align-items: center;
@@ -143,7 +139,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             padding: 0.25rem 0.4rem;
         }
 
-        /* NOUVEAU : Style de la barre d'abonnement */
         .subscription-bar-card {
             display: flex;
             align-items: center;
@@ -185,7 +180,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             transition: width 0.5s ease, background 0.3s ease;
         }
     </style>
-    <!-- Script anti-flash -->
     <script>
         if (localStorage.getItem('admin_theme') === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
@@ -200,10 +194,7 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             <h1><?= htmlspecialchars($resto['nom'] ?? '') ?></h1>
         </div>
         <div class="header-actions">
-            <!-- Le bouton 'Voir le menu' a été supprimé ici -->
-            <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
-                <!-- L'icône changera automatiquement via le JS -->
-            </button>
+            <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn"></button>
         </div>
     </header>
 
@@ -216,8 +207,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
     </nav>
 
     <main class="container">
-
-        <!-- Bloc principal épuré -->
         <section class="app-card">
             <div class="home-hero" style="margin-bottom: 1.25rem;">
                 <div>
@@ -230,7 +219,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
                 </button>
             </div>
 
-            <!-- Boutons avec icônes -->
             <div class="qr-actions-row">
                 <a href="admin.php" class="btn-primary" style="display:flex; align-items:center; justify-content:center; text-decoration:none; gap:0.5rem;">
                     <i class="fa-solid fa-utensils"></i> Gérer le menu
@@ -250,7 +238,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         </section>
 
-        <!-- Résumé rapide : 3 Cartes -->
         <section class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;" aria-label="Résumé rapide">
             <div class="kpi-card" style="padding: 1rem 0.5rem;">
                 <p class="kpi-label">Formule</p>
@@ -266,7 +253,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         </section>
 
-                <!-- ALERTES D'ABONNEMENT -->
         <?php if ($resto['subscription_status'] === 'pending_verification'): ?>
             <div class="alert-banner alert-info" style="margin-bottom: 0.75rem; border-radius: 0.75rem;">
                 <span>⏳ Paiement en vérification — votre menu est actif.</span>
@@ -281,7 +267,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         <?php endif; ?>
 
-        <!-- BARRE DE PROGRESSION (Celle avec la jauge) -->
         <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
             <?php
             $max_days = 30;
@@ -307,45 +292,104 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
         <?php endif; ?>
     </main>
 
+    <!-- BANNIÈRE PWA -->
+    <div id="pwa-install-banner" class="pwa-banner">
+        <div class="pwa-content">
+            <img src="icons/android-chrome-192x192.png" alt="FenneTech" class="pwa-icon">
+            <div>
+                <p class="pwa-title">Installer FenneTech</p>
+                <p class="pwa-text" id="pwa-install-text">Accès rapide depuis l'écran d'accueil.</p>
+            </div>
+        </div>
+        <div class="pwa-actions">
+            <button type="button" onclick="dismissPwa()" class="pwa-btn-later">Plus tard</button>
+            <button type="button" id="pwa-install-btn" onclick="installPwa()" class="pwa-btn-install">Installer</button>
+        </div>
+    </div>
+
     <script>
-        document.addEventListener("turbo:load", function () {
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js').catch(err => console.log(err));
+        let deferredPrompt = null;
+        let swRegistered = false;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const pwaBanner = document.getElementById('pwa-install-banner');
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+            if (pwaBanner && !isStandalone && !localStorage.getItem('pwa_dismissed')) {
+                pwaBanner.classList.add('show');
+            }
+        });
+
+        window.installPwa = function () {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(() => {
+                    deferredPrompt = null;
+                    const pwaBanner = document.getElementById('pwa-install-banner');
+                    if (pwaBanner) pwaBanner.classList.remove('show');
+                });
+            } else {
+                alert("Ouvrez le menu du navigateur (⋮) puis « Installer l'application ».");
+            }
+        };
+
+        window.dismissPwa = function () {
+            const pwaBanner = document.getElementById('pwa-install-banner');
+            if (pwaBanner) pwaBanner.classList.remove('show');
+            localStorage.setItem('pwa_dismissed', String(Date.now()));
+        };
+
+        function initAccueilPage() {
+            if ('serviceWorker' in navigator && !swRegistered) {
+                swRegistered = true;
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('ServiceWorker enregistré:', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('Échec PWA:', error);
+                    });
             }
 
-            // Gestion du Popover (Commande à table) - Correction pour Turbo
+            const pwaBanner = document.getElementById('pwa-install-banner');
+            if (pwaBanner) {
+                const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+                if (!isStandalone && !localStorage.getItem('pwa_dismissed') && deferredPrompt) {
+                    setTimeout(() => pwaBanner.classList.add('show'), 1000);
+                }
+            }
+
             const btn = document.getElementById('tableOrderBubbleBtn');
             const popover = document.getElementById('tableOrderPopover');
             const closeBtn = document.getElementById('closeTableOrderPopover');
 
-            if (btn && popover) {
-                const newBtn = btn.cloneNode(true);
-                btn.replaceWith(newBtn);
-
-                newBtn.addEventListener('click', function (e) {
+            if (btn && popover && !btn.dataset.bound) {
+                btn.dataset.bound = '1';
+                btn.addEventListener('click', function (e) {
                     e.preventDefault();
                     e.stopPropagation();
                     const isOpen = popover.classList.toggle('open');
-                    newBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 });
             }
 
-            if (closeBtn && popover && btn) {
+            if (closeBtn && popover && btn && !closeBtn.dataset.bound) {
+                closeBtn.dataset.bound = '1';
                 closeBtn.addEventListener('click', function (e) {
                     e.preventDefault();
                     popover.classList.remove('open');
-                    document.getElementById('tableOrderBubbleBtn').setAttribute('aria-expanded', 'false');
+                    btn.setAttribute('aria-expanded', 'false');
                 });
             }
-        });
 
-       // ==========================================
-        // GESTION DU MODE SOMBRE (Standardisée)
-        // ==========================================
+            applyTheme();
+        }
+
         function applyTheme() {
             const isDark = localStorage.getItem('admin_theme') === 'dark';
             const btn = document.getElementById('theme-toggle-btn');
-            
+
             if (isDark) {
                 document.documentElement.setAttribute('data-theme', 'dark');
                 if (btn) {
@@ -361,16 +405,12 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
 
         function toggleDarkMode() {
             const isDark = localStorage.getItem('admin_theme') === 'dark';
-            if (isDark) {
-                localStorage.setItem('admin_theme', 'light');
-            } else {
-                localStorage.setItem('admin_theme', 'dark');
-            }
+            localStorage.setItem('admin_theme', isDark ? 'light' : 'dark');
             applyTheme();
         }
 
-        document.addEventListener("DOMContentLoaded", applyTheme);
-        document.addEventListener("turbo:load", applyTheme);
+        document.addEventListener("DOMContentLoaded", initAccueilPage);
+        document.addEventListener("turbo:load", initAccueilPage);
     </script>
 </body>
 </html>
