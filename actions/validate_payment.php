@@ -87,13 +87,29 @@ if ($payment) {
     $stmtInfo->execute([$resto_id]);
     $info = $stmtInfo->fetch();
 
-    if ($info) {
-        $expiry_date_fr = ($info['plan'] === 'lifetime' || empty($info['expires_at'])) ? 'À vie' : date('d/m/Y', strtotime($info['expires_at']));
-        $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
-        $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
+if ($info) {
+    $expiry_date_fr = ($info['plan'] === 'lifetime' || empty($info['expires_at'])) ? 'À vie' : date('d/m/Y', strtotime($info['expires_at']));
+    $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
+    $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
 
-        sendPaymentConfirmedEmail($info['email'], $info['resto_nom'], $plan_affichage, $expiry_date_fr);
-    }
+    $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
+    $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
+    $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
+
+    $refManuelle = !empty($payment['reference']) ? $payment['reference'] : ('MAN-' . $payment_id);
+    $amountValue = $payment['montant'] ?? null;
+
+    sendPaymentConfirmedEmail(
+        $info['email'],
+        $info['resto_nom'],
+        $plan_affichage,
+        $expiry_date_fr,
+        $amountValue,
+        $refManuelle,
+        date('d/m/Y'),
+        $receiptUrl
+    );
+}
 }
 
 header('Location: ../super_admin.php');
