@@ -1,7 +1,7 @@
 <?php
 session_name('FENNEC_GERANT');
 session_start();
-require '../config/db.php';
+require '../../config/db.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $restaurant_id = (int)($_SESSION['restaurant_id'] ?? 0);
