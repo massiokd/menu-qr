@@ -457,9 +457,10 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
             <div class="app-card">
                 <div class="app-card-header">
                     <h2>Bienvenue sur FenneTech !</h2>
-                    <p>Voici comment gérer votre restaurant en 4 étapes simples.</p>
+                    <p>Voici comment gérer votre restaurant en quelques étapes simples.</p>
                 </div>
 
+                <!-- ÉTAPE 1 -->
                 <div class="guide-step">
                     <div class="guide-icon"><i class="fa-solid fa-utensils"></i></div>
                     <div>
@@ -468,6 +469,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     </div>
                 </div>
 
+                <!-- ÉTAPE 2 -->
                 <div class="guide-step">
                     <div class="guide-icon"><i class="fa-solid fa-palette"></i></div>
                     <div>
@@ -476,6 +478,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     </div>
                 </div>
 
+                <!-- ÉTAPE 3 -->
                 <div class="guide-step">
                     <div class="guide-icon"><i class="fa-solid fa-qrcode"></i></div>
                     <div>
@@ -484,11 +487,56 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     </div>
                 </div>
 
+                <!-- ÉTAPE 4 -->
                 <div class="guide-step">
                     <div class="guide-icon"><i class="fa-solid fa-chart-line"></i></div>
                     <div>
                         <h3>4. Suivre vos performances</h3>
                         <p>Allez dans l'onglet <strong>Statistiques</strong> pour voir combien de personnes ont scanné votre menu aujourd'hui et cette semaine.</p>
+                    </div>
+                </div>
+
+                <!-- ÉTAPE 5 : PAIEMENT -->
+                <div class="guide-step">
+                    <div class="guide-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa-solid fa-credit-card"></i></div>
+                    <div>
+                        <h3>5. Gérer votre abonnement</h3>
+                        <p>Rendez-vous dans l'onglet <strong>Abonnement</strong> pour renouveler votre formule. Deux options s'offrent à vous :</p>
+                        <ul style="margin-top: 0.5rem; margin-left: 1.2rem; font-size: 0.9rem; color: var(--text-gray); line-height: 1.6;">
+                            <li><strong>Carte CIB / Edahabia</strong> : Paiement en ligne sécurisé via Chargily. L'activation est <strong>immédiate</strong>.</li>
+                            <li><strong>CCP / BaridiMob</strong> : Effectuez un virement sur notre compte, puis uploadez la capture d'écran ou la photo du reçu. Un administrateur validera votre paiement manuellement.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ÉTAPE 6 : INSTALLATION PWA -->
+                <div class="guide-step">
+                    <div class="guide-icon" style="background: #f3e8ff; color: #7e22ce;"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                    <div>
+                        <h3>6. Installer l'application sur votre téléphone</h3>
+                        <p>Pour un accès rapide et une expérience plein écran, installez FenneTech sur votre écran d'accueil.</p>
+                        
+                        <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                            <!-- Android -->
+                            <div style="background: var(--surface-muted); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-light);">
+                                <strong style="font-size: 0.85rem; color: var(--text-dark); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.3rem;">
+                                    <i class="fa-brands fa-android" style="color: #3ddc84;"></i> Sur Android (Chrome)
+                                </strong>
+                                <span style="font-size: 0.82rem; color: var(--text-gray);">
+                                    Ouvrez ce site sur Chrome, cliquez sur les <strong>3 petits points</strong> en haut à droite, puis sélectionnez <strong>« Installer et créer un raccourci »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.
+                                </span>
+                            </div>
+
+                            <!-- iPhone -->
+                            <div style="background: var(--surface-muted); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-light);">
+                                <strong style="font-size: 0.85rem; color: var(--text-dark); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.3rem;">
+                                    <i class="fa-brands fa-apple" style="color: #555;"></i> Sur iPhone (Safari)
+                                </strong>
+                                <span style="font-size: 0.82rem; color: var(--text-gray);">
+                                    Ouvrez ce site dans <strong>Safari</strong>, appuyez sur le bouton <strong>Partager</strong> (le carré avec une flèche vers le haut), puis faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong>.
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 
