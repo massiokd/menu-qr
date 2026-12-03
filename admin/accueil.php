@@ -185,6 +185,15 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             document.documentElement.setAttribute('data-theme', 'dark');
         }
     </script>
+        <script>
+        // Capture de l'événement PWA le plus tôt possible
+        window.deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            window.deferredPrompt = e;
+        });
+    </script>
+</head>
 </head>
 <body data-turbo="true">
 
@@ -308,24 +317,13 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
     </div>
 
     <script>
-        let deferredPrompt = null;
         let swRegistered = false;
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            const pwaBanner = document.getElementById('pwa-install-banner');
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-            if (pwaBanner && !isStandalone && !localStorage.getItem('pwa_dismissed')) {
-                pwaBanner.classList.add('show');
-            }
-        });
-
         window.installPwa = function () {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then(() => {
-                    deferredPrompt = null;
+            if (window.deferredPrompt) {
+                window.deferredPrompt.prompt();
+                window.deferredPrompt.userChoice.then(() => {
+                    window.deferredPrompt = null;
                     const pwaBanner = document.getElementById('pwa-install-banner');
                     if (pwaBanner) pwaBanner.classList.remove('show');
                 });
@@ -355,7 +353,8 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             const pwaBanner = document.getElementById('pwa-install-banner');
             if (pwaBanner) {
                 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-                if (!isStandalone && !localStorage.getItem('pwa_dismissed') && deferredPrompt) {
+                // On vérifie si l'événement a déjà été capturé
+                if (!isStandalone && !localStorage.getItem('pwa_dismissed') && window.deferredPrompt) {
                     setTimeout(() => pwaBanner.classList.add('show'), 1000);
                 }
             }
