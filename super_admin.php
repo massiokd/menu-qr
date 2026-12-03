@@ -635,7 +635,7 @@ $suggestions = $stmtSugg->fetchAll();
                 </div>
             <?php endif; ?>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-8">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6 mb-8">
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Revenu Total</h3><div class="w-8 h-8 bg-green-100 text-green-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-wallet"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$total_rev, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">MRR (Mensuel)</h3><div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= number_format((float)$mrr, 0, ',', ' ') ?> <span class="text-lg text-gray-400">DZD</span></p></div>
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-gray-500 uppercase">Clients Actifs</h3><div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center"><i class="fa-solid fa-users"></i></div></div><p class="text-3xl font-extrabold text-gray-800"><?= (int)$active_clients ?></p></div>
@@ -647,16 +647,15 @@ $suggestions = $stmtSugg->fetchAll();
                             <i class="fa-solid fa-sack-dollar"></i>
                         </div>
                     </div>
-        </div>
-    </div>
-    <p class="text-2xl xl:text-3xl font-extrabold <?= $net_profit >= 0 ? 'text-emerald-700' : 'text-red-600' ?>">
-        <?= number_format($net_profit, 2, ',', ' ') ?> <span class="text-base font-bold text-gray-400">DZD</span>
-    </p>
-    <p class="text-[11px] text-gray-400 mt-2">
-        Après charges (<?= number_format($total_sales_tax_deducted + $total_fixed_charges_global, 0, ',', ' ') ?>) & commissions (<?= number_format($total_commissions_payout, 0, ',', ' ') ?>)
-    </p>
-</div>
+                    <p class="text-2xl xl:text-3xl font-extrabold <?= $net_profit >= 0 ? 'text-emerald-700' : 'text-red-600' ?>">
+                        <?= number_format($net_profit, 2, ',', ' ') ?> <span class="text-base font-bold text-gray-400">DZD</span>
+                    </p>
+                    <p class="text-[11px] text-gray-400 mt-2">
+                        Après charges (<?= number_format($total_sales_tax_deducted + $total_fixed_charges_global, 0, ',', ' ') ?>) & commissions (<?= number_format($total_commissions_payout, 0, ',', ' ') ?>)
+                    </p>
+                </div>
             </div>
+
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"><h3 class="text-lg font-bold text-gray-800 mb-4">Évolution des Revenus</h3><div class="h-64 w-full"><canvas id="revenueChart"></canvas></div></div>
