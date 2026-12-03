@@ -860,15 +860,11 @@ $suggestions = $stmtSugg->fetchAll();
                             <input type="text" name="reason" placeholder="Ex: Annulation / erreur de virement" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-rose-500 outline-none">
                         </div>
 
-                        <div class="flex flex-col gap-2">
-                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700">
-                                <input type="checkbox" name="suspend_resto" value="1" checked class="rounded border-gray-300 text-rose-600">
-                                Suspendre l'accès du restaurant
-                            </label>
-                            <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm transition">
-                                Valider le remboursement
-                            </button>
-                        </div>
+<div class="flex flex-col gap-2">
+    <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm transition">
+        Valider le remboursement
+    </button>
+</div>
                     </div>
                 </form>
             </div>

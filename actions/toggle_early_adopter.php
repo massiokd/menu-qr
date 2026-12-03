@@ -27,8 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        $stmt = $pdo->prepare("UPDATE restaurants SET is_early_adopter = ? WHERE id = ?");
-        $stmt->execute([$enable, $restoId]);
+        $stmt = $pdo->prepare("UPDATE restaurants SET is_early_adopter = :enabled WHERE id = :id");
+        $stmt->bindValue(':enabled', $enable, PDO::PARAM_BOOL);
+        $stmt->bindValue(':id', $restoId, PDO::PARAM_INT);
+        $stmt->execute();
     }
 }
 
