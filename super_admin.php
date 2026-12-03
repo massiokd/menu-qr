@@ -266,7 +266,8 @@ $stmtEligiblePay = $pdo->query("
            r.nom AS resto_nom, r.is_test
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
-    WHERE p.statut IN ('valide', 'rembourse')
+    WHERE p.statut = 'valide'
+      AND COALESCE(p.refunded_amount, 0) < p.montant
     ORDER BY p.created_at DESC
     LIMIT 200
 ");
@@ -373,7 +374,7 @@ $payments = $pdo->query("
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
     ORDER BY p.created_at DESC
-    LIMIT 50
+    LIMIT 20
 ")->fetchAll();
 $all_restos_for_select = $pdo->query("SELECT id, nom FROM restaurants ORDER BY nom ASC")->fetchAll();
 // --- LISTE DES APPORTEURS D'AFFAIRES ---
@@ -698,84 +699,94 @@ $suggestions = $stmtSugg->fetchAll();
         </div>
 
         <!-- TAB: PAYMENTS -->
-        <div id="tab-payments" class="p-4 md:p-8 hidden">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                <h2 class="text-xl font-bold text-gray-800">Historique des Paiements</h2>
-                <div class="flex gap-2 w-full md:w-auto">
-                    <button type="button" onclick="openModal('manual-payment-modal')" class="flex-1 md:flex-none justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-md flex items-center gap-2"><i class="fa-solid fa-plus"></i> Ajouter (Cash)</button>
-                    <a href="actions/export_csv.php?type=payments" class="flex-1 md:flex-none justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-sm flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Exporter</a>
-                </div>
-            </div>
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
-<div class="overflow-x-auto w-full rounded-2xl">
-    <table class="w-full text-left border-collapse min-w-[900px]">
-        <thead>
-            <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
-                <th class="p-4 font-bold rounded-tl-2xl">Date</th>
-                <th class="p-4 font-bold">Restaurant</th>
-                <th class="p-4 font-bold">Référence</th>
-                <th class="p-4 font-bold">Mode</th>
-                <th class="p-4 font-bold">Plan</th>
-                <th class="p-4 font-bold">Montant</th>
-                <th class="p-4 font-bold">Statut</th>
-                <th class="p-4 font-bold">Reçu</th>
-                <th class="p-4 font-bold text-right rounded-tr-2xl">Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php foreach ($payments as $p):
-                $datePart = !empty($p['created_at']) ? date('Ymd', strtotime($p['created_at'])) : date('Ymd');
-                $refDisplay = !empty($p['reference'])
-                    ? $p['reference']
-                    : ('FNT-' . $datePart . '-' . str_pad((string)$p['id'], 5, '0', STR_PAD_LEFT));
-                $isChargily = (($p['payment_method'] ?? '') === 'chargily');
-            ?>
-            <tr class="border-b border-gray-50 hover:bg-gray-50">
-                <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= date('d/m/Y H:i', strtotime($p['created_at'])) ?></td>
-                <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($p['resto_nom']) ?></td>
-                <td class="p-4 text-xs font-mono font-semibold text-gray-700 whitespace-nowrap"><?= htmlspecialchars($refDisplay) ?></td>
-                <td class="p-4 whitespace-nowrap">
-                    <?php if ($isChargily): ?>
-                        <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-xs font-bold">E-Paiement</span>
-                    <?php else: ?>
-                        <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs font-bold">Manuel</span>
-                    <?php endif; ?>
-                </td>
-                <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($plans_fr[$p['plan']] ?? $p['plan']) ?></td>
-                <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$p['montant'], 0, ',', ' ') ?> DZD</td>
-                <td class="p-4">
-                    <?php if ($p['statut'] === 'valide'): ?>
-                        <span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Validé</span>
-                    <?php elseif ($p['statut'] === 'refuse'): ?>
-                        <span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Refusé</span>
-                    <?php elseif ($p['statut'] === 'rembourse'): ?>
-                        <span class="bg-rose-100 text-rose-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Remboursé</span>
-                    <?php else: ?>
-                        <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">En attente</span>
-                    <?php endif; ?>
-                </td>
-                <td class="p-4">
-                    <?php if (!empty($p['receipt_url'])): ?>
-                        <a href="<?= htmlspecialchars($p['receipt_url']) ?>" target="_blank" class="text-blue-500 hover:underline text-sm whitespace-nowrap"><i class="fa-solid fa-file-invoice"></i> Voir</a>
-                    <?php endif; ?>
-                </td>
-                <td class="p-4 text-right whitespace-nowrap">
-                    <?php if ($p['statut'] === 'en_attente'): ?>
-                        <?php if ($isChargily): ?>
-                            <span class="text-xs text-gray-500 italic">Auto (Chargily)</span>
-                        <?php else: ?>
-                            <a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a>
-                            <button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button>
-                        <?php endif; ?>
-                    <?php endif; ?>
-                </td>
-            </tr>
-            <?php endforeach; ?>
-        </tbody>
-    </table>
-</div>
-            </div>
+<div id="tab-payments" class="p-4 md:p-8 hidden">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800">Historique des Paiements</h2>
+            <p class="text-xs text-gray-500 mt-0.5">Affichage des 20 derniers paiements (filtrage instantané sur la liste chargée)</p>
         </div>
+        <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+            <div class="relative flex-1 sm:w-72">
+                <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                <input type="text" id="paymentSearchInput" oninput="filterPaymentsTable(this.value)" placeholder="Réf, restaurant, plan, montant..." class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+            </div>
+            <button type="button" onclick="openModal('manual-payment-modal')" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Ajouter (Cash)</button>
+            <a href="actions/export_csv.php?type=payments" class="justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold shadow-sm flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-file-excel"></i> Exporter</a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
+        <div class="overflow-x-auto w-full rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[900px]">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                        <th class="p-4 font-bold rounded-tl-2xl">Date</th>
+                        <th class="p-4 font-bold">Restaurant</th>
+                        <th class="p-4 font-bold">Référence</th>
+                        <th class="p-4 font-bold">Mode</th>
+                        <th class="p-4 font-bold">Plan</th>
+                        <th class="p-4 font-bold">Montant</th>
+                        <th class="p-4 font-bold">Statut</th>
+                        <th class="p-4 font-bold">Reçu</th>
+                        <th class="p-4 font-bold text-right rounded-tr-2xl">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="payments-tbody">
+                    <?php foreach ($payments as $p):
+                        $datePart = !empty($p['created_at']) ? date('Ymd', strtotime($p['created_at'])) : date('Ymd');
+                        $refDisplay = !empty($p['reference'])
+                            ? $p['reference']
+                            : ('FNT-' . $datePart . '-' . str_pad((string)$p['id'], 5, '0', STR_PAD_LEFT));
+                        $isChargily = (($p['payment_method'] ?? '') === 'chargily');
+                        $planLabel  = $plans_fr[$p['plan']] ?? $p['plan'];
+                        $searchText = mb_strtolower($refDisplay . ' ' . $p['resto_nom'] . ' ' . $planLabel . ' ' . $p['plan'] . ' ' . $p['montant'] . ' ' . $p['statut'] . ' ' . ($p['chargily_checkout_id'] ?? ''), 'UTF-8');
+                    ?>
+                    <tr class="payment-row border-b border-gray-50 hover:bg-gray-50" data-search="<?= htmlspecialchars($searchText) ?>">
+                        <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= date('d/m/Y H:i', strtotime($p['created_at'])) ?></td>
+                        <td class="p-4 font-bold text-gray-800"><?= htmlspecialchars($p['resto_nom']) ?></td>
+                        <td class="p-4 text-xs font-mono font-semibold text-gray-700 whitespace-nowrap"><?= htmlspecialchars($refDisplay) ?></td>
+                        <td class="p-4 whitespace-nowrap">
+                            <?php if ($isChargily): ?>
+                                <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-xs font-bold">E-Paiement</span>
+                            <?php else: ?>
+                                <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs font-bold">Manuel</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="p-4 text-sm uppercase font-bold text-gray-500"><?= htmlspecialchars($planLabel) ?></td>
+                        <td class="p-4 font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$p['montant'], 0, ',', ' ') ?> DZD</td>
+                        <td class="p-4">
+                            <?php if ($p['statut'] === 'valide'): ?>
+                                <span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Validé</span>
+                            <?php elseif ($p['statut'] === 'refuse'): ?>
+                                <span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Refusé</span>
+                            <?php elseif ($p['statut'] === 'rembourse'): ?>
+                                <span class="bg-rose-100 text-rose-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">Remboursé</span>
+                            <?php else: ?>
+                                <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">En attente</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="p-4">
+                            <?php if (!empty($p['receipt_url'])): ?>
+                                <a href="<?= htmlspecialchars($p['receipt_url']) ?>" target="_blank" class="text-blue-500 hover:underline text-sm whitespace-nowrap"><i class="fa-solid fa-file-invoice"></i> Voir</a>
+                            <?php endif; ?>
+                        </td>
+                        <td class="p-4 text-right whitespace-nowrap">
+                            <?php if ($p['statut'] === 'en_attente'): ?>
+                                <?php if ($isChargily): ?>
+                                    <span class="text-xs text-gray-500 italic">Auto (Chargily)</span>
+                                <?php else: ?>
+                                    <a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a>
+                                    <button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 
 <!-- TAB: REFUNDS -->
         <div id="tab-refunds" class="p-4 md:p-8 hidden">
@@ -1641,6 +1652,31 @@ function filterRefundPayments() {
                 }
             }
         }
+        function filterPaymentsTable(query) {
+    const q = (query || '').trim().toLowerCase();
+    const rows = document.querySelectorAll('#payments-tbody tr.payment-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const blob = (row.getAttribute('data-search') || '').toLowerCase();
+        const show = q === '' || blob.includes(q);
+        row.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+    });
+
+    let emptyRow = document.getElementById('payments-empty-filter');
+    if (visibleCount === 0) {
+        if (!emptyRow) {
+            emptyRow = document.createElement('tr');
+            emptyRow.id = 'payments-empty-filter';
+            emptyRow.innerHTML = '<td colspan="9" class="text-center py-6 text-gray-500">Aucun paiement correspondant.</td>';
+            document.getElementById('payments-tbody').appendChild(emptyRow);
+        }
+        emptyRow.style.display = '';
+    } else if (emptyRow) {
+        emptyRow.style.display = 'none';
+    }
+}
     </script>
 
 </body>
