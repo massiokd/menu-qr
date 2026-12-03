@@ -232,7 +232,11 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     max-height: 0;
     opacity: 0;
     transform: translateY(-15px); 
-    overflow: hidden;
+    
+    /* MODIFIÉ ICI : On autorise le scroll horizontal mais on cache le vertical */
+    overflow-x: auto; 
+    overflow-y: hidden;
+    
     pointer-events: none;
     
     /* Animation fluide */
@@ -240,6 +244,15 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     
     max-width: 32rem;
     margin: 0 auto;
+    scrollbar-width: none; /* Cache la barre de défilement sur Firefox */
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* Cache la scrollbar sur Chrome/Safari */
+.scrolled-category-tabs-wrapper::-webkit-scrollbar { 
+    display: none; 
 }
 
 .scrolled-category-tabs {
