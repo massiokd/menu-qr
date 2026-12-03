@@ -187,7 +187,7 @@ function sendPaymentConfirmedEmail(
 
     $receiptBox = "
         <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:18px; margin:20px 0; font-size:14px; color:#1c1917;'>
-            <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>REÇU DE PAIEMENT PROFESSIONNEL</div>
+            <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>REÇU DE PAIEMENT</div>
             <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech — NIF : <strong>{$nif}</strong></p>
             <p style='margin:4px 0;'><strong>Client / Établissement :</strong> {$safeResto}</p>
             <p style='margin:4px 0;'><strong>Date du paiement :</strong> {$dateStr}</p>

@@ -72,7 +72,7 @@ $ref = $payment['reference'] ?: ('PAY-' . $payment['id']);
     <div class="receipt">
         <div class="top">
             <div>
-                <<div class="brand-wrap">
+                <div class="brand-wrap">
     <img src="https://menu.fennetech.com/assets/images/FenneTechLogo.png" alt="FenneTech" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
     <div class="brand" style="display:none;">FenneTech</div>
 </div>

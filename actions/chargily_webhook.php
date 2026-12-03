@@ -67,26 +67,27 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
         $stmtInfo->execute([$resto_id]);
         $info = $stmtInfo->fetch();
 
-if ($info) {
-    $expiry_date_fr = ($info['plan'] === 'lifetime' || empty($info['expires_at'])) ? 'À vie' : date('d/m/Y', strtotime($info['expires_at']));
-    $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
-    $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
+        if ($info) {
+            $expiry_date_fr = ($info['plan'] === 'lifetime' || empty($info['expires_at'])) ? 'À vie' : date('d/m/Y', strtotime($info['expires_at']));
+            $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
+            $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
 
-    $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
-    $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
-    $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
+            $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
+            $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
+            $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
 
-    sendPaymentConfirmedEmail(
-        $info['email'],
-        $info['resto_nom'],
-        $plan_affichage,
-        $expiry_date_fr,
-        $payment['montant'] ?? null,
-        $checkoutId,
-        date('d/m/Y'),
-        $receiptUrl
-    );
-}
+            sendPaymentConfirmedEmail(
+                $info['email'],
+                $info['resto_nom'],
+                $plan_affichage,
+                $expiry_date_fr,
+                $payment['montant'] ?? null,
+                $checkoutId,
+                date('d/m/Y'),
+                $receiptUrl
+            );
+        }
+    }
 } elseif ($eventType === 'checkout.failed' && !empty($checkout['id'])) {
     $pdo = getDB();
     $stmt = $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = 'Paiement CIB/Edahabia échoué ou annulé.' WHERE chargily_checkout_id = ? AND statut = 'en_attente'");
