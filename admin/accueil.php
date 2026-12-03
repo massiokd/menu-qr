@@ -1,6 +1,5 @@
 <?php
-session_name('FENNEC_GERANT');
-session_start();
+startSession('FENNEC_GERANT');
 require '../config/db.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {

@@ -4,14 +4,6 @@ require 'config/db.php';
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'secure'   => $isHttps,
-    'httponly' => true,
-    'samesite' => 'Lax',
-]);
-
 $error = '';
 $showSecondCodeForm = false;
 
@@ -20,8 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Cas A : retour vers l'écran normal de connexion
     if (isset($_POST['cancel_second_code'])) {
-        session_name('FENNEC_ADMIN');
-        session_start();
+startSession('FENNEC_ADMIN');
         unset($_SESSION['pending_super_admin_id'], $_SESSION['super_admin_2fa_verified']);
         session_write_close();
     }
@@ -29,8 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (isset($_POST['second_code'])) {
         $codeSaisi = trim((string)($_POST['second_code'] ?? ''));
 
-        session_name('FENNEC_ADMIN');
-        session_start();
+startSession('FENNEC_ADMIN');
         $pendingId = (int)($_SESSION['pending_super_admin_id'] ?? 0);
 
         if ($pendingId > 0) {
@@ -102,8 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmtReset->execute([$user['id']]);
 
                 if ($user['role'] === 'super_admin') {
-                    session_name('FENNEC_ADMIN');
-                    session_start();
+startSession('FENNEC_ADMIN');
                     session_regenerate_id(true);
                     $_SESSION['pending_super_admin_id'] = (int)$user['id'];
                     $_SESSION['super_admin_2fa_verified'] = false;
@@ -111,8 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $showSecondCodeForm = true;
                 } else {
-                    session_name('FENNEC_GERANT');
-                    session_start();
+startSession('FENNEC_GERANT');
                     session_regenerate_id(true);
                     $_SESSION['user_id'] = $user['id'];
                     $_SESSION['restaurant_id'] = $user['restaurant_id'];
@@ -141,8 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 } else {
     // Redirection uniquement lors d'un accès GET
-    session_name('FENNEC_ADMIN');
-    session_start();
+startSession('FENNEC_ADMIN');
     if (
         !empty($_SESSION['user_id'])
         && ($_SESSION['role'] ?? '') === 'super_admin'
@@ -154,8 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     session_write_close();
 
-    session_name('FENNEC_GERANT');
-    session_start();
+startSession('FENNEC_GERANT');
     if (!empty($_SESSION['user_id']) && ($_SESSION['role'] ?? '') !== 'super_admin') {
         session_write_close();
         header('Location: admin/accueil.php');
