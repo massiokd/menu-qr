@@ -543,53 +543,6 @@ $suggestions = $stmtSugg->fetchAll();
 
 
 <!-- TAB: DASHBOARD -->
- <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8">
-    <h3 class="text-lg font-bold text-gray-800 mb-1">
-        <i class="fa-solid fa-bullhorn text-orange-500 mr-2"></i> Envoyer une notification aux gérants
-    </h3>
-    <p class="text-xs text-gray-500 mb-4">
-        S'affiche sur l'accueil du gérant jusqu'à ce qu'il clique sur « Compris / Ne plus afficher » (propre à chaque compte).
-    </p>
-
-    <form action="actions/send_admin_notification.php" method="POST" class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Titre</label>
-                <input type="text" name="title" required maxlength="150" placeholder="Ex: Nouvelle mise à jour du menu"
-                       class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-orange-500 outline-none">
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Type</label>
-                <select name="notif_type" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-gray-50 focus:border-orange-500 outline-none">
-                    <option value="info">Info (Bleu)</option>
-                    <option value="success">Nouveauté / Succès (Vert)</option>
-                    <option value="warning">Important / Avertissement (Orange)</option>
-                </select>
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Destinataire</label>
-                <select name="target_restaurant_id" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-gray-50 focus:border-orange-500 outline-none">
-                    <option value="">Tous les gérants</option>
-                    <?php foreach ($all_restos_for_select as $ar): ?>
-                        <option value="<?= (int)$ar['id'] ?>"><?= htmlspecialchars($ar['nom']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </div>
-
-        <div>
-            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Message</label>
-            <textarea name="message" required rows="3" placeholder="Écris ton message pour l'accueil des gérants..."
-                      class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:border-orange-500 outline-none"></textarea>
-        </div>
-
-        <button type="submit" class="bg-orange-600 hover:bg-orange-700 text-white font-bold px-5 py-2.5 rounded-lg text-sm transition">
-            <i class="fa-solid fa-paper-plane mr-1"></i> Publier la notification
-        </button>
-    </form>
-</div>
         <div id="tab-dashboard" class="p-4 md:p-8">
             <form method="GET" action="super_admin.php" id="dashboard-filters-form" class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 mb-6">
                 <input type="hidden" name="comm_month" value="<?= htmlspecialchars($selected_month) ?>">
@@ -1281,113 +1234,28 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
 </div>
         </div>
 
-       <!-- TAB: SUGGESTIONS -->
+        <!-- TAB: SUGGESTIONS -->
         <div id="tab-suggestions" class="p-4 md:p-8 hidden">
-            <?php
-            $sugg_total   = count($suggestions);
-            $sugg_pending = count(array_filter($suggestions, fn($item) => ($item['statut'] ?? '') === 'en_attente'));
-            ?>
-
-            <!-- En-tête + compteurs -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-                <div>
-                    <h2 class="text-xl font-bold text-gray-800">Boîte à idées des restaurateurs</h2>
-                    <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Retours et demandes d'amélioration envoyés depuis l'espace gérant.</p>
-                </div>
-                <div class="flex items-center gap-2 self-start sm:self-auto">
-                    <span class="bg-white border border-gray-200 text-gray-700 text-xs font-bold px-3 py-1.5 rounded-full shadow-2xs">
-                        Total : <?= $sugg_total ?>
-                    </span>
-                    <span class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1.5 rounded-full">
-                        En attente : <?= $sugg_pending ?>
-                    </span>
-                </div>
-            </div>
-
-            <!-- Recherche & filtres rapides -->
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 mb-6 flex flex-col md:flex-row gap-3">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                    <input type="text"
-                           id="suggestionSearchInput"
-                           oninput="filterSuggestions()"
-                           placeholder="Rechercher un restaurant ou un mot-clé..."
-                           class="w-full border border-gray-300 rounded-xl pl-10 pr-4 py-2.5 text-sm bg-gray-50 focus:bg-white focus:border-orange-500 outline-none transition">
-                </div>
-
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="suggestion-status-filters">
-                    <button type="button" data-status="all" onclick="setSuggestionStatus('all', this)"
-                            class="sugg-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-orange-600 text-white whitespace-nowrap transition">
-                        Toutes
-                    </button>
-                    <button type="button" data-status="en_attente" onclick="setSuggestionStatus('en_attente', this)"
-                            class="sugg-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 whitespace-nowrap transition">
-                        En attente
-                    </button>
-                    <button type="button" data-status="traite" onclick="setSuggestionStatus('traite', this)"
-                            class="sugg-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 whitespace-nowrap transition">
-                        Traitées
-                    </button>
-                </div>
-            </div>
-
-            <!-- Liste des suggestions -->
-            <?php if (empty($suggestions)): ?>
-                <div class="bg-white rounded-2xl p-10 shadow-sm border border-dashed border-gray-200 text-center">
-                    <div class="w-12 h-12 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3 text-xl">
-                        <i class="fa-regular fa-lightbulb"></i>
-                    </div>
-                    <h3 class="text-base font-bold text-gray-800 mb-1">Aucune suggestion pour le moment</h3>
-                    <p class="text-xs sm:text-sm text-gray-500">Les idées proposées par les restaurateurs apparaîtront ici automatiquement.</p>
-                </div>
-            <?php else: ?>
-                <div id="suggestions-list" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                    <?php foreach ($suggestions as $s):
-                        $st = strtolower((string)($s['statut'] ?? 'en_attente'));
-                        $isDone = in_array($st, ['traite', 'traité', 'lu', 'resolu', 'résolu', 'fait'], true);
-                        $badgeClass = $isDone
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-800';
-                        $badgeLabel = $s['statut'] ?? 'en_attente';
-                        $searchBlob = mb_strtolower(($s['resto_nom'] ?? '') . ' ' . ($s['message'] ?? '') . ' ' . $badgeLabel, 'UTF-8');
-                    ?>
-                        <article class="suggestion-card bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:border-orange-200 transition flex flex-col justify-between gap-4"
-                                 data-status="<?= $isDone ? 'traite' : 'en_attente' ?>"
-                                 data-search="<?= htmlspecialchars($searchBlob) ?>">
+            <h2 class="text-xl font-bold text-gray-800 mb-6">Boîte à idées des restaurateurs</h2>
+            <div class="grid gap-4">
+                <?php if (empty($suggestions)): ?>
+                    <p class="text-gray-500">Aucune suggestion pour le moment.</p>
+                <?php endif; ?>
+                <?php foreach ($suggestions as $s): ?>
+                    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-2">
                             <div>
-                                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 font-bold text-sm">
-                                            <i class="fa-solid fa-store"></i>
-                                        </div>
-                                        <div class="min-w-0">
-                                            <h3 class="font-bold text-gray-800 text-sm sm:text-base truncate">
-                                                <?= htmlspecialchars($s['resto_nom']) ?>
-                                            </h3>
-                                            <p class="text-xs text-gray-400">
-                                                <i class="fa-regular fa-clock mr-1"></i><?= date('d/m/Y à H:i', strtotime($s['created_at'])) ?>
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <span class="<?= $badgeClass ?> px-2.5 py-1 rounded-full text-[11px] font-bold uppercase shrink-0">
-                                        <?= htmlspecialchars($badgeLabel) ?>
-                                    </span>
-                                </div>
-
-                                <p class="text-gray-700 whitespace-pre-line text-sm leading-relaxed mt-3.5 break-words">
-                                    <?= htmlspecialchars($s['message']) ?>
-                                </p>
+                                <span class="font-bold text-gray-800"><?= htmlspecialchars($s['resto_nom']) ?></span>
+                                <span class="text-xs text-gray-500 ml-2"><?= date('d/m/Y à H:i', strtotime($s['created_at'])) ?></span>
                             </div>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-
-                <div id="suggestions-empty-filter" class="hidden bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center text-sm text-gray-500 mt-4">
-                    Aucune suggestion ne correspond à votre recherche ou à ce filtre.
-                </div>
-            <?php endif; ?>
+                            <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded text-xs font-bold uppercase"><?= htmlspecialchars($s['statut']) ?></span>
+                        </div>
+                        <p class="text-gray-700 whitespace-pre-line text-sm mt-3"><?= htmlspecialchars($s['message']) ?></p>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         </div>
+    </main>
 
     <!-- MODALES -->
     <div id="add-resto-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
@@ -1990,43 +1858,6 @@ function toggleCustomDates(val) {
         row.classList.add('hidden');
     }
 }
-let activeSuggestionStatus = 'all';
-
-        function setSuggestionStatus(status, btn) {
-            activeSuggestionStatus = status;
-            document.querySelectorAll('.sugg-filter-btn').forEach(b => {
-                b.classList.remove('bg-orange-600', 'text-white');
-                b.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
-            });
-            if (btn) {
-                btn.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
-                btn.classList.add('bg-orange-600', 'text-white');
-            }
-            filterSuggestions();
-        }
-
-        function filterSuggestions() {
-            const input = document.getElementById('suggestionSearchInput');
-            const q = (input ? input.value : '').trim().toLowerCase();
-            const cards = document.querySelectorAll('#suggestions-list .suggestion-card');
-            const emptyBox = document.getElementById('suggestions-empty-filter');
-            let visible = 0;
-
-            cards.forEach(card => {
-                const status = card.getAttribute('data-status') || 'en_attente';
-                const blob = (card.getAttribute('data-search') || '').toLowerCase();
-                const matchStatus = activeSuggestionStatus === 'all' || status === activeSuggestionStatus;
-                const matchQuery = q === '' || blob.includes(q);
-                const show = matchStatus && matchQuery;
-
-                card.style.display = show ? '' : 'none';
-                if (show) visible++;
-            });
-
-            if (emptyBox) {
-                emptyBox.classList.toggle('hidden', visible > 0);
-            }
-        }
     </script>
 
 </body>

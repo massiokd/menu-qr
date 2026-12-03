@@ -1,7 +1,7 @@
 <?php
+session_name('FENNEC_GERANT');
+session_start();
 require '../config/db.php';
-startSession('FENNEC_GERANT');
-
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
     header('Location: ../login.php');
@@ -19,21 +19,6 @@ if (!$resto) {
     header('Location: ../logout.php');
     exit;
 }
-
-$stmtNotifs = $pdo->prepare("
-    SELECT n.id, n.title, n.message, n.notif_type, n.created_at
-    FROM admin_notifications n
-    WHERE (n.target_restaurant_id IS NULL OR n.target_restaurant_id = :resto_id)
-      AND NOT EXISTS (
-          SELECT 1
-          FROM admin_notification_reads r
-          WHERE r.notification_id = n.id
-            AND r.restaurant_id = :resto_id
-      )
-    ORDER BY n.created_at DESC
-");
-$stmtNotifs->execute([':resto_id' => (int)$resto_id]);
-$unread_notifications = $stmtNotifs->fetchAll();
 
 $days_left = null;
 if (($resto['plan'] ?? '') !== 'lifetime' && !empty($resto['expires_at'])) {
@@ -253,35 +238,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             </div>
         </section>
 
-        <?php if (!empty($unread_notifications)): ?>
-            <section id="admin-notifications-section" aria-label="Notifications" style="display:flex; flex-direction:column; gap:0.65rem; margin-bottom:1rem;">
-                <?php foreach ($unread_notifications as $n):
-                    $palette = [
-                        'success' => ['bg' => '#ecfdf5', 'border' => '#10b981', 'text' => '#065f46'],
-                        'warning' => ['bg' => '#fffbeb', 'border' => '#f59e0b', 'text' => '#92400e'],
-                        'info'    => ['bg' => '#eff6ff', 'border' => '#3b82f6', 'text' => '#1e40af'],
-                    ];
-                    $colors = $palette[$n['notif_type'] ?? 'info'] ?? $palette['info'];
-                ?>
-                    <div id="notif-card-<?= (int)$n['id'] ?>"
-                         style="background:<?= $colors['bg'] ?>; border-left:4px solid <?= $colors['border'] ?>; color:<?= $colors['text'] ?>; padding:0.9rem 1rem; border-radius:0.85rem; display:flex; align-items:flex-start; justify-content:space-between; gap:0.75rem; box-shadow:var(--shadow-sm);">
-                        <div style="min-width:0; flex:1;">
-                            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                                <strong style="font-size:0.92rem;"><?= htmlspecialchars($n['title'] ?? '') ?></strong>
-                                <span style="font-size:0.72rem; opacity:0.75;"><?= !empty($n['created_at']) ? date('d/m/Y H:i', strtotime($n['created_at'])) : '' ?></span>
-                            </div>
-                            <p style="font-size:0.84rem; margin-top:0.25rem; white-space:pre-line; word-break:break-word;"><?= htmlspecialchars($n['message'] ?? '') ?></p>
-                        </div>
-                        <button type="button"
-                                onclick="dismissAdminNotification(<?= (int)$n['id'] ?>)"
-                                style="background:#ffffff; color:#1f2937; border:1px solid rgba(0,0,0,0.12); border-radius:0.55rem; padding:0.4rem 0.7rem; font-size:0.75rem; font-weight:700; cursor:pointer; flex-shrink:0;">
-                            <i class="fa-solid fa-check"></i> Vu
-                        </button>
-                    </div>
-                <?php endforeach; ?>
-            </section>
-        <?php endif; ?>
-
         <section class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;" aria-label="Résumé rapide">
             <div class="kpi-card" style="padding: 1rem 0.5rem;">
                 <p class="kpi-label">Formule</p>
@@ -382,31 +338,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
             const pwaBanner = document.getElementById('pwa-install-banner');
             if (pwaBanner) pwaBanner.classList.remove('show');
             localStorage.setItem('pwa_dismissed', String(Date.now()));
-        };
-
-        window.dismissAdminNotification = async function (notifId) {
-            const card = document.getElementById('notif-card-' + notifId);
-            if (card) card.style.opacity = '0.45';
-
-            const formData = new FormData();
-            formData.append('notification_id', notifId);
-
-            try {
-                const res = await fetch('../actions/mark_notification_read.php', {
-                    method: 'POST',
-                    body: formData
-                });
-                const data = await res.json();
-                if (res.ok && data.ok && card) {
-                    const section = document.getElementById('admin-notifications-section');
-                    card.remove();
-                    if (section && section.children.length === 0) section.remove();
-                } else if (card) {
-                    card.style.opacity = '1';
-                }
-            } catch (err) {
-                if (card) card.style.opacity = '1';
-            }
         };
 
         function initAccueilPage() {

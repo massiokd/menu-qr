@@ -30,20 +30,3 @@ function getDB() {
 
 // 👇 La clé doit être ICI, en dehors de la fonction 👇
 define('IMGBB_API_KEY', 'b8778d75e2c085fbf336a8f1e0c4e7cb'); 
-function startSession(string $name): void {
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
-    }
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-
-    session_name($name);
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path'     => '/',
-        'secure'   => $isHttps,
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    session_start();
-}
