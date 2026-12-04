@@ -30,25 +30,10 @@ $categories = $stmtCat->fetchAll();
 $stmtPre = $pdo->query("SELECT * FROM predefined_categories WHERE is_active = true ORDER BY group_key, ordre");
 $predefined_all = $stmtPre->fetchAll();
 
-$groups_order = ['traditionnel','grillade','fastfood','cafeteria','boisson','patisserie','dessert','salade','petit_dej','poisson','menu'];
-$groups_labels = [
-    'traditionnel' => ['label' => 'Traditionnel', 'emoji' => '🍲'],
-    'grillade'     => ['label' => 'Grillades', 'emoji' => '🔥'],
-    'fastfood'     => ['label' => 'Fast-food', 'emoji' => '🍔'],
-    'cafeteria'    => ['label' => 'Cafétéria', 'emoji' => '☕'],
-    'boisson'      => ['label' => 'Boissons', 'emoji' => '🥤'],
-    'patisserie'   => ['label' => 'Pâtisserie', 'emoji' => '🍰'],
-    'dessert'      => ['label' => 'Desserts', 'emoji' => '🍦'],
-    'salade'       => ['label' => 'Salades & Entrées', 'emoji' => '🥗'],
-    'petit_dej'    => ['label' => 'Petit-déjeuner', 'emoji' => '🍳'],
-    'poisson'      => ['label' => 'Poissons', 'emoji' => '🐟'],
-    'menu'         => ['label' => 'Menus & Formules', 'emoji' => '🍱'],
-];
-
-$predefined_grouped = [];
-foreach ($predefined_all as $pcat) {
-    $predefined_grouped[$pcat['group_key']][] = $pcat;
-}
+// Tri global par ordre (déjà trié en SQL, mais on sécurise en PHP)
+usort($predefined_all, function($a, $b) {
+    return (int)$a['ordre'] <=> (int)$b['ordre'];
+});
 
 $stmtAllItems = $pdo->prepare("
     SELECT items.*, categories.id as cat_id
@@ -325,45 +310,36 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 <input type="text" id="pickerSearchInput" placeholder="Rechercher (Burgers, Couscous, Café...)" oninput="filterPredefined(this.value)" autocomplete="off">
             </div>
 
-            <div class="picker-groups" id="pickerGroups">
-                <?php foreach ($groups_order as $gk): 
-                    if (empty($predefined_grouped[$gk])) continue;
-                    $gi = $groups_labels[$gk];
-                ?>
-                    <div class="picker-group">
-                        <div class="picker-group-header"><?= $gi['emoji'] ?> <?= $gi['label'] ?></div>
-                        <div class="picker-grid">
-                            <?php foreach ($predefined_grouped[$gk] as $pcat): 
-                                $search_str = mb_strtolower($pcat['nom_fr'] . ' ' . $pcat['nom_ar'] . ' ' . $pcat['nom_en'], 'UTF-8');
-                            ?>
-                                <button type="button" class="picker-card"
-                                        data-search="<?= htmlspecialchars($search_str) ?>"
-                                        data-slug="<?= htmlspecialchars($pcat['slug']) ?>"
-                                        data-nom-fr="<?= htmlspecialchars($pcat['nom_fr']) ?>"
-                                        data-nom-ar="<?= htmlspecialchars($pcat['nom_ar']) ?>"
-                                        data-nom-en="<?= htmlspecialchars($pcat['nom_en']) ?>"
-                                        data-image="<?= htmlspecialchars($pcat['image_url'] ?? '') ?>"
-                                        data-emoji="<?= htmlspecialchars($pcat['emoji_fallback']) ?>"
-                                        onclick="selectPredefined(this)">
-                                    <div class="picker-card-img">
-                                        <?php if (!empty($pcat['image_url'])): ?>
-                                            <img src="<?= htmlspecialchars($pcat['image_url']) ?>" alt="" loading="lazy">
-                                        <?php else: ?>
-                                            <span class="picker-emoji"><?= $pcat['emoji_fallback'] ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <span class="picker-card-name"><?= htmlspecialchars($pcat['nom_fr']) ?></span>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-
-                <div class="picker-empty" id="pickerEmpty" style="display:none;">
-                    <i class="fa-solid fa-magnifying-glass" style="font-size:2rem; margin-bottom:0.5rem; opacity:0.4;"></i>
-                    <p>Aucune catégorie ne correspond à votre recherche.</p>
+<div class="picker-groups" id="editPickerGroups">
+    <div class="picker-grid">
+        <?php foreach ($predefined_all as $pcat): 
+            $search_str = mb_strtolower($pcat['nom_fr'] . ' ' . $pcat['nom_ar'] . ' ' . $pcat['nom_en'], 'UTF-8');
+        ?>
+            <button type="button" class="picker-card"
+                    data-search="<?= htmlspecialchars($search_str) ?>"
+                    data-slug="<?= htmlspecialchars($pcat['slug']) ?>"
+                    data-nom-fr="<?= htmlspecialchars($pcat['nom_fr']) ?>"
+                    data-nom-ar="<?= htmlspecialchars($pcat['nom_ar']) ?>"
+                    data-nom-en="<?= htmlspecialchars($pcat['nom_en']) ?>"
+                    data-image="<?= htmlspecialchars($pcat['image_url'] ?? '') ?>"
+                    data-emoji="<?= htmlspecialchars($pcat['emoji_fallback']) ?>"
+                    onclick="applyPredefinedToEdit(this)">
+                <div class="picker-card-img">
+                    <?php if (!empty($pcat['image_url'])): ?>
+                        <img src="<?= htmlspecialchars($pcat['image_url']) ?>" alt="" loading="lazy">
+                    <?php else: ?>
+                        <span class="picker-emoji"><?= $pcat['emoji_fallback'] ?></span>
+                    <?php endif; ?>
                 </div>
-            </div>
+                <span class="picker-card-name"><?= htmlspecialchars($pcat['nom_fr']) ?></span>
+            </button>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="picker-empty" id="editPickerEmpty" style="display:none;">
+        <p>Aucune catégorie ne correspond.</p>
+    </div>
+</div>
 
             <div class="picker-bottom">
                 <button type="button" class="btn-cancel" onclick="switchPickerTab('custom')" style="width:100%;">
@@ -838,22 +814,17 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
 
     // --- Recherche instantanée dans la bibliothèque ---
-    function filterPredefined(query) {
+    function filterEditPredefined(query) {
         query = query.toLowerCase().trim();
         let totalVisible = 0;
 
-        document.querySelectorAll('#pickerGroups .picker-group').forEach(group => {
-            let visibleInGroup = 0;
-            group.querySelectorAll('.picker-card').forEach(card => {
-                const match = !query || (card.dataset.search || '').includes(query);
-                card.style.display = match ? '' : 'none';
-                if (match) visibleInGroup++;
-            });
-            group.style.display = visibleInGroup > 0 ? '' : 'none';
-            totalVisible += visibleInGroup;
+        document.querySelectorAll('#editPickerGroups .picker-card').forEach(card => {
+            const match = !query || (card.dataset.search || '').includes(query);
+            card.style.display = match ? '' : 'none';
+            if (match) totalVisible++;
         });
 
-        document.getElementById('pickerEmpty').style.display = totalVisible === 0 ? 'block' : 'none';
+        document.getElementById('editPickerEmpty').style.display = totalVisible === 0 ? 'block' : 'none';
     }
 
     // ==========================================
