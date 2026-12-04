@@ -91,7 +91,7 @@ $categories = $stmtCat->fetchAll();
 
 // 3. Récupérer TOUS les plats en UNE SEULE requête
 $stmtAllItems = $pdo->prepare("
-    SELECT items.*, categories.id as cat_id 
+    SELECT items.*, categories.id as cat_id, categories.image_url as cat_image_url
     FROM items 
     JOIN categories ON items.category_id = categories.id 
     WHERE categories.restaurant_id = ? AND categories.is_active = true
@@ -104,6 +104,27 @@ $all_items = $stmtAllItems->fetchAll();
 $items_by_category = [];
 foreach ($all_items as $item) {
     $items_by_category[$item['cat_id']][] = $item;
+}
+
+// ==========================================
+// CHARGER LES SUPPLÉMENTS DE TOUS LES ITEMS
+// ==========================================
+$supplements_by_item = [];
+if (!empty($all_items)) {
+    $item_ids = array_column($all_items, 'id');
+    $placeholders = implode(',', array_fill(0, count($item_ids), '?'));
+    
+    $stmtSupp = $pdo->prepare("
+        SELECT * FROM item_supplements 
+        WHERE item_id IN ($placeholders) 
+        ORDER BY ordre ASC
+    ");
+    $stmtSupp->execute($item_ids);
+    $all_supps = $stmtSupp->fetchAll();
+    
+    foreach ($all_supps as $sup) {
+        $supplements_by_item[$sup['item_id']][] = $sup;
+    }
 }
 
 // --- DÉTECTION DES TRADUCTIONS ---
@@ -412,20 +433,34 @@ $t = $ui_texts[$lang];
                     <div class="items-list view-list">
                         <?php foreach ($items as $item): ?>
                             <!-- NOUVEAU : data-attributes pour la modale -->
+                            <?php 
+                                // Image héritée : plat → catégorie
+                                $display_img = !empty($item['image_url']) ? $item['image_url'] : ($item['cat_image_url'] ?? '');
+                                
+                                // Suppléments de ce plat
+                                $item_supps = $supplements_by_item[$item['id']] ?? [];
+                                $item_supps_json = json_encode(array_map(function($s) use ($lang) {
+                                    return [
+                                        'nom' => __t($s, 'nom', $lang),
+                                        'prix' => (float)$s['prix'],
+                                    ];
+                                }, $item_supps), JSON_UNESCAPED_UNICODE);
+                            ?>
                             <div class="menu-card reveal <?= !$item['disponible'] ? 'unavailable' : '' ?>" 
                                  onclick="openItemModal(this)"
                                  data-name="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>"
                                  data-desc="<?= htmlspecialchars(__t($item, 'description', $lang)) ?>"
-                                 data-img="<?= htmlspecialchars($item['image_url'] ?? '') ?>"
+                                 data-img="<?= htmlspecialchars($display_img) ?>"
+                                 data-supps="<?= htmlspecialchars($item_supps_json, ENT_QUOTES, 'UTF-8') ?>"
                                  data-price="<?= number_format($item['prix'], 0, ',', ' ') ?>"
                                  data-old-price="<?= !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] ? number_format($item['ancien_prix'], 0, ',', ' ') : '' ?>"
                                  data-currency="<?= $t['currency'] ?>"
                                  data-tags="<?= htmlspecialchars($item['tags'] ?? '') ?>"
                                  data-available="<?= $item['disponible'] ? '1' : '0' ?>">
                                 
-                                <?php if($item['image_url']): ?>
+                                <?php if($display_img): ?>
                                     <div class="item-image-container">
-                                        <img src="<?= htmlspecialchars($item['image_url']) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
+                                        <img src="<?= htmlspecialchars($display_img) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
                                     </div>
                                 <?php endif; ?>
 
@@ -481,17 +516,26 @@ $t = $ui_texts[$lang];
             <div class="modal-img-wrap">
                 <img id="modal-img" src="" alt="Plat">
             </div>
-            <div class="modal-body">
-                <div class="modal-header-row">
-                    <h2 id="modal-name"></h2>
-                    <div class="modal-price-wrap">
-                        <span id="modal-price" class="modal-price"></span>
-                        <span id="modal-old-price" class="modal-old-price"></span>
-                    </div>
+        <div class="modal-body">
+            <div class="modal-header-row">
+                <h2 id="modal-name"></h2>
+                <div class="modal-price-wrap">
+                    <span id="modal-price" class="modal-price"></span>
+                    <span id="modal-old-price" class="modal-old-price"></span>
                 </div>
-                <div id="modal-tags-container" class="item-tags-row"></div>
-                <p id="modal-desc"></p>
             </div>
+            <div id="modal-tags-container" class="item-tags-row"></div>
+            <p id="modal-desc"></p>
+            
+            <!-- NOUVEAU : Zone suppléments -->
+            <div id="modal-supplements" class="modal-supplements" style="display:none;">
+                <div class="modal-supp-header">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                    <span>Supplements disponibles</span>
+                </div>
+                <div id="modal-supp-list" class="modal-supp-list"></div>
+            </div>
+        </div>
         </div>
     </div>
 
@@ -561,6 +605,7 @@ $t = $ui_texts[$lang];
             const oldPrice = el.getAttribute('data-old-price');
             const currency = el.getAttribute('data-currency');
             const tags = el.getAttribute('data-tags');
+            const suppsJson = el.getAttribute('data-supps');
             
             document.getElementById('modal-name').innerText = name;
             document.getElementById('modal-desc').innerText = desc || "Aucune description fournie.";
@@ -595,8 +640,46 @@ $t = $ui_texts[$lang];
                 });
             }
             
+            // NOUVEAU : Afficher les suppléments
+            const suppWrapper = document.getElementById('modal-supplements');
+            const suppList = document.getElementById('modal-supp-list');
+            suppList.innerHTML = '';
+            
+            let supps = [];
+            try {
+                supps = suppsJson ? JSON.parse(suppsJson) : [];
+            } catch (e) {
+                supps = [];
+            }
+            
+            if (supps.length > 0) {
+                supps.forEach(function(sup) {
+                    const prixDisplay = sup.prix > 0 
+                        ? '+ ' + Math.round(sup.prix).toLocaleString('fr-FR') + ' ' + currency
+                        : 'Gratuit';
+                    const prixClass = sup.prix > 0 ? 'supp-price-paid' : 'supp-price-free';
+                    
+                    suppList.innerHTML += `
+                        <div class="modal-supp-row">
+                            <span class="modal-supp-name">${escapeHtml(sup.nom)}</span>
+                            <span class="modal-supp-price ${prixClass}">${prixDisplay}</span>
+                        </div>
+                    `;
+                });
+                suppWrapper.style.display = 'block';
+            } else {
+                suppWrapper.style.display = 'none';
+            }
+            
             document.getElementById('item-modal').classList.add('active');
             document.body.style.overflow = 'hidden';
+        }
+        
+        // Helper anti-XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : text;
+            return div.innerHTML;
         }
 
         function closeItemModal(e) {
