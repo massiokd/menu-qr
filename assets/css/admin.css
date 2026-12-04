@@ -1659,3 +1659,91 @@ html[data-theme="dark"] .ccp-amount-pill {
     color: var(--text-gray);
     padding: 1rem;
 }
+/* ====================================================
+   MODALE : CRÉER UN SUPPLÉMENT PERSONNALISÉ
+   (sous-modale, z-index au-dessus du modal plat)
+   ==================================================== */
+.custom-supp-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 1200; /* au-dessus du modal plat (1000) */
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+.custom-supp-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.custom-supp-box {
+    background: var(--surface);
+    width: 100%;
+    max-width: 28rem;
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding: 0.75rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.custom-supp-overlay.active .custom-supp-box {
+    transform: translateY(0);
+}
+
+.custom-supp-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #d4d4d8;
+    margin: 0 auto 1rem;
+}
+
+.custom-supp-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--text-dark);
+}
+
+.custom-supp-close {
+    background: var(--surface-muted);
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-gray);
+    transition: background 0.2s;
+}
+.custom-supp-close:hover {
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+@media (min-width: 768px) {
+    .custom-supp-overlay {
+        align-items: center;
+        padding: 1rem;
+    }
+    .custom-supp-box {
+        border-radius: 1.5rem;
+        transform: translateY(16px) scale(0.97);
+    }
+    .custom-supp-overlay.active .custom-supp-box {
+        transform: none;
+    }
+    .custom-supp-handle {
+        display: none;
+    }
+}

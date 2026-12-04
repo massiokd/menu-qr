@@ -259,6 +259,50 @@ foreach ($predefined_supplements as $ps) {
         </form>
     </div>
 
+
+    <!-- ========================================== -->
+    <!-- MODALE : CRÉER UN SUPPLÉMENT PERSONNALISÉ  -->
+    <!-- ========================================== -->
+    <div id="custom-supp-modal" class="custom-supp-overlay" onclick="closeCustomSuppModal(event)">
+        <div class="custom-supp-box" onclick="event.stopPropagation()">
+            <div class="custom-supp-handle"></div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3 class="custom-supp-title">Nouveau supplément</h3>
+                <button type="button" onclick="closeCustomSuppModal()" class="custom-supp-close">&times;</button>
+            </div>
+
+            <div class="field-group" style="margin-bottom:0.85rem;">
+                <label class="field-label">Nom en Français <span class="req-star">*</span></label>
+                <input type="text" id="custom-supp-name" class="form-control" placeholder="Ex: Sauce piquante maison" maxlength="80">
+            </div>
+
+            <div style="display:flex; gap:0.5rem; margin-bottom:0.85rem;">
+                <div class="field-group" style="flex:1;">
+                    <label class="field-label">Nom en Arabe</label>
+                    <input type="text" id="custom-supp-name-ar" class="form-control" placeholder="اختياري" maxlength="80">
+                </div>
+                <div class="field-group" style="flex:1;">
+                    <label class="field-label">Nom en Anglais</label>
+                    <input type="text" id="custom-supp-name-en" class="form-control" placeholder="Optional" maxlength="80">
+                </div>
+            </div>
+
+            <div class="field-group" style="margin-bottom:1rem;">
+                <label class="field-label">Prix (DZD)</label>
+                <input type="number" id="custom-supp-price" class="form-control" placeholder="0" min="0" step="50" inputmode="numeric" value="0">
+                <span class="field-subhint">Laissez 0 si c'est gratuit</span>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeCustomSuppModal()">Annuler</button>
+                <button type="button" class="btn-primary" onclick="confirmAddCustomSupplement()">
+                    <i class="fa-solid fa-plus"></i> Ajouter
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         function deleteItemImage() {
             document.getElementById('image-preview').src = '';
@@ -431,19 +475,69 @@ foreach ($predefined_supplements as $ps) {
     }
 
     function addCustomSupplement() {
-        const nom = prompt("Nom du supplément (ex: Sauce piquante maison) :");
-        if (!nom || !nom.trim()) return;
-        const prixStr = prompt("Prix en DA (0 si gratuit) :", "0");
-        const prix = parseFloat(prixStr) || 0;
+        // Reset des champs
+        document.getElementById('custom-supp-name').value = '';
+        document.getElementById('custom-supp-name-ar').value = '';
+        document.getElementById('custom-supp-name-en').value = '';
+        document.getElementById('custom-supp-price').value = '0';
+        
+        // Ouvrir la modale
+        document.getElementById('custom-supp-modal').classList.add('active');
+        
+        // Focus sur le nom
+        setTimeout(() => {
+            document.getElementById('custom-supp-name').focus();
+        }, 100);
+    }
+
+    function closeCustomSuppModal(e) {
+        if (e && e.target !== e.currentTarget) return;
+        document.getElementById('custom-supp-modal').classList.remove('active');
+    }
+
+    function confirmAddCustomSupplement() {
+        const nomFr = document.getElementById('custom-supp-name').value.trim();
+        const nomAr = document.getElementById('custom-supp-name-ar').value.trim();
+        const nomEn = document.getElementById('custom-supp-name-en').value.trim();
+        const prix = parseFloat(document.getElementById('custom-supp-price').value) || 0;
+
+        if (!nomFr) {
+            document.getElementById('custom-supp-name').focus();
+            document.getElementById('custom-supp-name').style.borderColor = 'var(--danger)';
+            setTimeout(() => {
+                document.getElementById('custom-supp-name').style.borderColor = '';
+            }, 1500);
+            return;
+        }
+
+        // Vérifier doublon
+        const exists = selectedSupplements.some(s => s.nom_fr.toLowerCase() === nomFr.toLowerCase());
+        if (exists) {
+            alert("Ce supplément est déjà ajouté.");
+            return;
+        }
 
         selectedSupplements.push({
-            nom_fr: nom.trim(),
-            nom_ar: '',
-            nom_en: '',
+            nom_fr: nomFr,
+            nom_ar: nomAr,
+            nom_en: nomEn,
             prix: prix
         });
+
         renderSelectedSupplements();
+        closeCustomSuppModal();
     }
+
+    // Permettre d'appuyer sur Entrée pour valider
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && document.getElementById('custom-supp-modal')?.classList.contains('active')) {
+            e.preventDefault();
+            confirmAddCustomSupplement();
+        }
+        if (e.key === 'Escape' && document.getElementById('custom-supp-modal')?.classList.contains('active')) {
+            closeCustomSuppModal();
+        }
+    });
 
     function filterSupplements(query) {
         query = query.toLowerCase().trim();
@@ -514,4 +608,5 @@ foreach ($predefined_supplements as $ps) {
             }
         });
     </script>
+
 </turbo-frame>
