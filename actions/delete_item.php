@@ -29,9 +29,9 @@ $item = $stmt->fetch();
 
 if ($item) {
     // 2. Nettoyer l'image du Storage Supabase (si elle existe)
-    if (!empty($item['image_url'])) {
-        deleteFromSupabase($item['image_url']);
-    }
+if (!empty($item['image_url']) && strpos($item['image_url'], '/assets/predefined/') === false) {
+    deleteFromSupabase($item['image_url']);
+}
 
     // 3. Supprimer le plat
     // Le ON DELETE CASCADE supprime automatiquement les item_supplements

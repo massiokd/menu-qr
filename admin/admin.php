@@ -238,7 +238,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                             <?php endif; ?>
 
                             <?php foreach ($items as $item):
-                                $img_url = !empty($item['image_url']) ? htmlspecialchars($item['image_url']) : '';
+                                // Si le plat a une image, on la prend. Sinon, on prend celle de la catégorie.
+                                $img_url = !empty($item['image_url']) ? $item['image_url'] : ($cat['resolved_image'] ?? '');
+                                $img_url = htmlspecialchars($img_url);
                             ?>
                                 <div class="item-compact-row searchable-item <?= !$item['disponible'] ? 'is-out-stock' : '' ?>" data-id="<?= $item['id'] ?>">
 

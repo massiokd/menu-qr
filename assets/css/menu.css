@@ -805,3 +805,13 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 [dir="rtl"] .modal-supp-row {
     flex-direction: row-reverse;
 }
+/* Ajustement pour mieux voir les suppléments */
+.modal-supp-row {
+    background: var(--brand-light); /* Fond légèrement coloré */
+    border: 1px solid transparent;
+    transition: background 0.2s;
+}
+.modal-supp-name {
+    font-weight: 700; /* Un peu plus gras pour la lisibilité */
+    color: var(--text);
+}

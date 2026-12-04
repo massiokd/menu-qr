@@ -465,8 +465,12 @@ $t = $ui_texts[$lang];
                                 // Suppléments de ce plat
                                 $item_supps = $supplements_by_item[$item['id']] ?? [];
                                 $item_supps_json = json_encode(array_map(function($s) use ($lang) {
+                                    $nom = $s['nom_fr'];
+                                    if ($lang === 'ar' && !empty($s['nom_ar'])) $nom = $s['nom_ar'];
+                                    elseif ($lang === 'en' && !empty($s['nom_en'])) $nom = $s['nom_en'];
+                                    
                                     return [
-                                        'nom' => __t($s, 'nom', $lang),
+                                        'nom' => $nom,
                                         'prix' => (float)$s['prix'],
                                     ];
                                 }, $item_supps), JSON_UNESCAPED_UNICODE);
