@@ -212,12 +212,23 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                 <span class="category-count"><?= count($items) ?></span>
                             </div>
                             <div class="category-actions">
-                                <button type="button" class="icon-btn edit" onclick="openEditCategory(this)"
-                                        data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
-                                        data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                        data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" title="Modifier la catégorie">
-                                    <i class="fa-solid fa-pen"></i>
-                                </button>
+<button type="button" class="icon-btn edit" onclick="openEditCategory(this)"
+        data-id="<?= $cat['id'] ?>" data-nom="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
+        data-nom-ar="<?= htmlspecialchars($cat['nom_ar'] ?? '', ENT_QUOTES, 'UTF-8') ?>" data-nom-en="<?= htmlspecialchars($cat['nom_en'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+        data-image-url="<?= htmlspecialchars($cat['image_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+        data-predefined-slug="<?= htmlspecialchars($cat['predefined_slug'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+        <?php 
+            $emoji_for_cat = '🍽️';
+            if (!empty($cat['predefined_slug'])) {
+                foreach ($predefined_all as $pc) {
+                    if ($pc['slug'] === $cat['predefined_slug']) { $emoji_for_cat = $pc['emoji_fallback']; break; }
+                }
+            }
+        ?>
+        data-predefined-emoji="<?= htmlspecialchars($emoji_for_cat, ENT_QUOTES, 'UTF-8') ?>"
+        title="Modifier la catégorie">
+    <i class="fa-solid fa-pen"></i>
+</button>
                                 <button type="button" class="icon-btn delete"
                                         data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
                                         data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
@@ -415,22 +426,60 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     </div>
 </div>
 
-    <!-- MODAL : MODIFIER UNE CATÉGORIE -->
-    <div id="edit-category-modal" class="modal-overlay" role="dialog" aria-modal="true">
-        <div class="modal-box sheet-box">
-            <div class="sheet-handle"></div>
-            <h2 class="modal-title">Modifier la catégorie</h2>
+<!-- MODAL : MODIFIER UNE CATÉGORIE (avec bibliothèque) -->
+<div id="edit-category-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box sheet-box" style="max-width: 32rem; text-align: left;">
+        <div class="sheet-handle"></div>
 
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h2 class="modal-title" style="margin: 0;">Modifier la catégorie</h2>
+            <button type="button" onclick="closeEditModal()" style="background: var(--surface-muted); border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-gray);">&times;</button>
+        </div>
+
+        <!-- ONGLETS -->
+        <div class="picker-tabs">
+            <button type="button" class="picker-tab" data-tab="edit-custom" onclick="switchEditTab('edit-custom')">
+                <i class="fa-solid fa-pen"></i> Personnaliser
+            </button>
+            <button type="button" class="picker-tab" data-tab="edit-library" onclick="switchEditTab('edit-library')">
+                <i class="fa-solid fa-layer-group"></i> Changer via bibliothèque
+            </button>
+        </div>
+
+        <!-- ONGLET 1 : PERSONNALISER -->
+        <div class="picker-panel active" data-panel="edit-custom">
             <form action="../actions/update_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
                 <input type="hidden" name="category_id" id="edit-cat-id">
-                <input type="text" name="nom" id="edit-cat-name" class="form-control sheet-input" placeholder="Nom en Français" required>
+                <input type="hidden" name="predefined_slug" id="edit-cat-predefined-slug" value="">
+                <input type="hidden" name="unlink_predefined" id="edit-cat-unlink" value="0">
 
-                <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
-                    <input type="text" name="nom_ar" id="edit-cat-name-ar" class="form-control" placeholder="Nom en Arabe">
-                    <input type="text" name="nom_en" id="edit-cat-name-en" class="form-control" placeholder="Nom en Anglais">
+                <!-- Info : liée à la bibliothèque -->
+                <div id="edit-cat-link-info" style="display:none; align-items:center; gap:0.75rem; padding:0.75rem; background:var(--brand-light); border:1px solid rgba(194,65,12,0.2); border-radius:0.75rem; margin-bottom:1rem;">
+                    <div id="edit-cat-link-thumb" style="width:50px; height:50px; border-radius:0.5rem; overflow:hidden; background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0;"></div>
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-size:0.72rem; color:var(--brand-color); font-weight:800; text-transform:uppercase; letter-spacing:0.03em;">Liée à la bibliothèque</div>
+                        <div style="font-size:0.82rem; color:var(--text-dark); font-weight:600; margin-top:0.1rem;">Image héritée automatiquement</div>
+                    </div>
+                    <button type="button" onclick="unlinkFromLibrary()" style="background:transparent; border:none; color:var(--text-gray); font-size:0.75rem; font-weight:700; text-decoration:underline; cursor:pointer; padding:0.25rem;">Délier</button>
                 </div>
 
-                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
+                <div class="field-group" style="margin-bottom:1rem;">
+                    <label class="field-label">Nom en Français <span class="req-star">*</span></label>
+                    <input type="text" name="nom" id="edit-cat-name" class="form-control" required>
+                </div>
+
+                <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+                    <div class="field-group" style="flex:1;">
+                        <label class="field-label">Nom en Arabe</label>
+                        <input type="text" name="nom_ar" id="edit-cat-name-ar" class="form-control">
+                    </div>
+                    <div class="field-group" style="flex:1;">
+                        <label class="field-label">Nom en Anglais</label>
+                        <input type="text" name="nom_en" id="edit-cat-name-en" class="form-control">
+                    </div>
+                </div>
+
+                <div class="field-group" style="margin-bottom:1rem;">
                     <label class="field-label">Image (Optionnel)</label>
 
                     <!-- Image existante -->
@@ -439,7 +488,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         <button type="button" onclick="deleteCatImage()" style="position:absolute; top:-5px; right:-5px; background:#ef4444; color:#fff; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:12px; box-shadow:0 2px 5px rgba(0,0,0,0.3);"><i class="fa-solid fa-xmark"></i></button>
                     </div>
 
-                    <!-- Nouveau bouton d'upload -->
+                    <!-- Bouton d'upload -->
                     <label for="edit-cat-image" class="upload-zone-btn">
                         <div id="edit-cat-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;">
                             <i class="fa-solid fa-arrow-up-from-bracket" style="font-size: 1.5rem; color: var(--brand-color); margin-bottom: 0.2rem;"></i>
@@ -449,7 +498,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         <img id="edit-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 120px; object-fit: contain; border-radius: 0.5rem;" alt="Aperçu">
                     </label>
 
-                    <input type="file" id="edit-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
+                    <input type="file" id="edit-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'edit-cat-placeholder', 'edit-cat-preview')">
                     <input type="hidden" name="delete_image" id="edit-cat-delete-flag" value="0">
                 </div>
 
@@ -459,7 +508,61 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                 </div>
             </form>
         </div>
+
+        <!-- ONGLET 2 : BIBLIOTHÈQUE (pour changer de catégorie source) -->
+        <div class="picker-panel" data-panel="edit-library">
+            <div class="picker-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="editPickerSearchInput" placeholder="Rechercher (Burgers, Couscous, Café...)" oninput="filterEditPredefined(this.value)" autocomplete="off">
+            </div>
+
+            <div class="picker-groups" id="editPickerGroups">
+                <?php foreach ($groups_order as $gk): 
+                    if (empty($predefined_grouped[$gk])) continue;
+                    $gi = $groups_labels[$gk];
+                ?>
+                    <div class="picker-group">
+                        <div class="picker-group-header"><?= $gi['emoji'] ?> <?= $gi['label'] ?></div>
+                        <div class="picker-grid">
+                            <?php foreach ($predefined_grouped[$gk] as $pcat): 
+                                $search_str = mb_strtolower($pcat['nom_fr'] . ' ' . $pcat['nom_ar'] . ' ' . $pcat['nom_en'], 'UTF-8');
+                            ?>
+                                <button type="button" class="picker-card"
+                                        data-search="<?= htmlspecialchars($search_str) ?>"
+                                        data-slug="<?= htmlspecialchars($pcat['slug']) ?>"
+                                        data-nom-fr="<?= htmlspecialchars($pcat['nom_fr']) ?>"
+                                        data-nom-ar="<?= htmlspecialchars($pcat['nom_ar']) ?>"
+                                        data-nom-en="<?= htmlspecialchars($pcat['nom_en']) ?>"
+                                        data-image="<?= htmlspecialchars($pcat['image_url'] ?? '') ?>"
+                                        data-emoji="<?= htmlspecialchars($pcat['emoji_fallback']) ?>"
+                                        onclick="applyPredefinedToEdit(this)">
+                                    <div class="picker-card-img">
+                                        <?php if (!empty($pcat['image_url'])): ?>
+                                            <img src="<?= htmlspecialchars($pcat['image_url']) ?>" alt="" loading="lazy">
+                                        <?php else: ?>
+                                            <span class="picker-emoji"><?= $pcat['emoji_fallback'] ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <span class="picker-card-name"><?= htmlspecialchars($pcat['nom_fr']) ?></span>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+
+                <div class="picker-empty" id="editPickerEmpty" style="display:none;">
+                    <p>Aucune catégorie ne correspond.</p>
+                </div>
+            </div>
+
+            <div class="picker-bottom">
+                <button type="button" class="btn-cancel" onclick="switchEditTab('edit-custom')" style="width:100%;">
+                    <i class="fa-solid fa-arrow-left"></i> Retour
+                </button>
+            </div>
+        </div>
     </div>
+</div>
 
     <!-- MODAL : SUPPRESSION -->
     <div id="delete-modal" class="modal-overlay" role="dialog" aria-modal="true">
@@ -752,6 +855,122 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
         document.getElementById('pickerEmpty').style.display = totalVisible === 0 ? 'block' : 'none';
     }
+
+    // ==========================================
+    // MODIFICATION D'UNE CATÉGORIE
+    // ==========================================
+    function openEditCategory(element) {
+        document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
+        document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
+        document.getElementById('edit-cat-name-ar').value = element.getAttribute('data-nom-ar') || '';
+        document.getElementById('edit-cat-name-en').value = element.getAttribute('data-nom-en') || '';
+
+        const slug = element.getAttribute('data-predefined-slug') || '';
+        const imgUrl = element.getAttribute('data-image-url') || '';
+
+        document.getElementById('edit-cat-predefined-slug').value = slug;
+        document.getElementById('edit-cat-unlink').value = '0';
+
+        // Image existante
+        const existingBox = document.getElementById('edit-cat-existing-img-box');
+        if (imgUrl && imgUrl !== '') {
+            document.getElementById('edit-cat-existing-img').src = imgUrl;
+            existingBox.style.display = 'block';
+        } else {
+            existingBox.style.display = 'none';
+        }
+
+        // Info "liée à la bibliothèque"
+        const linkInfo = document.getElementById('edit-cat-link-info');
+        if (slug) {
+            const thumb = document.getElementById('edit-cat-link-thumb');
+            const emoji = element.getAttribute('data-predefined-emoji') || '🍽️';
+            if (imgUrl) {
+                thumb.innerHTML = '<img src="' + imgUrl + '" style="width:100%;height:100%;object-fit:cover;">';
+            } else {
+                thumb.innerHTML = '<span style="font-size:1.5rem;">' + emoji + '</span>';
+            }
+            linkInfo.style.display = 'flex';
+        } else {
+            linkInfo.style.display = 'none';
+        }
+
+        document.getElementById('edit-cat-delete-flag').value = '0';
+        document.getElementById('edit-cat-preview').style.display = 'none';
+        document.getElementById('edit-cat-placeholder').style.display = 'flex';
+        document.getElementById('edit-cat-image').value = '';
+
+        // Reset recherche biblio
+        const searchInput = document.getElementById('editPickerSearchInput');
+        if (searchInput) { searchInput.value = ''; filterEditPredefined(''); }
+
+        switchEditTab('edit-custom');
+        document.getElementById('edit-category-modal').classList.add('active');
+    }
+
+    function switchEditTab(tab) {
+        document.querySelectorAll('#edit-category-modal .picker-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+        document.querySelectorAll('#edit-category-modal .picker-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
+    }
+
+    // Changer la catégorie liée via la bibliothèque
+    function applyPredefinedToEdit(card) {
+        const slug = card.dataset.slug;
+        const nomFr = card.dataset.nomFr;
+        const nomAr = card.dataset.nomAr;
+        const nomEn = card.dataset.nomEn;
+        const image = card.dataset.image;
+        const emoji = card.dataset.emoji;
+
+        document.getElementById('edit-cat-predefined-slug').value = slug;
+        document.getElementById('edit-cat-unlink').value = '0';
+        document.getElementById('edit-cat-name').value = nomFr;
+        document.getElementById('edit-cat-name-ar').value = nomAr;
+        document.getElementById('edit-cat-name-en').value = nomEn;
+
+        // Aperçu
+        const thumb = document.getElementById('edit-cat-link-thumb');
+        if (image) {
+            thumb.innerHTML = '<img src="' + image + '" style="width:100%;height:100%;object-fit:cover;">';
+        } else {
+            thumb.innerHTML = '<span style="font-size:1.5rem;">' + emoji + '</span>';
+        }
+        document.getElementById('edit-cat-link-info').style.display = 'flex';
+
+        // Reset image custom si on choisit une catégorie de la biblio
+        document.getElementById('edit-cat-delete-flag').value = '1';
+        document.getElementById('edit-cat-existing-img-box').style.display = 'none';
+        document.getElementById('edit-cat-preview').style.display = 'none';
+        document.getElementById('edit-cat-placeholder').style.display = 'flex';
+        document.getElementById('edit-cat-image').value = '';
+
+        switchEditTab('edit-custom');
+    }
+
+    // Délier de la bibliothèque
+    function unlinkFromLibrary() {
+        document.getElementById('edit-cat-predefined-slug').value = '';
+        document.getElementById('edit-cat-unlink').value = '1';
+        document.getElementById('edit-cat-link-info').style.display = 'none';
+    }
+
+    // Recherche dans la biblio (édition)
+    function filterEditPredefined(query) {
+        query = query.toLowerCase().trim();
+        let totalVisible = 0;
+        document.querySelectorAll('#editPickerGroups .picker-group').forEach(group => {
+            let visibleInGroup = 0;
+            group.querySelectorAll('.picker-card').forEach(card => {
+                const match = !query || (card.dataset.search || '').includes(query);
+                card.style.display = match ? '' : 'none';
+                if (match) visibleInGroup++;
+            });
+            group.style.display = visibleInGroup > 0 ? '' : 'none';
+            totalVisible += visibleInGroup;
+        });
+        document.getElementById('editPickerEmpty').style.display = totalVisible === 0 ? 'block' : 'none';
+    }
+
     function closeEditModal() { document.getElementById('edit-category-modal').classList.remove('active'); }
     function deleteCatImage() {
         document.getElementById('edit-cat-existing-img-box').style.display = 'none';
