@@ -24,6 +24,32 @@ $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? ORDER
 $stmtCat->execute([$resto_id]);
 $categories = $stmtCat->fetchAll();
 
+// ==========================================
+// BIBLIOTHÈQUE DE CATÉGORIES PRÉDÉFINIES
+// ==========================================
+$stmtPre = $pdo->query("SELECT * FROM predefined_categories WHERE is_active = true ORDER BY group_key, ordre");
+$predefined_all = $stmtPre->fetchAll();
+
+$groups_order = ['traditionnel','grillade','fastfood','cafeteria','boisson','patisserie','dessert','salade','petit_dej','poisson','menu'];
+$groups_labels = [
+    'traditionnel' => ['label' => 'Traditionnel', 'emoji' => '🍲'],
+    'grillade'     => ['label' => 'Grillades', 'emoji' => '🔥'],
+    'fastfood'     => ['label' => 'Fast-food', 'emoji' => '🍔'],
+    'cafeteria'    => ['label' => 'Cafétéria', 'emoji' => '☕'],
+    'boisson'      => ['label' => 'Boissons', 'emoji' => '🥤'],
+    'patisserie'   => ['label' => 'Pâtisserie', 'emoji' => '🍰'],
+    'dessert'      => ['label' => 'Desserts', 'emoji' => '🍦'],
+    'salade'       => ['label' => 'Salades & Entrées', 'emoji' => '🥗'],
+    'petit_dej'    => ['label' => 'Petit-déjeuner', 'emoji' => '🍳'],
+    'poisson'      => ['label' => 'Poissons', 'emoji' => '🐟'],
+    'menu'         => ['label' => 'Menus & Formules', 'emoji' => '🍱'],
+];
+
+$predefined_grouped = [];
+foreach ($predefined_all as $pcat) {
+    $predefined_grouped[$pcat['group_key']][] = $pcat;
+}
+
 $stmtAllItems = $pdo->prepare("
     SELECT items.*, categories.id as cat_id
     FROM items
@@ -261,25 +287,113 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     <!-- MODALES (AJOUT, EDITION, SUPPRESSION)      -->
     <!-- ========================================== -->
 
-    <!-- MODAL : AJOUTER UNE CATÉGORIE -->
-    <div id="add-category-modal" class="modal-overlay" role="dialog" aria-modal="true">
-        <div class="modal-box sheet-box">
-            <div class="sheet-handle"></div>
-            <h2 class="modal-title">Nouvelle catégorie</h2>
-            <p class="sheet-subtitle">Organisez votre carte par famille de produits.</p>
+<!-- MODAL : AJOUTER UNE CATÉGORIE (avec bibliothèque) -->
+<div id="add-category-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box sheet-box" style="max-width: 32rem; text-align: left;">
+        <div class="sheet-handle"></div>
 
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h2 class="modal-title" style="margin: 0;">Nouvelle catégorie</h2>
+            <button type="button" onclick="closeAddCategoryModal()" style="background: var(--surface-muted); border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-gray);">&times;</button>
+        </div>
+
+        <!-- ONGLETS -->
+        <div class="picker-tabs">
+            <button type="button" class="picker-tab active" data-tab="library" onclick="switchPickerTab('library')">
+                <i class="fa-solid fa-layer-group"></i> Bibliothèque
+            </button>
+            <button type="button" class="picker-tab" data-tab="custom" onclick="switchPickerTab('custom')">
+                <i class="fa-solid fa-pen"></i> Personnaliser
+            </button>
+        </div>
+
+        <!-- ONGLET 1 : BIBLIOTHÈQUE -->
+        <div class="picker-panel active" data-panel="library">
+            <div class="picker-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="pickerSearchInput" placeholder="Rechercher (Burgers, Couscous, Café...)" oninput="filterPredefined(this.value)" autocomplete="off">
+            </div>
+
+            <div class="picker-groups" id="pickerGroups">
+                <?php foreach ($groups_order as $gk): 
+                    if (empty($predefined_grouped[$gk])) continue;
+                    $gi = $groups_labels[$gk];
+                ?>
+                    <div class="picker-group">
+                        <div class="picker-group-header"><?= $gi['emoji'] ?> <?= $gi['label'] ?></div>
+                        <div class="picker-grid">
+                            <?php foreach ($predefined_grouped[$gk] as $pcat): 
+                                $search_str = mb_strtolower($pcat['nom_fr'] . ' ' . $pcat['nom_ar'] . ' ' . $pcat['nom_en'], 'UTF-8');
+                            ?>
+                                <button type="button" class="picker-card"
+                                        data-search="<?= htmlspecialchars($search_str) ?>"
+                                        data-slug="<?= htmlspecialchars($pcat['slug']) ?>"
+                                        data-nom-fr="<?= htmlspecialchars($pcat['nom_fr']) ?>"
+                                        data-nom-ar="<?= htmlspecialchars($pcat['nom_ar']) ?>"
+                                        data-nom-en="<?= htmlspecialchars($pcat['nom_en']) ?>"
+                                        data-image="<?= htmlspecialchars($pcat['image_url'] ?? '') ?>"
+                                        data-emoji="<?= htmlspecialchars($pcat['emoji_fallback']) ?>"
+                                        onclick="selectPredefined(this)">
+                                    <div class="picker-card-img">
+                                        <?php if (!empty($pcat['image_url'])): ?>
+                                            <img src="<?= htmlspecialchars($pcat['image_url']) ?>" alt="" loading="lazy">
+                                        <?php else: ?>
+                                            <span class="picker-emoji"><?= $pcat['emoji_fallback'] ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <span class="picker-card-name"><?= htmlspecialchars($pcat['nom_fr']) ?></span>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+
+                <div class="picker-empty" id="pickerEmpty" style="display:none;">
+                    <i class="fa-solid fa-magnifying-glass" style="font-size:2rem; margin-bottom:0.5rem; opacity:0.4;"></i>
+                    <p>Aucune catégorie ne correspond à votre recherche.</p>
+                </div>
+            </div>
+
+            <div class="picker-bottom">
+                <button type="button" class="btn-cancel" onclick="switchPickerTab('custom')" style="width:100%;">
+                    <i class="fa-solid fa-plus"></i> Créer ma propre catégorie
+                </button>
+            </div>
+        </div>
+
+        <!-- ONGLET 2 : PERSONNALISER -->
+        <div class="picker-panel" data-panel="custom">
             <form action="../actions/add_category.php" method="POST" enctype="multipart/form-data" data-turbo="false">
-                <input type="text" name="nom" class="form-control sheet-input" placeholder="Nom en Français (ex: Burgers...)" required>
+                <input type="hidden" name="predefined_slug" id="add-cat-predefined-slug" value="">
 
-                <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
-                    <input type="text" name="nom_ar" class="form-control" placeholder="Nom en Arabe (Optionnel)">
-                    <input type="text" name="nom_en" class="form-control" placeholder="Nom en Anglais (Optionnel)">
+                <!-- Aperçu de la catégorie sélectionnée -->
+                <div id="add-cat-predefined-preview" style="display:none; align-items:center; gap:0.75rem; padding:0.75rem; background:var(--surface-muted); border-radius:0.75rem; margin-bottom:1rem;">
+                    <div id="add-cat-predefined-thumb" style="width:50px; height:50px; border-radius:0.5rem; overflow:hidden; background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0;"></div>
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-size:0.72rem; color:var(--text-gray); font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">Basé sur la bibliothèque</div>
+                        <div style="font-size:0.85rem; color:var(--text-dark); font-weight:700;">Vous pouvez modifier ci-dessous</div>
+                    </div>
                 </div>
 
-                <div class="field-group" style="text-align:left; margin-bottom:1rem;">
-                    <label class="field-label">Image de la catégorie (Optionnel)</label>
+                <div class="field-group" style="margin-bottom:1rem;">
+                    <label class="field-label">Nom en Français <span class="req-star">*</span></label>
+                    <input type="text" name="nom" id="add-cat-nom-fr" class="form-control" placeholder="Ex: Burgers" required>
+                </div>
 
-                    <!-- BOUTON UPLOAD -->
+                <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+                    <div class="field-group" style="flex:1;">
+                        <label class="field-label">Nom en Arabe</label>
+                        <input type="text" name="nom_ar" id="add-cat-nom-ar" class="form-control" placeholder="اختياري">
+                    </div>
+                    <div class="field-group" style="flex:1;">
+                        <label class="field-label">Nom en Anglais</label>
+                        <input type="text" name="nom_en" id="add-cat-nom-en" class="form-control" placeholder="Optional">
+                    </div>
+                </div>
+
+                <div class="field-group" style="margin-bottom:1rem;">
+                    <label class="field-label">Image (Optionnel)</label>
+
                     <label for="add-cat-image" class="upload-zone-btn">
                         <div id="add-cat-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;">
                             <i class="fa-solid fa-cloud-arrow-up" style="font-size: 1.5rem; color: var(--brand-color); margin-bottom: 0.2rem;"></i>
@@ -289,16 +403,17 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         <img id="add-cat-preview" class="upload-preview-img" style="display:none; width: 100%; max-height: 120px; object-fit: contain; border-radius: 0.5rem;" alt="Aperçu">
                     </label>
 
-                    <input type="file" id="add-cat-image" name="image_cat" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
+                    <input type="file" id="add-cat-image" name="image_cat" accept="image/*" style="display:none;" onchange="previewCategoryImage(this, 'add-cat-placeholder', 'add-cat-preview')">
                 </div>
 
                 <div class="modal-actions">
-                    <button type="button" class="btn-cancel" onclick="closeAddCategoryModal()">Annuler</button>
+                    <button type="button" class="btn-cancel" onclick="switchPickerTab('library')">Retour</button>
                     <button type="submit" class="btn-primary sheet-submit">Ajouter</button>
                 </div>
             </form>
         </div>
     </div>
+</div>
 
     <!-- MODAL : MODIFIER UNE CATÉGORIE -->
     <div id="edit-category-modal" class="modal-overlay" role="dialog" aria-modal="true">
@@ -559,32 +674,83 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     // ==========================================
     // 6. GESTION DES CATÉGORIES & MODALES
     // ==========================================
+    // ==========================================
+    // 6. GESTION DES CATÉGORIES & MODALES
+    // ==========================================
     function openAddCategoryModal() {
-        document.getElementById('add-category-modal').classList.add('active');
-        document.getElementById('add-cat-image').value = '';
+        // Reset onglet + champs
+        document.getElementById('add-cat-predefined-slug').value = '';
+        document.getElementById('add-cat-nom-fr').value = '';
+        document.getElementById('add-cat-nom-ar').value = '';
+        document.getElementById('add-cat-nom-en').value = '';
         document.getElementById('add-cat-preview').style.display = 'none';
-        document.getElementById('add-cat-placeholder').style.display = 'block';
+        document.getElementById('add-cat-placeholder').style.display = 'flex';
+        document.getElementById('add-cat-predefined-preview').style.display = 'none';
+        document.getElementById('add-cat-image').value = '';
+
+        // Reset recherche
+        const searchInput = document.getElementById('pickerSearchInput');
+        if (searchInput) { searchInput.value = ''; filterPredefined(''); }
+
+        // Onglet par défaut = bibliothèque
+        switchPickerTab('library');
+
+        document.getElementById('add-category-modal').classList.add('active');
     }
-    function closeAddCategoryModal() { document.getElementById('add-category-modal').classList.remove('active'); }
 
-    function openEditCategory(element) {
-        document.getElementById('edit-cat-id').value = element.getAttribute('data-id');
-        document.getElementById('edit-cat-name').value = element.getAttribute('data-nom');
-        document.getElementById('edit-cat-name-ar').value = element.getAttribute('data-nom-ar') || '';
-        document.getElementById('edit-cat-name-en').value = element.getAttribute('data-nom-en') || '';
+    function closeAddCategoryModal() {
+        document.getElementById('add-category-modal').classList.remove('active');
+    }
 
-        const imgUrl = element.getAttribute('data-image-url');
-        const existingBox = document.getElementById('edit-cat-existing-img-box');
-        if (imgUrl && imgUrl !== '') {
-            document.getElementById('edit-cat-existing-img').src = imgUrl;
-            existingBox.style.display = 'block';
+    // --- Navigation entre les onglets de la modale ---
+    function switchPickerTab(tab) {
+        document.querySelectorAll('.picker-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+        document.querySelectorAll('.picker-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
+    }
+
+    // --- Sélectionner une catégorie de la bibliothèque ---
+    function selectPredefined(card) {
+        const slug = card.dataset.slug;
+        const nomFr = card.dataset.nomFr;
+        const nomAr = card.dataset.nomAr;
+        const nomEn = card.dataset.nomEn;
+        const image = card.dataset.image;
+        const emoji = card.dataset.emoji;
+
+        document.getElementById('add-cat-predefined-slug').value = slug;
+        document.getElementById('add-cat-nom-fr').value = nomFr;
+        document.getElementById('add-cat-nom-ar').value = nomAr;
+        document.getElementById('add-cat-nom-en').value = nomEn;
+
+        const preview = document.getElementById('add-cat-predefined-preview');
+        const thumb = document.getElementById('add-cat-predefined-thumb');
+        if (image) {
+            thumb.innerHTML = '<img src="' + image + '" style="width:100%; height:100%; object-fit:cover;">';
         } else {
-            existingBox.style.display = 'none';
+            thumb.innerHTML = '<span style="font-size:1.5rem;">' + emoji + '</span>';
         }
-        document.getElementById('edit-cat-delete-flag').value = '0';
-        document.getElementById('edit-cat-preview').style.display = 'none';
-        document.getElementById('edit-cat-placeholder').style.display = 'block';
-        document.getElementById('edit-category-modal').classList.add('active');
+        preview.style.display = 'flex';
+
+        switchPickerTab('custom');
+    }
+
+    // --- Recherche instantanée dans la bibliothèque ---
+    function filterPredefined(query) {
+        query = query.toLowerCase().trim();
+        let totalVisible = 0;
+
+        document.querySelectorAll('#pickerGroups .picker-group').forEach(group => {
+            let visibleInGroup = 0;
+            group.querySelectorAll('.picker-card').forEach(card => {
+                const match = !query || (card.dataset.search || '').includes(query);
+                card.style.display = match ? '' : 'none';
+                if (match) visibleInGroup++;
+            });
+            group.style.display = visibleInGroup > 0 ? '' : 'none';
+            totalVisible += visibleInGroup;
+        });
+
+        document.getElementById('pickerEmpty').style.display = totalVisible === 0 ? 'block' : 'none';
     }
     function closeEditModal() { document.getElementById('edit-category-modal').classList.remove('active'); }
     function deleteCatImage() {
