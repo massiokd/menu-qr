@@ -89,6 +89,23 @@ $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? AND i
 $stmtCat->execute([$resto['id']]);
 $categories = $stmtCat->fetchAll();
 
+// Charger les images de la bibliothèque (map slug → url)
+$stmtPre = $pdo->query("SELECT slug, image_url FROM predefined_categories WHERE is_active = true");
+$predefined_map = [];
+while ($row = $stmtPre->fetch()) {
+    $predefined_map[$row['slug']] = $row['image_url'];
+}
+
+// Résoudre l'image de chaque catégorie (custom > biblio > rien)
+foreach ($categories as &$cat) {
+    $img = $cat['image_url'];
+    if (empty($img) && !empty($cat['predefined_slug']) && isset($predefined_map[$cat['predefined_slug']])) {
+        $img = $predefined_map[$cat['predefined_slug']];
+    }
+    $cat['resolved_image'] = $img;
+}
+unset($cat);
+
 // 3. Récupérer TOUS les plats en UNE SEULE requête
 $stmtAllItems = $pdo->prepare("
     SELECT items.*, categories.id as cat_id, categories.image_url as cat_image_url
@@ -365,9 +382,9 @@ $t = $ui_texts[$lang];
                 if ($count === 0) continue;
             ?>
                 <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
-                    <?php if (!empty($cat['image_url'])): ?>
+                    <?php if (!empty($cat['resolved_image'])): ?>
                         <div class="tab-img-wrapper">
-                            <img src="<?= htmlspecialchars($cat['image_url']) ?>?width=150" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
+                            <img src="<?= htmlspecialchars($cat['resolved_image']) ?>" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
                         </div>
                     <?php else: ?>
                         <div class="tab-img-wrapper" style="background:var(--brand-light); color:var(--brand);">
@@ -434,8 +451,16 @@ $t = $ui_texts[$lang];
                         <?php foreach ($items as $item): ?>
                             <!-- NOUVEAU : data-attributes pour la modale -->
                             <?php 
-                                // Image héritée : plat → catégorie
-                                $display_img = !empty($item['image_url']) ? $item['image_url'] : ($item['cat_image_url'] ?? '');
+                                // Image héritée : plat custom > image résolue de la catégorie
+                                $display_img = $item['image_url'];
+                                if (empty($display_img)) {
+                                    foreach ($categories as $c) {
+                                        if ($c['id'] == $item['cat_id']) {
+                                            $display_img = $c['resolved_image'] ?? '';
+                                            break;
+                                        }
+                                    }
+                                }
                                 
                                 // Suppléments de ce plat
                                 $item_supps = $supplements_by_item[$item['id']] ?? [];
@@ -612,7 +637,9 @@ $t = $ui_texts[$lang];
             
             const modalImg = document.getElementById('modal-img');
             if (img && img !== '') {
-                modalImg.src = img + '?width=800';
+                // Les images statiques (/assets/...) ne supportent pas ?width=, 
+                // les images Supabase oui
+                modalImg.src = img.startsWith('/assets/') ? img : (img + '?width=800');
                 modalImg.parentElement.style.display = 'block';
             } else {
                 modalImg.parentElement.style.display = 'none';

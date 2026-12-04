@@ -30,6 +30,22 @@ $categories = $stmtCat->fetchAll();
 $stmtPre = $pdo->query("SELECT * FROM predefined_categories WHERE is_active = true");
 $predefined_all = $stmtPre->fetchAll();
 
+// Map slug → image_url
+$predefined_map = [];
+foreach ($predefined_all as $pc) {
+    $predefined_map[$pc['slug']] = $pc['image_url'];
+}
+
+// Résoudre l'image de chaque catégorie du gérant
+foreach ($categories as &$cat) {
+    $img = $cat['image_url'];
+    if (empty($img) && !empty($cat['predefined_slug']) && isset($predefined_map[$cat['predefined_slug']])) {
+        $img = $predefined_map[$cat['predefined_slug']];
+    }
+    $cat['resolved_image'] = $img;
+}
+unset($cat);
+
 // Tri global par ordre
 usort($predefined_all, function($a, $b) {
     return (int)$a['ordre'] <=> (int)$b['ordre'];
@@ -138,9 +154,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                         <?php foreach ($categories as $cat): ?>
                             <button type="button" class="admin-tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab(<?= $cat['id'] ?>)">
 
-                                <?php if (!empty($cat['image_url'])): ?>
+                                <?php if (!empty($cat['resolved_image'])): ?>
                                     <div class="admin-tab-img-wrapper">
-                                        <img src="<?= htmlspecialchars($cat['image_url']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
+                                        <img src="<?= htmlspecialchars($cat['resolved_image']) ?>" alt="<?= htmlspecialchars($cat['nom']) ?>" loading="lazy">
                                     </div>
                                 <?php else: ?>
                                     <div class="admin-tab-img-wrapper" style="background:var(--surface-muted); color:var(--text-gray);">
@@ -315,9 +331,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                     onclick="selectPredefined(this)">
                                 <div class="picker-card-img">
                                     <?php if (!empty($pcat['image_url'])): ?>
-                                        <img src="<?= htmlspecialchars($pcat['image_url']) ?>" alt="" loading="lazy">
+                                        <img src="<?= htmlspecialchars($pcat['image_url']) ?>" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<span class=&quot;picker-emoji&quot;><?= htmlspecialchars($pcat['emoji_fallback']) ?></span>';">
                                     <?php else: ?>
-                                        <span class="picker-emoji"><?= $pcat['emoji_fallback'] ?></span>
+                                        <span class="picker-emoji"><?= htmlspecialchars($pcat['emoji_fallback']) ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <span class="picker-card-name"><?= htmlspecialchars($pcat['nom_fr']) ?></span>
@@ -753,8 +769,13 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         const nomFr = card.dataset.nomFr;
         const nomAr = card.dataset.nomAr;
         const nomEn = card.dataset.nomEn;
-        const image = card.dataset.image;
+        let image = card.dataset.image;
         const emoji = card.dataset.emoji;
+        
+        // Fallback : si pas d'URL en base, construire depuis le slug
+        if (!image) {
+            image = '/assets/predefined/categories/' + slug + '.webp';
+        }
 
         document.getElementById('add-cat-predefined-slug').value = slug;
         document.getElementById('add-cat-nom-fr').value = nomFr;
@@ -849,8 +870,12 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         const nomFr = card.dataset.nomFr;
         const nomAr = card.dataset.nomAr;
         const nomEn = card.dataset.nomEn;
-        const image = card.dataset.image;
+        let image = card.dataset.image;
         const emoji = card.dataset.emoji;
+        
+        if (!image) {
+            image = '/assets/predefined/categories/' + slug + '.webp';
+        }
 
         document.getElementById('edit-cat-predefined-slug').value = slug;
         document.getElementById('edit-cat-unlink').value = '0';

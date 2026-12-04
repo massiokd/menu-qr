@@ -44,7 +44,9 @@ foreach ($items_to_delete as $item) {
 // 4. Nettoyer l'image de la catégorie sur Supabase Storage
 // ⚠️ SEULEMENT si la catégorie est personnalisée (pas liée à la biblio)
 //    → si predefined_slug est rempli, l'image appartient à predefined_categories, on la garde
-if (empty($cat['predefined_slug']) && !empty($cat['image_url'])) {
+if (empty($cat['predefined_slug']) 
+    && !empty($cat['image_url']) 
+    && strpos($cat['image_url'], '/assets/predefined/') === false) {
     deleteFromSupabase($cat['image_url']);
 }
 
