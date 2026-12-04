@@ -815,3 +815,14 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     font-weight: 700; /* Un peu plus gras pour la lisibilité */
     color: var(--text);
 }
+/* Transition douce de l'image dans la modale */
+#modal-img {
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+/* Fond de la zone image (remplace --surface-muted non défini) */
+.modal-img-wrap {
+    background: var(--brand-light);
+    position: relative;
+}

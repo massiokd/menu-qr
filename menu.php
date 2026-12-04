@@ -626,85 +626,108 @@ $t = $ui_texts[$lang];
         }
 
         // NOUVEAU : OUVRIR LA FICHE PLAT
-        function openItemModal(el) {
-            const name = el.getAttribute('data-name');
-            const desc = el.getAttribute('data-desc');
-            const img = el.getAttribute('data-img');
-            const price = el.getAttribute('data-price');
-            const oldPrice = el.getAttribute('data-old-price');
-            const currency = el.getAttribute('data-currency');
-            const tags = el.getAttribute('data-tags');
-            const suppsJson = el.getAttribute('data-supps');
+// NOUVEAU : OUVRIR LA FICHE PLAT (avec préchargement propre de l'image)
+function openItemModal(el) {
+    const name = el.getAttribute('data-name');
+    const desc = el.getAttribute('data-desc');
+    const img = el.getAttribute('data-img');
+    const price = el.getAttribute('data-price');
+    const oldPrice = el.getAttribute('data-old-price');
+    const currency = el.getAttribute('data-currency');
+    const tags = el.getAttribute('data-tags');
+    const suppsJson = el.getAttribute('data-supps');
+    
+    document.getElementById('modal-name').innerText = name;
+    document.getElementById('modal-desc').innerText = desc || "Aucune description fournie.";
+    
+    // ============ GESTION IMAGE : PAS DE FLASH ============
+    const modalImg = document.getElementById('modal-img');
+    const modalImgWrap = modalImg.parentElement;
+    
+    // 1) On vide IMMÉDIATEMENT l'ancienne image (plus aucune trace)
+    modalImg.style.opacity = '0';
+    modalImg.removeAttribute('src');
+    
+    if (img && img !== '') {
+        const newSrc = img.startsWith('/assets/') ? img : (img + '?width=800');
+        
+        // 2) On précharge la nouvelle image en coulisses
+        const preloader = new Image();
+        
+        preloader.onload = function () {
+            // 3) Seulement quand elle est prête → on l'affiche en fondu
+            modalImg.src = newSrc;
+            modalImg.style.opacity = '1';
+        };
+        
+        preloader.onerror = function () {
+            // Si l'image ne charge pas, on cache proprement la zone
+            modalImgWrap.style.display = 'none';
+        };
+        
+        preloader.src = newSrc;
+        modalImgWrap.style.display = 'block';
+    } else {
+        modalImgWrap.style.display = 'none';
+    }
+    // ======================================================
+    
+    document.getElementById('modal-price').innerHTML = price + ' <span style="font-size:0.8rem;opacity:0.8;">' + currency + '</span>';
+    const modalOldPrice = document.getElementById('modal-old-price');
+    if (oldPrice) {
+        modalOldPrice.innerText = oldPrice + ' ' + currency;
+        modalOldPrice.style.display = 'inline';
+    } else {
+        modalOldPrice.style.display = 'none';
+    }
+    
+    const tagsContainer = document.getElementById('modal-tags-container');
+    tagsContainer.innerHTML = '';
+    if (tags) {
+        const tagMap = {
+            'nouveau': 'Nouveau', 'best-seller': 'Best-seller', 'epice': 'Épicé',
+            'fait-maison': 'Fait maison', 'sans-gluten': 'Sans gluten',
+            'vegetarien': 'Végétarien', 'sans-porc': 'Sans porc', 'contient-fruits-a-coque': 'Fruits à coque'
+        };
+        tags.split(',').forEach(t => {
+            if(tagMap[t]) tagsContainer.innerHTML += `<span class="item-tag tag-${t}">${tagMap[t]}</span>`;
+        });
+    }
+    
+    // Afficher les suppléments
+    const suppWrapper = document.getElementById('modal-supplements');
+    const suppList = document.getElementById('modal-supp-list');
+    suppList.innerHTML = '';
+    
+    let supps = [];
+    try {
+        supps = suppsJson ? JSON.parse(suppsJson) : [];
+    } catch (e) {
+        supps = [];
+    }
+    
+    if (supps.length > 0) {
+        supps.forEach(function(sup) {
+            const prixDisplay = sup.prix > 0 
+                ? '+ ' + Math.round(sup.prix).toLocaleString('fr-FR') + ' ' + currency
+                : 'Gratuit';
+            const prixClass = sup.prix > 0 ? 'supp-price-paid' : 'supp-price-free';
             
-            document.getElementById('modal-name').innerText = name;
-            document.getElementById('modal-desc').innerText = desc || "Aucune description fournie.";
-            
-            const modalImg = document.getElementById('modal-img');
-            if (img && img !== '') {
-                // Les images statiques (/assets/...) ne supportent pas ?width=, 
-                // les images Supabase oui
-                modalImg.src = img.startsWith('/assets/') ? img : (img + '?width=800');
-                modalImg.parentElement.style.display = 'block';
-            } else {
-                modalImg.parentElement.style.display = 'none';
-            }
-            
-            document.getElementById('modal-price').innerHTML = price + ' <span style="font-size:0.8rem;opacity:0.8;">' + currency + '</span>';
-            const modalOldPrice = document.getElementById('modal-old-price');
-            if (oldPrice) {
-                modalOldPrice.innerText = oldPrice + ' ' + currency;
-                modalOldPrice.style.display = 'inline';
-            } else {
-                modalOldPrice.style.display = 'none';
-            }
-            
-            const tagsContainer = document.getElementById('modal-tags-container');
-            tagsContainer.innerHTML = '';
-            if (tags) {
-                const tagMap = {
-                    'nouveau': 'Nouveau', 'best-seller': 'Best-seller', 'epice': 'Épicé',
-                    'fait-maison': 'Fait maison', 'sans-gluten': 'Sans gluten',
-                    'vegetarien': 'Végétarien', 'sans-porc': 'Sans porc', 'contient-fruits-a-coque': 'Fruits à coque'
-                };
-                tags.split(',').forEach(t => {
-                    if(tagMap[t]) tagsContainer.innerHTML += `<span class="item-tag tag-${t}">${tagMap[t]}</span>`;
-                });
-            }
-            
-            // NOUVEAU : Afficher les suppléments
-            const suppWrapper = document.getElementById('modal-supplements');
-            const suppList = document.getElementById('modal-supp-list');
-            suppList.innerHTML = '';
-            
-            let supps = [];
-            try {
-                supps = suppsJson ? JSON.parse(suppsJson) : [];
-            } catch (e) {
-                supps = [];
-            }
-            
-            if (supps.length > 0) {
-                supps.forEach(function(sup) {
-                    const prixDisplay = sup.prix > 0 
-                        ? '+ ' + Math.round(sup.prix).toLocaleString('fr-FR') + ' ' + currency
-                        : 'Gratuit';
-                    const prixClass = sup.prix > 0 ? 'supp-price-paid' : 'supp-price-free';
-                    
-                    suppList.innerHTML += `
-                        <div class="modal-supp-row">
-                            <span class="modal-supp-name">${escapeHtml(sup.nom)}</span>
-                            <span class="modal-supp-price ${prixClass}">${prixDisplay}</span>
-                        </div>
-                    `;
-                });
-                suppWrapper.style.display = 'block';
-            } else {
-                suppWrapper.style.display = 'none';
-            }
-            
-            document.getElementById('item-modal').classList.add('active');
-            document.body.style.overflow = 'hidden';
-        }
+            suppList.innerHTML += `
+                <div class="modal-supp-row">
+                    <span class="modal-supp-name">${escapeHtml(sup.nom)}</span>
+                    <span class="modal-supp-price ${prixClass}">${prixDisplay}</span>
+                </div>
+            `;
+        });
+        suppWrapper.style.display = 'block';
+    } else {
+        suppWrapper.style.display = 'none';
+    }
+    
+    document.getElementById('item-modal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
         
         // Helper anti-XSS
         function escapeHtml(text) {
@@ -854,6 +877,17 @@ document.addEventListener('click', function () {
     const btn = switcher ? switcher.querySelector('.lang-current-btn') : null;
     if (switcher) switcher.classList.remove('open');
     if (btn) btn.setAttribute('aria-expanded', 'false');
+});
+
+// Précharge toutes les images des plats en arrière-plan (au cas où)
+window.addEventListener('load', () => {
+    document.querySelectorAll('.menu-card[data-img]').forEach(card => {
+        const img = card.getAttribute('data-img');
+        if (!img) return;
+        const url = img.startsWith('/assets/') ? img : (img + '?width=800');
+        const pre = new Image();
+        pre.src = url;
+    });
 });
     </script>
 </body>
