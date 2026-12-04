@@ -1454,3 +1454,208 @@ html[data-theme="dark"] .ccp-amount-pill {
     gap: 0.5rem;
     min-height: 44px;
 }
+/* ====================================================
+   SUPPLÉMENTS (Formulaire plat)
+   ==================================================== */
+.supp-selected-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    background: var(--surface-muted);
+    border-radius: 0.75rem;
+    padding: 0.5rem;
+}
+
+.supp-selected-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: 0.6rem;
+    padding: 0.5rem 0.65rem;
+}
+
+.supp-selected-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-dark);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.supp-selected-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+}
+
+.supp-price-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    background: var(--surface-muted);
+    border-radius: 0.4rem;
+    padding: 0.15rem 0.4rem;
+}
+
+.supp-price-input-wrap input {
+    width: 55px;
+    border: none;
+    background: transparent;
+    text-align: right;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    outline: none;
+    padding: 0.15rem 0;
+    -moz-appearance: textfield;
+}
+.supp-price-input-wrap input::-webkit-outer-spin-button,
+.supp-price-input-wrap input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.supp-price-input-wrap span {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-gray);
+}
+
+.supp-remove-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: var(--danger-bg);
+    color: var(--danger);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+.supp-remove-btn:hover {
+    background: #fecaca;
+}
+
+.supp-empty-msg {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-gray);
+    padding: 0.75rem;
+    margin: 0;
+}
+
+/* Recherche bibliothèque */
+.supp-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: 0.75rem;
+    padding: 0.35rem 0.85rem;
+    margin-bottom: 0.75rem;
+    min-height: 44px;
+}
+.supp-search-wrap i {
+    color: var(--text-gray);
+    flex-shrink: 0;
+}
+.supp-search-wrap input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--text-dark);
+    outline: none;
+    min-height: 38px;
+}
+.supp-search-wrap input::placeholder {
+    color: var(--text-gray);
+}
+
+/* Grille de chips */
+.supp-library-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 0.25rem;
+    margin-bottom: 0.5rem;
+}
+.supp-library-grid::-webkit-scrollbar {
+    width: 5px;
+}
+.supp-library-grid::-webkit-scrollbar-thumb {
+    background: var(--border-light);
+    border-radius: 3px;
+}
+
+.supp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.7rem;
+    background: var(--surface);
+    border: 1.5px solid var(--border-light);
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+.supp-chip:hover {
+    border-color: var(--brand-color);
+    background: var(--brand-light);
+}
+
+.supp-chip-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--brand-color);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    flex-shrink: 0;
+}
+
+.supp-chip.selected {
+    background: var(--brand-color);
+    border-color: var(--brand-color);
+    color: #fff;
+}
+.supp-chip.selected .supp-chip-icon {
+    background: rgba(255, 255, 255, 0.3);
+}
+.supp-chip.selected .supp-chip-icon i::before {
+    content: "\f00c"; /* check au lieu de plus */
+}
+
+.supp-empty-search {
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--text-gray);
+    padding: 1rem;
+}

@@ -21,8 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom_en = $_POST['nom_en'] ?? null;
     $description_en = $_POST['description_en'] ?? null;
 
-        $tags = isset($_POST['tags']) ? implode(',', $_POST['tags']) : null;
-    // On nettoie pour mettre NULL si c'est vide (plus propre en BDD)
+    $tags = isset($_POST['tags']) ? implode(',', $_POST['tags']) : null;
     $nom_ar = empty($nom_ar) ? null : trim($nom_ar);
     $description_ar = empty($description_ar) ? null : trim($description_ar);
     $nom_en = empty($nom_en) ? null : trim($nom_en);
@@ -31,15 +30,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $image_url = $existing_image; 
     $delete_image = $_POST['delete_image'] ?? 0;
 
-    // Si le gérant a cliqué sur la corbeille
     if ($delete_image == 1) {
         if (!empty($existing_image)) {
-            deleteFromSupabase($existing_image); // On supprime de Supabase
+            deleteFromSupabase($existing_image);
         }
         $image_url = null;
     }
 
-    // Gestion de l'upload (si une nouvelle image est choisie)
     $fileToUpload = null;
     if (isset($_FILES['image_camera']) && $_FILES['image_camera']['size'] > 0) {
         $fileToUpload = $_FILES['image_camera'];
@@ -50,7 +47,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($fileToUpload) {
         $new_url = uploadToSupabase($fileToUpload, 'plat');
         if ($new_url) {
-            // Si on upload une nouvelle image, on supprime l'ancienne si elle existe encore
             if (!empty($existing_image) && $delete_image == 0) {
                 deleteFromSupabase($existing_image);
             }
@@ -62,29 +58,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Sauvegarde en base
-    if ($item_id) {
-        $stmtCurrent = $pdo->prepare("SELECT prix, ancien_prix FROM items WHERE id = ?");
-        $stmtCurrent->execute([$item_id]);
-        $current = $stmtCurrent->fetch();
-        $prix_actuel = $current['prix'];
-        $ancien_prix_actuel = $current['ancien_prix'];
+    // Transaction pour item + suppléments
+    $pdo->beginTransaction();
+    try {
+        // 1. Insert / Update de l'item
+        if ($item_id) {
+            $stmtCurrent = $pdo->prepare("SELECT prix, ancien_prix FROM items WHERE id = ?");
+            $stmtCurrent->execute([$item_id]);
+            $current = $stmtCurrent->fetch();
+            $prix_actuel = $current['prix'];
+            $ancien_prix_actuel = $current['ancien_prix'];
 
-        if ($prix < $prix_actuel) {
-            if (empty($ancien_prix_actuel)) {
-                $nouvel_ancien_prix = $prix_actuel;
+            if ($prix < $prix_actuel) {
+                $nouvel_ancien_prix = empty($ancien_prix_actuel) ? $prix_actuel : $ancien_prix_actuel;
             } else {
-                $nouvel_ancien_prix = $ancien_prix_actuel;
+                $nouvel_ancien_prix = null;
             }
+
+            $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=?, nom_en=?, description_en=?, tags=? WHERE id=?");
+            $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags, $item_id]);
         } else {
-            $nouvel_ancien_prix = null;
+            $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar, nom_en, description_en, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags]);
+            $item_id = $pdo->lastInsertId();
         }
 
-        $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=?, nom_en=?, description_en=?, tags=? WHERE id=?");
-        $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags, $item_id]);
-    } else {
-        $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar, nom_en, description_en, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags]);
+        // 2. Suppléments : DELETE puis INSERT
+        if ($item_id) {
+            $pdo->prepare("DELETE FROM item_supplements WHERE item_id = ?")->execute([$item_id]);
+
+            if (!empty($_POST['supplements']) && is_array($_POST['supplements'])) {
+                $stmtIns = $pdo->prepare("
+                    INSERT INTO item_supplements (item_id, nom_fr, nom_ar, nom_en, prix, ordre) 
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ");
+                $ordre = 0;
+                foreach ($_POST['supplements'] as $sup) {
+                    $s_nom_fr = trim($sup['nom_fr'] ?? '');
+                    if (empty($s_nom_fr)) continue;
+
+                    $s_nom_ar = trim($sup['nom_ar'] ?? '');
+                    $s_nom_en = trim($sup['nom_en'] ?? '');
+                    $s_prix = max(0, (float)($sup['prix'] ?? 0));
+
+                    $stmtIns->execute([
+                        $item_id,
+                        $s_nom_fr,
+                        $s_nom_ar !== '' ? $s_nom_ar : null,
+                        $s_nom_en !== '' ? $s_nom_en : null,
+                        $s_prix,
+                        $ordre++
+                    ]);
+                }
+            }
+        }
+
+        $pdo->commit();
+
+    } catch (Exception $e) {
+        $pdo->rollBack();
+        error_log("Save item error: " . $e->getMessage());
+        die("Erreur lors de l'enregistrement : " . $e->getMessage());
     }
 }
 

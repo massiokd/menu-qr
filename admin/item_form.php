@@ -38,6 +38,23 @@ if ($item_id) {
 $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? ORDER BY ordre ASC");
 $stmtCat->execute([$resto_id]);
 $categories = $stmtCat->fetchAll();
+// Charger les suppléments existants (si on modifie)
+$current_supplements = [];
+if ($item_id) {
+    $stmtSupp = $pdo->prepare("SELECT * FROM item_supplements WHERE item_id = ? ORDER BY ordre ASC");
+    $stmtSupp->execute([$item_id]);
+    $current_supplements = $stmtSupp->fetchAll();
+}
+
+// Charger la bibliothèque de suppléments
+$stmtPreSupp = $pdo->query("SELECT * FROM predefined_supplements WHERE is_active = true ORDER BY ordre ASC");
+$predefined_supplements = $stmtPreSupp->fetchAll();
+
+// Petit lookup pour retrouver un supplément prédéfini par son nom FR
+$predefined_by_name = [];
+foreach ($predefined_supplements as $ps) {
+    $predefined_by_name[strtolower($ps['nom_fr'])] = $ps;
+}
 ?>
 
 <!-- ON ENVELOPPE TOUT DANS LE TURBO FRAME -->
@@ -148,6 +165,64 @@ $categories = $stmtCat->fetchAll();
                 </div>
             </details>
 
+<!-- ========================================== -->
+<!-- SUPPLÉMENTS                                 -->
+<!-- ========================================== -->
+<details class="form-section" id="supplements-section" <?= !empty($current_supplements) ? 'open' : '' ?>>
+    <summary>
+        Suppléments
+        <span id="supp-count-badge" style="background:var(--brand-color); color:#fff; font-size:0.7rem; padding:0.15rem 0.5rem; border-radius:999px; margin-left:0.5rem; font-weight:800;"><?= count($current_supplements) ?></span>
+    </summary>
+    <div class="section-content">
+        <p style="font-size:0.78rem; color:var(--text-gray); margin-bottom:0.5rem;">
+            Ajoutez des options payantes ou gratuites pour ce plat (ex: cheddar +100 DA).
+        </p>
+
+        <!-- 1. Liste des suppléments sélectionnés -->
+        <div id="selected-supplements" class="supp-selected-list">
+            <p class="supp-empty-msg" id="supp-empty-msg" style="color:var(--text-gray); font-size:0.85rem; text-align:center; padding:0.75rem;">
+                Aucun supplément ajouté pour ce plat.
+            </p>
+        </div>
+
+        <!-- 2. Bouton ajouter custom -->
+        <button type="button" class="btn-secondary-sm" onclick="addCustomSupplement()" style="width:100%; margin-bottom:1rem;">
+            <i class="fa-solid fa-plus"></i> Créer un supplément personnalisé
+        </button>
+
+        <!-- 3. Recherche dans la bibliothèque -->
+        <label class="field-label" style="font-size:0.8rem;">Ajouter depuis la bibliothèque :</label>
+        <div class="supp-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="supp-search-input" placeholder="Rechercher (Cheddar, Sauce, Frites...)" oninput="filterSupplements(this.value)" autocomplete="off">
+        </div>
+
+        <!-- 4. Grille de chips (bibliothèque) -->
+        <div id="supp-library" class="supp-library-grid">
+            <?php foreach ($predefined_supplements as $ps):
+                $search_str = mb_strtolower($ps['nom_fr'] . ' ' . $ps['nom_ar'] . ' ' . $ps['nom_en'], 'UTF-8');
+            ?>
+                <button type="button" class="supp-chip"
+                        data-search="<?= htmlspecialchars($search_str) ?>"
+                        data-name="<?= htmlspecialchars($ps['nom_fr']) ?>"
+                        data-name-ar="<?= htmlspecialchars($ps['nom_ar']) ?>"
+                        data-name-en="<?= htmlspecialchars($ps['nom_en']) ?>"
+                        onclick="toggleSupplementFromLibrary(this)">
+                    <span class="supp-chip-label"><?= htmlspecialchars($ps['nom_fr']) ?></span>
+                    <span class="supp-chip-icon"><i class="fa-solid fa-plus"></i></span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+
+        <div id="supp-empty-search" class="supp-empty-search" style="display:none;">
+            Aucun supplément ne correspond à votre recherche.
+        </div>
+
+        <!-- 5. Inputs cachés envoyés au serveur -->
+        <div id="supplements-inputs"></div>
+    </div>
+</details>
+
             <div class="field-group">
                 <label class="field-label" for="prix">Prix (DZD)</label>
                 <input type="number" id="prix" name="prix" class="form-control" value="<?= htmlspecialchars($item['prix']) ?>" required placeholder="Ex. : 800" min="0" step="1" inputmode="numeric">
@@ -248,6 +323,187 @@ $categories = $stmtCat->fetchAll();
             };
             reader.readAsDataURL(file);
         }
+
+    // ==========================================
+    // SUPPLÉMENTS
+    // ==========================================
+    // State : liste des suppléments sélectionnés
+    window.selectedSupplements = <?= json_encode(array_map(function($s) {
+        return [
+            'nom_fr' => $s['nom_fr'],
+            'nom_ar' => $s['nom_ar'] ?? '',
+            'nom_en' => $s['nom_en'] ?? '',
+            'prix'   => (float)$s['prix'],
+        ];
+    }, $current_supplements), JSON_UNESCAPED_UNICODE) ?>;
+
+    function renderSelectedSupplements() {
+        const container = document.getElementById('selected-supplements');
+        const emptyMsg = document.getElementById('supp-empty-msg');
+        const badge = document.getElementById('supp-count-badge');
+
+        if (!container) return;
+
+        // Nettoyer
+        container.innerHTML = '';
+
+        if (selectedSupplements.length === 0) {
+            container.innerHTML = '<p class="supp-empty-msg" style="color:var(--text-gray); font-size:0.85rem; text-align:center; padding:0.75rem;">Aucun supplément ajouté pour ce plat.</p>';
+        } else {
+            selectedSupplements.forEach(function(sup, index) {
+                const item = document.createElement('div');
+                item.className = 'supp-selected-item';
+                item.innerHTML = `
+                    <div class="supp-selected-name">
+                        <i class="fa-solid fa-check-circle" style="color:var(--success);"></i>
+                        <span>${escapeHtml(sup.nom_fr)}</span>
+                    </div>
+                    <div class="supp-selected-actions">
+                        <div class="supp-price-input-wrap">
+                            <input type="number" min="0" step="50" value="${sup.prix}" inputmode="numeric" onchange="updateSupplementPrice(${index}, this.value)">
+                            <span>DA</span>
+                        </div>
+                        <button type="button" class="supp-remove-btn" onclick="removeSupplement(${index})" title="Retirer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        if (badge) badge.textContent = selectedSupplements.length;
+        syncSupplementInputs();
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function toggleSupplementFromLibrary(btn) {
+        const nomFr = btn.dataset.name;
+        const nomAr = btn.dataset.nameAr || '';
+        const nomEn = btn.dataset.nameEn || '';
+
+        // Vérifier si déjà sélectionné
+        const existingIndex = selectedSupplements.findIndex(function(s) {
+            return s.nom_fr.toLowerCase() === nomFr.toLowerCase();
+        });
+
+        if (existingIndex >= 0) {
+            // Retirer
+            selectedSupplements.splice(existingIndex, 1);
+            btn.classList.remove('selected');
+        } else {
+            // Ajouter avec prix 0 par défaut
+            selectedSupplements.push({
+                nom_fr: nomFr,
+                nom_ar: nomAr,
+                nom_en: nomEn,
+                prix: 0
+            });
+            btn.classList.add('selected');
+        }
+
+        renderSelectedSupplements();
+    }
+
+    function updateSupplementPrice(index, newPrix) {
+        if (selectedSupplements[index]) {
+            selectedSupplements[index].prix = parseFloat(newPrix) || 0;
+            syncSupplementInputs();
+        }
+    }
+
+    function removeSupplement(index) {
+        const removed = selectedSupplements.splice(index, 1)[0];
+        // Décocher la chip correspondante si elle existe
+        if (removed) {
+            document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
+                if (chip.dataset.name.toLowerCase() === removed.nom_fr.toLowerCase()) {
+                    chip.classList.remove('selected');
+                }
+            });
+        }
+        renderSelectedSupplements();
+    }
+
+    function addCustomSupplement() {
+        const nom = prompt("Nom du supplément (ex: Sauce piquante maison) :");
+        if (!nom || !nom.trim()) return;
+        const prixStr = prompt("Prix en DA (0 si gratuit) :", "0");
+        const prix = parseFloat(prixStr) || 0;
+
+        selectedSupplements.push({
+            nom_fr: nom.trim(),
+            nom_ar: '',
+            nom_en: '',
+            prix: prix
+        });
+        renderSelectedSupplements();
+    }
+
+    function filterSupplements(query) {
+        query = query.toLowerCase().trim();
+        let totalVisible = 0;
+
+        document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
+            const match = !query || (chip.dataset.search || '').includes(query);
+            chip.style.display = match ? '' : 'none';
+            if (match) totalVisible++;
+        });
+
+        const emptySearch = document.getElementById('supp-empty-search');
+        if (emptySearch) emptySearch.style.display = totalVisible === 0 ? 'block' : 'none';
+    }
+
+    function syncSupplementInputs() {
+        const container = document.getElementById('supplements-inputs');
+        if (!container) return;
+        container.innerHTML = '';
+
+        selectedSupplements.forEach(function(sup, i) {
+            const fields = ['nom_fr', 'nom_ar', 'nom_en', 'prix'];
+            fields.forEach(function(field) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'supplements[' + i + '][' + field + ']';
+                input.value = sup[field] || '';
+                container.appendChild(input);
+            });
+        });
+    }
+
+    // Initialisation au chargement
+    document.addEventListener('DOMContentLoaded', function() {
+        // Marquer les chips déjà sélectionnées (mode édition)
+        if (window.selectedSupplements && window.selectedSupplements.length > 0) {
+            document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
+                const matches = selectedSupplements.some(function(s) {
+                    return s.nom_fr.toLowerCase() === chip.dataset.name.toLowerCase();
+                });
+                if (matches) chip.classList.add('selected');
+            });
+        }
+        renderSelectedSupplements();
+    });
+
+    // Fallback si déjà chargé (Turbo)
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        setTimeout(function() {
+            if (window.selectedSupplements && window.selectedSupplements.length > 0) {
+                document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
+                    const matches = selectedSupplements.some(function(s) {
+                        return s.nom_fr.toLowerCase() === chip.dataset.name.toLowerCase();
+                    });
+                    if (matches) chip.classList.add('selected');
+                });
+            }
+            renderSelectedSupplements();
+        }, 50);
+    }
 
         // On ajoute l'effet de chargement au bouton submit
         document.getElementById('item-form').addEventListener('submit', function () {
