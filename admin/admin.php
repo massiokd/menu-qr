@@ -205,10 +205,11 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                         title="Modifier la catégorie">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <button type="button" class="icon-btn delete"
-                                        data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
-                                        data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
-                                        onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
+<button type="button" class="icon-btn delete"
+        data-delete-url="../actions/delete_category.php?id=<?= (int)$cat['id'] ?>"
+        data-delete-label="<?= htmlspecialchars($cat['nom'], ENT_QUOTES, 'UTF-8') ?>"
+        data-item-count="<?= count($items) ?>"
+        onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                                 <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
@@ -914,9 +915,21 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     function closeDuplicateModal() { document.getElementById('duplicate-modal').classList.remove('active'); }
 
     function triggerDeleteCategory(btn) {
-        const url = btn.getAttribute('data-delete-url');
-        const name = btn.getAttribute('data-delete-label') || 'cette catégorie';
-        openDeleteModal(url, 'Supprimer la catégorie « ' + name + ' » ?');
+        const url   = btn.getAttribute('data-delete-url');
+        const name  = btn.getAttribute('data-delete-label') || 'cette catégorie';
+        const count = parseInt(btn.getAttribute('data-item-count') || '0', 10);
+
+        let message = 'Supprimer la catégorie « ' + name + ' » ?';
+
+        if (count > 0) {
+            message += '<br><br><span style="color:#dc2626; font-weight:700; font-size:0.9rem;">⚠️ Attention : ' 
+                     + count + ' plat' + (count > 1 ? 's' : '') 
+                     + ' ser' + (count > 1 ? 'ont' : 'a') 
+                     + ' également supprimé' + (count > 1 ? 's' : '') 
+                     + '.</span>';
+        }
+
+        openDeleteModal(url, message);
     }
 
     // 9. PREVIEW IMAGE CATÉGORIE

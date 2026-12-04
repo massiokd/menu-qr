@@ -6,9 +6,9 @@ require '../config/db.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
 
 if (isset($_GET['id'])) {
-    $cat_id = $_GET['id'];
+    $cat_id = (int)$_GET['id'];
     $pdo = getDB();
-    $resto_id = $_SESSION['restaurant_id'];
+    $resto_id = (int)$_SESSION['restaurant_id'];
 
     // 1. Récupérer la catégorie
     $stmt = $pdo->prepare("SELECT * FROM categories WHERE id = ? AND restaurant_id = ?");
@@ -16,49 +16,84 @@ if (isset($_GET['id'])) {
     $cat = $stmt->fetch();
 
     if ($cat) {
-        // 2. Calculer le nouvel ordre
-        $stmtOrder = $pdo->prepare("SELECT MAX(ordre) FROM categories WHERE restaurant_id = ?");
-        $stmtOrder->execute([$resto_id]);
-        $new_ordre = (int)$stmtOrder->fetchColumn() + 1;
+        $pdo->beginTransaction();
+        try {
+            // 2. Calculer le nouvel ordre
+            $stmtOrder = $pdo->prepare("SELECT MAX(ordre) FROM categories WHERE restaurant_id = ?");
+            $stmtOrder->execute([$resto_id]);
+            $new_ordre = (int)$stmtOrder->fetchColumn() + 1;
 
-        // 3. Préparer les noms
-        $nom = $cat['nom'] . ' (Copie)';
-        $nom_ar = !empty($cat['nom_ar']) ? $cat['nom_ar'] . ' (نسخة)' : null;
-        $nom_en = !empty($cat['nom_en']) ? $cat['nom_en'] . ' (Copy)' : null;
+            // 3. Préparer les noms
+            $nom = $cat['nom'] . ' (Copie)';
+            $nom_ar = !empty($cat['nom_ar']) ? $cat['nom_ar'] . ' (نسخة)' : null;
+            $nom_en = !empty($cat['nom_en']) ? $cat['nom_en'] . ' (Copy)' : null;
 
-        // 4. Insérer la nouvelle catégorie
-        $stmtInsertCat = $pdo->prepare("INSERT INTO categories (restaurant_id, nom, nom_ar, nom_en, image_url, ordre) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmtInsertCat->execute([$resto_id, $nom, $nom_ar, $nom_en, $cat['image_url'], $new_ordre]);
-        $new_cat_id = $pdo->lastInsertId();
-
-        // 5. Récupérer et copier tous les plats de cette catégorie
-        $stmtItems = $pdo->prepare("SELECT * FROM items WHERE category_id = ?");
-        $stmtItems->execute([$cat_id]);
-        $items = $stmtItems->fetchAll();
-
-        $stmtInsertItem = $pdo->prepare("
-            INSERT INTO items (category_id, nom, description, prix, image_url, disponible, ordre, nom_ar, description_ar, nom_en, description_en) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-
-        foreach ($items as $item) {
-            $item_nom = $item['nom'] . ' (Copie)';
-            $item_nom_ar = !empty($item['nom_ar']) ? $item['nom_ar'] . ' (نسخة)' : null;
-            $item_nom_en = !empty($item['nom_en']) ? $item['nom_en'] . ' (Copy)' : null;
-            
-            $stmtInsertItem->execute([
-                $new_cat_id, 
-                $item_nom, 
-                $item['description'], 
-                $item['prix'], 
-                $item['image_url'], 
-                $item['disponible'], 
-                $item['ordre'],
-                $item_nom_ar,
-                $item['description_ar'],
-                $item_nom_en,
-                $item['description_en']
+            // 4. Insérer la nouvelle catégorie (avec predefined_slug pour garder le lien biblio)
+            $stmtInsertCat = $pdo->prepare("
+                INSERT INTO categories (restaurant_id, nom, nom_ar, nom_en, image_url, ordre, predefined_slug) 
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmtInsertCat->execute([
+                $resto_id, $nom, $nom_ar, $nom_en, 
+                $cat['image_url'], $new_ordre, 
+                $cat['predefined_slug'] ?? null
             ]);
+            $new_cat_id = (int)$pdo->lastInsertId();
+
+            // 5. Copier tous les plats + leurs suppléments
+            $stmtItems = $pdo->prepare("SELECT * FROM items WHERE category_id = ?");
+            $stmtItems->execute([$cat_id]);
+            $items = $stmtItems->fetchAll();
+
+            $stmtInsertItem = $pdo->prepare("
+                INSERT INTO items (category_id, nom, description, prix, image_url, disponible, ordre, nom_ar, description_ar, nom_en, description_en, tags) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $stmtGetSupp = $pdo->prepare("SELECT * FROM item_supplements WHERE item_id = ? ORDER BY ordre ASC");
+            $stmtInsSupp = $pdo->prepare("
+                INSERT INTO item_supplements (item_id, nom_fr, nom_ar, nom_en, prix, ordre) 
+                VALUES (?, ?, ?, ?, ?, ?)
+            ");
+
+            foreach ($items as $item) {
+                $item_nom    = $item['nom'] . ' (Copie)';
+                $item_nom_ar = !empty($item['nom_ar']) ? $item['nom_ar'] . ' (نسخة)' : null;
+                $item_nom_en = !empty($item['nom_en']) ? $item['nom_en'] . ' (Copy)' : null;
+
+                $stmtInsertItem->execute([
+                    $new_cat_id,
+                    $item_nom,
+                    $item['description'],
+                    $item['prix'],
+                    $item['image_url'],
+                    $item['disponible'],
+                    $item['ordre'],
+                    $item_nom_ar,
+                    $item['description_ar'],
+                    $item_nom_en,
+                    $item['description_en'],
+                    $item['tags'] ?? null   // ✅ AJOUT
+                ]);
+                $new_item_id = (int)$pdo->lastInsertId();
+
+                // ✅ Copier les suppléments
+                $stmtGetSupp->execute([$item['id']]);
+                foreach ($stmtGetSupp->fetchAll() as $sup) {
+                    $stmtInsSupp->execute([
+                        $new_item_id,
+                        $sup['nom_fr'],
+                        $sup['nom_ar'],
+                        $sup['nom_en'],
+                        $sup['prix'],
+                        $sup['ordre']
+                    ]);
+                }
+            }
+
+            $pdo->commit();
+        } catch (Exception $e) {
+            $pdo->rollBack();
+            die("Erreur duplication catégorie : " . $e->getMessage());
         }
 
         header('Location: ../admin/admin.php?cat_id=' . $new_cat_id . '&success=duplicated');

@@ -2,15 +2,47 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
     die("Non autorisé");
 }
 
-$id = $_GET['id'] ?? 0;
+$id = (int)($_GET['id'] ?? 0);
+$resto_id = (int)$_SESSION['restaurant_id'];
 $pdo = getDB();
-$stmt = $pdo->prepare("DELETE FROM items WHERE id = ? AND category_id IN (SELECT id FROM categories WHERE restaurant_id = ?)");
-$stmt->execute([$id, $_SESSION['restaurant_id']]);
+
+if ($id <= 0 || $resto_id <= 0) {
+    header('Location: ../admin/admin.php');
+    exit;
+}
+
+// 1. Vérifier que le plat appartient bien à ce resto + récupérer son image
+$stmt = $pdo->prepare("
+    SELECT i.id, i.image_url 
+    FROM items i 
+    JOIN categories c ON i.category_id = c.id 
+    WHERE i.id = ? AND c.restaurant_id = ?
+");
+$stmt->execute([$id, $resto_id]);
+$item = $stmt->fetch();
+
+if ($item) {
+    // 2. Nettoyer l'image du Storage Supabase (si elle existe)
+    if (!empty($item['image_url'])) {
+        deleteFromSupabase($item['image_url']);
+    }
+
+    // 3. Supprimer le plat
+    // Le ON DELETE CASCADE supprime automatiquement les item_supplements
+    $stmtDel = $pdo->prepare("
+        DELETE FROM items 
+        WHERE id = ? AND category_id IN (
+            SELECT id FROM categories WHERE restaurant_id = ?
+        )
+    ");
+    $stmtDel->execute([$id, $resto_id]);
+}
 
 header('Location: ../admin/admin.php');
 exit;
