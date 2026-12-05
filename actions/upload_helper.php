@@ -1,105 +1,68 @@
 <?php
 function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
-    $supabaseUrl = getenv('SUPABASE_URL');
-    $supabaseKey = getenv('SUPABASE_SERVICE_ROLE_KEY');
-    
-    if (!$supabaseUrl || !$supabaseKey || $fileArray['error'] !== UPLOAD_ERR_OK) {
-        return null;
-    }
-    // ==========================================
-    // SÉCURITÉ ANTI-VIRUS & ANTI-PLANTAGE
-    // ==========================================
-    
-    // 1. Vérifier la taille (max 5 Mo pour ne pas saturer la RAM du VPS)
-    if ($fileArray['size'] > 5 * 1024 * 1024) {
-        error_log("Upload bloqué : Fichier trop volumineux.");
-        return null;
-    }
+    // 1. Vérifications de base
+    if ($fileArray['error'] !== UPLOAD_ERR_OK) return null;
+    if ($fileArray['size'] > 5 * 1024 * 1024) return null; // 5MB max
 
-    // 2. Vérifier le vrai type du fichier (côté serveur, pas côté client)
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $realMime = $finfo->file($fileArray['tmp_name']);
     $allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-
-    if (!in_array($realMime, $allowedMime, true)) {
-        error_log("Upload bloqué : Type MIME non autorisé (" . $realMime . ").");
-        return null;
-    }
-    // ==========================================
+    if (!in_array($realMime, $allowedMime, true)) return null;
 
     $tmpName = $fileArray['tmp_name'];
-    $cleanUrl = rtrim($supabaseUrl, '/');
-    
-    // --- 1. TENTATIVE DE COMPRESSION ET CONVERSION EN WEBP ---
-    // Le "@" permet d'ignorer les warnings si le format n'est pas supporté
+    $storageMode = getenv('STORAGE_MODE') ?: 'supabase';
+
+    // 2. Compression et conversion WebP (Ta logique d'origine)
     $image = @imagecreatefromstring(file_get_contents($tmpName));
-    
-    // SI PHP N'ARRIVE PAS À LIRE L'IMAGE (ex: AVIF, HEIC, SVG)
-    if (!$image) { 
-        error_log("Info: Format non supporté par GD. Upload du fichier original brut.");
-        
-        // On récupère l'extension d'origine
-        $extension = pathinfo($fileArray['name'], PATHINFO_EXTENSION);
-        if (empty($extension)) {
-            $extension = 'jpg'; // Par défaut
+    $compressedData = null;
+    $originalExtension = strtolower(pathinfo($fileArray['name'], PATHINFO_EXTENSION));
+
+    if ($image) {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $maxWidth = 800;
+
+        if ($width > $maxWidth) {
+            $newWidth = $maxWidth;
+            $newHeight = floor($height * ($maxWidth / $width));
+            $newImage = imagecreatetruecolor($newWidth, $newHeight);
+            imagealphablending($newImage, false);
+            imagesavealpha($newImage, true);
+            imagecopyresampled($newImage, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+            imagedestroy($image);
+            $image = $newImage;
         }
-        
-        // On génère un nom de fichier unique
-        $fileName = $fileNamePrefix . '_' . time() . '_' . uniqid() . '.' . $extension;
-        $url = $cleanUrl . '/storage/v1/object/menu-images/' . $fileName;
-        
-        // Upload brut sans compression
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, file_get_contents($tmpName)); 
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'apikey: ' . $supabaseKey,
-            'Authorization: Bearer ' . $supabaseKey,
-            'Content-Type: ' . $fileArray['type'],
-            'x-upsert: true'
-        ]);
-        
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode == 200 || $httpCode == 201) {
-            return $cleanUrl . '/storage/v1/object/public/menu-images/' . $fileName;
-        }
-        
-        error_log("Supabase Upload Fallback Error ($httpCode): " . $response);
-        return null; 
-    }
-
-    // --- 2. SI L'IMAGE EST LISIBLE : REDIMENSIONNEMENT ET WEBP ---
-    $width = imagesx($image);
-    $height = imagesy($image);
-    $maxWidth = 800;
-
-    if ($width > $maxWidth) {
-        $newWidth = $maxWidth;
-        $newHeight = floor($height * ($maxWidth / $width));
-        $newImage = imagecreatetruecolor($newWidth, $newHeight);
-        
-        // Garder la transparence pour le logo (PNG, WebP)
-        imagealphablending($newImage, false);
-        imagesavealpha($newImage, true);
-        
-        imagecopyresampled($newImage, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+        ob_start();
+        imagewebp($image, null, 75);
+        $compressedData = ob_get_clean();
         imagedestroy($image);
-        $image = $newImage;
+        $originalExtension = 'webp';
+    } else {
+        // Fallback si GD échoue (ex: SVG)
+        $compressedData = file_get_contents($tmpName);
     }
 
-    // Conversion en WebP (Qualité 75)
-    ob_start();
-    imagewebp($image, null, 75);
-    $compressedData = ob_get_clean();
-    imagedestroy($image);
+    $fileName = $fileNamePrefix . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $originalExtension;
 
-    // --- 3. UPLOAD VERS SUPABASE STORAGE ---
-    $fileName = $fileNamePrefix . '_' . time() . '_' . uniqid() . '.webp';
+    // 3. MODE VPS : Sauvegarde locale
+    if ($storageMode === 'local') {
+        $uploadDir = __DIR__ . '/../uploads/';
+        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+        
+        $targetFile = $uploadDir . $fileName;
+        if (file_put_contents($targetFile, $compressedData)) {
+            // On renvoie un chemin relatif (l'URL sera construite par le navigateur)
+            return '/uploads/' . $fileName; 
+        }
+        return null;
+    }
+
+    // 4. MODE SUPABASE (Ton mode actuel)
+    $supabaseUrl = getenv('SUPABASE_URL');
+    $supabaseKey = getenv('SUPABASE_SERVICE_ROLE_KEY');
+    if (!$supabaseUrl || !$supabaseKey) return null;
+
+    $cleanUrl = rtrim($supabaseUrl, '/');
     $url = $cleanUrl . '/storage/v1/object/menu-images/' . $fileName;
     
     $ch = curl_init();
@@ -110,7 +73,7 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
         'apikey: ' . $supabaseKey,
         'Authorization: Bearer ' . $supabaseKey,
-        'Content-Type: image/webp', 
+        'Content-Type: ' . ($originalExtension === 'webp' ? 'image/webp' : $realMime),
         'x-upsert: true'
     ]);
     
@@ -121,13 +84,22 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     if ($httpCode == 200 || $httpCode == 201) {
         return $cleanUrl . '/storage/v1/object/public/menu-images/' . $fileName;
     }
-    
-    error_log("Supabase Upload Error ($httpCode): " . $response);
     return null;
 }
 
-// La fonction deleteFromSupabase reste inchangée
 function deleteFromSupabase($fileUrl) {
+    $storageMode = getenv('STORAGE_MODE') ?: 'supabase';
+    
+    // Si on est en mode local
+    if ($storageMode === 'local') {
+        if (empty($fileUrl) || strpos($fileUrl, '/uploads/') === false) return false;
+        $fileName = basename(parse_url($fileUrl, PHP_URL_PATH));
+        $filePath = __DIR__ . '/../uploads/' . $fileName;
+        if (file_exists($filePath)) return unlink($filePath);
+        return false;
+    }
+
+    // Mode Supabase
     $supabaseUrl = getenv('SUPABASE_URL');
     $supabaseKey = getenv('SUPABASE_SERVICE_ROLE_KEY');
     if (!$supabaseUrl || !$supabaseKey || empty($fileUrl)) return false;

@@ -7,23 +7,22 @@ function getDB() {
     $name = getenv('DB_NAME') ?: 'postgres';
     $user = getenv('DB_USER');
     $pass = getenv('DB_PASSWORD');
+    
+    // NOUVEAU : On lit le mode SSL depuis l'environnement
+    $sslmode = getenv('DB_SSLMODE') ?: 'require'; 
 
-    // sslmode=require est obligatoire pour Supabase
-    $dsn = "pgsql:host=$host;port=$port;dbname=$name;sslmode=require";
+    $dsn = "pgsql:host=$host;port=$port;dbname=$name;sslmode=$sslmode";
     
     try {
         $pdo = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            
-            // 👇 LES OPTIMISATIONS AJOUTÉES ICI 👇
-            PDO::ATTR_PERSISTENT         => false, // Évite de saturer les connexions de Supabase
-            PDO::ATTR_EMULATE_PREPARES   => false, // Meilleure performance et sécurité pour PostgreSQL
-            PDO::ATTR_TIMEOUT            => 5      // Si la base met plus de 5s à répondre, on annule (évite le crash infini)
+            PDO::ATTR_PERSISTENT         => false,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+            PDO::ATTR_TIMEOUT            => 5
         ]);
         return $pdo;
     } catch (PDOException $e) {
-        // On affiche une erreur plus propre au lieu d'un écran blanc
         die("Une erreur est survenue lors de la connexion au serveur. Veuillez rafraîchir la page.");
     }
 }
