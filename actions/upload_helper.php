@@ -6,6 +6,26 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     if (!$supabaseUrl || !$supabaseKey || $fileArray['error'] !== UPLOAD_ERR_OK) {
         return null;
     }
+    // ==========================================
+    // SÉCURITÉ ANTI-VIRUS & ANTI-PLANTAGE
+    // ==========================================
+    
+    // 1. Vérifier la taille (max 5 Mo pour ne pas saturer la RAM du VPS)
+    if ($fileArray['size'] > 5 * 1024 * 1024) {
+        error_log("Upload bloqué : Fichier trop volumineux.");
+        return null;
+    }
+
+    // 2. Vérifier le vrai type du fichier (côté serveur, pas côté client)
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $realMime = $finfo->file($fileArray['tmp_name']);
+    $allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+    if (!in_array($realMime, $allowedMime, true)) {
+        error_log("Upload bloqué : Type MIME non autorisé (" . $realMime . ").");
+        return null;
+    }
+    // ==========================================
 
     $tmpName = $fileArray['tmp_name'];
     $cleanUrl = rtrim($supabaseUrl, '/');
