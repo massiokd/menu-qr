@@ -3,8 +3,8 @@ require '../config/db.php';
 require 'email_helper.php';
 
 // Sécurité : On demande un mot de passe secret dans l'URL
-$secret_key = "FENNEC_EXPIRATION_2026";
-if (!isset($_GET['key']) || $_GET['key'] !== $secret_key) {
+$secret_key = getenv('CRON_SECRET');
+if (!$secret_key || !isset($_GET['key']) || !hash_equals($secret_key, $_GET['key'])) {
     die("Accès refusé.");
 }
 

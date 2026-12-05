@@ -6,6 +6,51 @@ require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
 
+// ==========================================
+// SÉCURITÉ ANTI-VOL (IDOR)
+// ==========================================
+$pdo = getDB();
+$resto_id = (int)$_SESSION['restaurant_id'];
+$category_id = (int)($_POST['category_id'] ?? 0);
+$item_id_check = (int)($_POST['item_id'] ?? 0);
+$existing_image = $_POST['existing_image'] ?? '';
+$delete_image = (int)($_POST['delete_image'] ?? 0);
+
+// 1. Vérifier que la catégorie cible appartient bien au resto
+$stmtCheckCat = $pdo->prepare("SELECT id FROM categories WHERE id = ? AND restaurant_id = ?");
+$stmtCheckCat->execute([$category_id, $resto_id]);
+if (!$stmtCheckCat->fetch()) {
+    die("Erreur de sécurité : Catégorie invalide.");
+}
+
+// 2. Vérifier que le plat (si on le modifie) appartient bien au resto
+if ($item_id_check > 0) {
+    $stmtCheckItem = $pdo->prepare("
+        SELECT i.id FROM items i 
+        JOIN categories c ON i.category_id = c.id 
+        WHERE i.id = ? AND c.restaurant_id = ?
+    ");
+    $stmtCheckItem->execute([$item_id_check, $resto_id]);
+    if (!$stmtCheckItem->fetch()) {
+        die("Erreur de sécurité : Plat introuvable.");
+    }
+}
+
+// 3. Vérifier que l'image qu'on tente de supprimer appartient bien au resto
+if ($delete_image === 1 && !empty($existing_image)) {
+    $stmtCheckImg = $pdo->prepare("
+        SELECT i.id FROM items i 
+        JOIN categories c ON i.category_id = c.id 
+        WHERE i.image_url = ? AND c.restaurant_id = ?
+    ");
+    $stmtCheckImg->execute([$existing_image, $resto_id]);
+    if (!$stmtCheckImg->fetch()) {
+        // Si l'image n'appartient pas au resto, on refuse la suppression
+        die("Erreur de sécurité : Tentative de suppression d'une image non autorisée.");
+    }
+}
+// ==========================================
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
     $item_id = $_POST['item_id'] ?? null;

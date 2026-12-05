@@ -97,7 +97,11 @@ if ($payment) {
         $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
         $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
 
-        $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
+        $secretSign = getenv('RECEIPT_SIGN_SECRET');
+if (!$secretSign) {
+    http_response_code(500);
+    exit('Erreur de configuration de sécurité.');
+}
         $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
         $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
 

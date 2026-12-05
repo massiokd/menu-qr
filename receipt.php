@@ -4,7 +4,11 @@ require 'config/db.php';
 $id  = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $sig = $_GET['sig'] ?? '';
 
-$secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
+$secretSign = getenv('RECEIPT_SIGN_SECRET');
+if (!$secretSign) {
+    http_response_code(500);
+    exit('Erreur de configuration de sécurité.');
+}
 $expectedSig = hash_hmac('sha256', (string)$id, $secretSign);
 
 if ($id <= 0 || !hash_equals($expectedSig, $sig)) {
