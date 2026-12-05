@@ -12,6 +12,7 @@ session_set_cookie_params([
     'samesite' => 'Lax',
 ]);
 
+
 $error = '';
 $showSecondCodeForm = false;
 
