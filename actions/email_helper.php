@@ -1,6 +1,11 @@
 <?php
 // actions/email_helper.php
 
+// Fonction de sécurité pour nettoyer les variables dans les emails
+function esc($str) {
+    return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
+}
+
 function sendEmailBrevo($apiKey, $to, $subject, $html) {
     $senderEmail = "contact@fennetech.com";
     $senderName = "FenneTech";
@@ -26,6 +31,9 @@ function sendEmailBrevo($apiKey, $to, $subject, $html) {
         'Content-Type: application/json',
         'Accept: application/json'
     ]);
+    // On ajoute un timeout pour ne pas bloquer le serveur si Brevo est lent
+    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
 
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -41,12 +49,17 @@ function sendEmailBrevo($apiKey, $to, $subject, $html) {
 // --- FONCTION DE DESIGN COMMUNE ---
 function getEmailTemplate($title, $content, $btnText = '', $btnLink = '') {
     $logoUrl = "https://menu.fennetech.com/assets/images/FenneTechLogo.png";
+    
+    // On sécurise le titre et le bouton
+    $safeTitle = esc($title);
 
     $buttonHtml = '';
     if (!empty($btnText) && !empty($btnLink)) {
+        $safeBtnText = esc($btnText);
+        $safeBtnLink = esc($btnLink);
         $buttonHtml = "
         <div style='text-align: center; margin: 30px 0;'>
-          <a href='{$btnLink}' style='background-color: #c2410c; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 15px; display: inline-block;'>{$btnText}</a>
+          <a href='{$safeBtnLink}' style='background-color: #c2410c; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 15px; display: inline-block;'>{$safeBtnText}</a>
         </div>";
     }
 
@@ -71,7 +84,7 @@ function getEmailTemplate($title, $content, $btnText = '', $btnLink = '') {
                         <!-- CONTENT -->
                         <tr>
                             <td style='padding: 40px 30px; color: #1c1917;'>
-                                <h2 style='margin: 0 0 20px 0; font-size: 22px; color: #1c1917;'>{$title}</h2>
+                                <h2 style='margin: 0 0 20px 0; font-size: 22px; color: #1c1917;'>{$safeTitle}</h2>
                                 <div style='font-size: 16px; line-height: 1.6; color: #4b5563;'>
                                     {$content}
                                 </div>
@@ -99,10 +112,11 @@ function sendResetEmail($toEmail, $restoName, $resetLink) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
+    $safeResto = esc($restoName);
     $title = "Réinitialisation de mot de passe";
     $content = "
         <p>Bonjour,</p>
-        <p>Vous avez demandé à réinitialiser le mot de passe de votre compte pour le restaurant <strong>{$restoName}</strong>.</p>
+        <p>Vous avez demandé à réinitialiser le mot de passe de votre compte pour le restaurant <strong>{$safeResto}</strong>.</p>
         <p>Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe. Ce lien expirera dans 1 heure.</p>
         <p style='font-size: 13px; color: #9ca3af; margin-top: 20px;'>Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet email en toute sécurité.</p>
     ";
@@ -116,10 +130,11 @@ function sendSecurityAlert($toEmail, $restoName) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
+    $safeResto = esc($restoName);
     $title = "Alerte de sécurité";
     $content = "
         <p>Bonjour,</p>
-        <p>Une demande de réinitialisation de mot de passe a été effectuée pour le compte du restaurant <strong>{$restoName}</strong>.</p>
+        <p>Une demande de réinitialisation de mot de passe a été effectuée pour le compte du restaurant <strong>{$safeResto}</strong>.</p>
         <p>Si vous êtes à l'origine de cette demande, vous pouvez ignorer cet email et utiliser le lien reçu séparément.</p>
         <p style='color: #dc2626; font-weight: bold;'>Si vous n'avez rien demandé, quelqu'un essaie peut-être d'accéder à votre compte. Contactez-nous immédiatement.</p>
     ";
@@ -133,10 +148,14 @@ function sendExpiringSoonEmail($toEmail, $restoName, $daysLeft, $expiryDate) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
+    $safeResto = esc($restoName);
+    $safeDays = esc($daysLeft);
+    $safeDate = esc($expiryDate);
+
     $title = "Votre abonnement expire bientôt";
     $content = "
         <p>Bonjour,</p>
-        <p>L'abonnement de votre restaurant <strong>{$restoName}</strong> expire dans <strong>{$daysLeft} jours</strong> (le {$expiryDate}).</p>
+        <p>L'abonnement de votre restaurant <strong>{$safeResto}</strong> expire dans <strong>{$safeDays} jours</strong> (le {$safeDate}).</p>
         <p>Pour éviter que votre menu ne soit inaccessible à vos clients, nous vous invitons à renouveler votre abonnement dès maintenant.</p>
     ";
 
@@ -149,10 +168,11 @@ function sendExpiredEmail($toEmail, $restoName) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
+    $safeResto = esc($restoName);
     $title = "Votre abonnement a expiré";
     $content = "
         <p>Bonjour,</p>
-        <p>L'abonnement de votre restaurant <strong>{$restoName}</strong> a expiré.</p>
+        <p>L'abonnement de votre restaurant <strong>{$safeResto}</strong> a expiré.</p>
         <p>Votre menu n'est plus accessible par vos clients pour le moment. Pour le réactiver et retrouver vos statistiques, veuillez régulariser votre situation.</p>
     ";
 
@@ -176,14 +196,14 @@ function sendPaymentConfirmedEmail(
 
     $nif = "10515010079718301580";
     $dateStr = $paymentDate ?: date('d/m/Y');
-    $refStr = $reference ? htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') : 'N/A';
+    $refStr = $reference ? esc($reference) : 'N/A';
     $amountStr = ($amount !== null && $amount !== '')
         ? number_format((float)$amount, 0, ',', ' ') . ' DZD'
         : 'Selon formule';
 
-    $safeResto = htmlspecialchars($restoName, ENT_QUOTES, 'UTF-8');
-    $safePlan  = htmlspecialchars($plan, ENT_QUOTES, 'UTF-8');
-    $safeExp   = htmlspecialchars($expiryDate, ENT_QUOTES, 'UTF-8');
+    $safeResto = esc($restoName);
+    $safePlan  = esc($plan);
+    $safeExp   = esc($expiryDate);
 
     $receiptBox = "
         <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:18px; margin:20px 0; font-size:14px; color:#1c1917;'>
@@ -218,10 +238,11 @@ function sendVerificationEmail($toEmail, $restoName, $verifyLink) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
+    $safeResto = esc($restoName);
     $title = "Bienvenue sur FenneTech";
     $content = "
         <p>Bonjour,</p>
-        <p>Votre compte pour le restaurant <strong>{$restoName}</strong> a bien été créé.</p>
+        <p>Votre compte pour le restaurant <strong>{$safeResto}</strong> a bien été créé.</p>
         <p>Pour activer votre compte et commencer à configurer votre menu digital, veuillez cliquer sur le bouton ci-dessous :</p>
     ";
 

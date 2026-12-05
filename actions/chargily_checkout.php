@@ -73,9 +73,7 @@ $apiUrl    = ($mode === 'live')
     ? 'https://pay.chargily.net/api/v2/checkouts'
     : 'https://pay.chargily.net/test/api/v2/checkouts';
 
-$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$baseUrl = $scheme . '://' . $host;
+$baseUrl = 'https://menu.fennetech.com'; // Sécurité : URL forcée pour éviter le phishing
 
 $payload = [
     'amount'           => $montant,
