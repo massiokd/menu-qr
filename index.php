@@ -1,4 +1,4 @@
 <?php
-// Redirige automatiquement vers la page du menu de test
-header('Location: menu.php?slug=pizzeria-test');
+// Redirige automatiquement vers la page de connexion
+header('Location: login.php');
 exit;
