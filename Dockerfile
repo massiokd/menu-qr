@@ -1,15 +1,33 @@
-FROM webdevops/php-apache:8.2
+FROM php:8.2-apache
 
-# Tout est déjà pré-installé (GD, PDO_PGSQL, cURL, etc.) - ZERO compilation !
+# 1. Installer les librairies système (nécessaires pour compiler les extensions)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libpq-dev \
+        libcurl4-openssl-dev \
+        libfreetype6-dev \
+        libjpeg62-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-# Limites d'upload
-RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" > /opt/docker/etc/php/php.ini
+# 2. Configurer et installer les extensions PHP (pdo_pgsql, curl, gd avec WebP)
+RUN docker-php-ext-configure gd --enable-gd --with-freetype --with-jpeg --with-webp
+RUN docker-php-ext-install pdo_pgsql curl gd
 
-# Activer mod_rewrite
+# 3. Limites d'upload
+RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" > /usr/local/etc/php/conf.d/uploads.ini
+
+# 4. Activer mod_rewrite
 RUN a2enmod rewrite
+
+# 5. Script de démarrage personnalisé (pour gérer les permissions des images)
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 WORKDIR /var/www/html
 COPY . /var/www/html/
 
-# L'image webdevops expose déjà le port 80 et gère l'entrypoint (permissions, etc.)
 EXPOSE 80
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["apache2-foreground"]
