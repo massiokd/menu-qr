@@ -1,30 +1,29 @@
 FROM php:8.2-apache
 
-# 1. Installer les librairies système (AJOUT DE libwebp-dev)
+# 1. Installer les librairies système (sans les -dev car on ne compile plus)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libpq-dev \
-        libcurl4-openssl-dev \
-        libfreetype6-dev \
-        libjpeg62-turbo-dev \
-        libpng-dev \
-        libwebp-dev \
+        libpq5 \
+        libcurl4 \
+        libpng16-16 \
+        libjpeg62-turbo \
+        libfreetype6 \
+        libwebp7 \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Configurer GD avec le support JPEG, FreeType ET WEBP
-RUN docker-php-ext-configure gd --enable-gd --with-freetype --with-jpeg --with-webp
+# 2. Utiliser le script magique pour installer les extensions PHP
+ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
+RUN chmod +x /usr/local/bin/install-php-extensions && \
+    install-php-extensions pdo_pgsql curl gd
 
-# 3. Installer les extensions PHP
-RUN docker-php-ext-install -j1 pdo_pgsql curl gd
-
-# 4. Limites d'upload
+# 3. Limites d'upload
 RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" > /usr/local/etc/php/conf.d/uploads.ini
 
-# 5. Script de démarrage
+# 4. Script de démarrage
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# 6. Activer mod_rewrite
+# 5. Activer mod_rewrite
 RUN a2enmod rewrite
 
 WORKDIR /var/www/html
