@@ -15,7 +15,7 @@ RUN apt-get update \
 RUN docker-php-ext-configure gd --enable-gd --with-freetype --with-jpeg --with-webp
 
 # 3. Installer les extensions PHP
-RUN docker-php-ext-install pdo_pgsql curl gd
+RUN docker-php-ext-install -j1 pdo_pgsql curl gd
 
 # 4. Limites d'upload
 RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" > /usr/local/etc/php/conf.d/uploads.ini
