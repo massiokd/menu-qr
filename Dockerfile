@@ -1,6 +1,6 @@
 FROM php:8.2-apache
 
-# 1. Installer les librairies système (nécessaires pour compiler les extensions)
+# 1. Installer les librairies système
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libpq-dev \
@@ -11,7 +11,7 @@ RUN apt-get update \
         libwebp-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Configurer et installer les extensions PHP (pdo_pgsql, curl, gd avec WebP)
+# 2. Configurer et installer les extensions PHP
 RUN docker-php-ext-configure gd --enable-gd --with-freetype --with-jpeg --with-webp
 RUN docker-php-ext-install pdo_pgsql curl gd
 
@@ -21,7 +21,7 @@ RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" >
 # 4. Activer mod_rewrite
 RUN a2enmod rewrite
 
-# 5. Script de démarrage personnalisé (pour gérer les permissions des images)
+# 5. Script de démarrage
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
