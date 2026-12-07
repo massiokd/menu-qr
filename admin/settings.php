@@ -64,6 +64,17 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Paramètres — <?= htmlspecialchars($resto['nom']) ?></title>
     <link rel="manifest" href="manifest.json">
+    <script>
+        // Capture l'événement d'installation PWA le plus tôt possible (utilisé par le bouton du guide)
+        window.deferredPrompt = window.deferredPrompt || null;
+        if (!window.__pwaCaptureBound) {
+            window.__pwaCaptureBound = true;
+            window.addEventListener('beforeinstallprompt', function (e) {
+                e.preventDefault();
+                window.deferredPrompt = e;
+            });
+        }
+    </script>
     <meta name="theme-color" content="#c2410c">
     <link rel="apple-touch-icon" href="icons/1apple-touch-icon.png">
     
@@ -510,36 +521,118 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 </div>
 
                 <!-- ÉTAPE 6 : INSTALLATION PWA -->
-                <div class="guide-step">
+                <style>
+                    .pwa-guide-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; max-width: 340px; margin-top: 0.9rem; background: var(--brand-color); color: #fff; border: none; border-radius: 0.85rem; padding: 0.85rem 1.2rem; min-height: 48px; font-weight: 800; font-size: 0.95rem; cursor: pointer; transition: background 0.2s, transform 0.1s; }
+                    .pwa-guide-btn:hover { background: var(--brand-hover); }
+                    .pwa-guide-btn:active { transform: scale(0.98); }
+                    .pwa-guide-btn:disabled { background: #16a34a; cursor: default; transform: none; }
+                    .pwa-guide-status { margin: 0.6rem 0 0; font-size: 0.82rem; line-height: 1.5; padding: 0.55rem 0.75rem; border-radius: 0.6rem; background: var(--surface-muted); color: var(--text-gray); border: 1px solid var(--border-light); }
+                    .pwa-guide-status.ok { background: rgba(34, 197, 94, 0.15); color: #16a34a; border-color: transparent; }
+                    .pwa-manual-title { display: block; margin: 1.25rem 0 0.2rem; font-size: 0.9rem; color: var(--text-dark); }
+                    .pwa-manual-sub { margin: 0 0 0.6rem; font-size: 0.8rem; color: var(--text-gray); }
+                    .pwa-method { background: var(--surface-muted); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-light); }
+                    .pwa-method strong.pwa-method-title { font-size: 0.85rem; color: var(--text-dark); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+                    .pwa-method ol { margin: 0; padding-left: 1.2rem; font-size: 0.82rem; color: var(--text-gray); line-height: 1.6; }
+                    .pwa-tip { margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-gray); line-height: 1.5; }
+                </style>
+                <div class="guide-step" id="pwa-guide">
                     <div class="guide-icon" style="background: #f3e8ff; color: #7e22ce;"><i class="fa-solid fa-mobile-screen-button"></i></div>
-                    <div>
+                    <div style="min-width: 0; flex: 1;">
                         <h3>6. Installer l'application sur votre téléphone</h3>
-                        <p>Pour un accès rapide et une expérience plein écran, installez FenneTech sur votre écran d'accueil.</p>
-                        
-                        <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem;">
-                            <!-- Android -->
-                            <div style="background: var(--surface-muted); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-light);">
-                                <strong style="font-size: 0.85rem; color: var(--text-dark); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.3rem;">
-                                    <i class="fa-brands fa-android" style="color: #3ddc84;"></i> Sur Android (Chrome)
-                                </strong>
-                                <span style="font-size: 0.82rem; color: var(--text-gray);">
-                                    Ouvrez ce site sur Chrome, cliquez sur les <strong>3 petits points</strong> en haut à droite, puis sélectionnez <strong>« Installer et créer un raccourci »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.
-                                </span>
+                        <p>Installez FenneTech sur votre écran d'accueil : elle s'ouvre en plein écran, comme une vraie application, et vous y accédez en un clic.</p>
+
+                        <button type="button" id="pwa-guide-btn" class="pwa-guide-btn">
+                            <i class="fa-solid fa-download" id="pwa-guide-icon"></i> <span id="pwa-guide-label">Installer l'application</span>
+                        </button>
+                        <p id="pwa-guide-status" class="pwa-guide-status" hidden></p>
+
+                        <div id="pwa-manual">
+                            <strong class="pwa-manual-title">Le bouton ne fonctionne pas ? Utilisez la méthode classique</strong>
+                            <p class="pwa-manual-sub">Suivez les étapes de votre téléphone :</p>
+
+                            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                                <!-- Android -->
+                                <div class="pwa-method">
+                                    <strong class="pwa-method-title"><i class="fa-brands fa-android" style="color: #3ddc84;"></i> Sur Android (Chrome)</strong>
+                                    <ol>
+                                        <li>Ouvrez ce site dans <strong>Chrome</strong>.</li>
+                                        <li>Appuyez sur les <strong>3 petits points ⋮</strong> en haut à droite.</li>
+                                        <li>Choisissez <strong>« Installer l'application »</strong> (ou <strong>« Installer et créer un raccourci »</strong> / <strong>« Ajouter à l'écran d'accueil »</strong>), puis confirmez.</li>
+                                    </ol>
+                                </div>
+
+                                <!-- iPhone -->
+                                <div class="pwa-method">
+                                    <strong class="pwa-method-title"><i class="fa-brands fa-apple" style="color: #555;"></i> Sur iPhone (Safari uniquement)</strong>
+                                    <ol>
+                                        <li>Ouvrez ce site dans <strong>Safari</strong>.</li>
+                                        <li>Appuyez sur le bouton <strong>Partager</strong> (le carré avec une flèche vers le haut).</li>
+                                        <li>Faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong>, puis <strong>« Ajouter »</strong>.</li>
+                                    </ol>
+                                </div>
                             </div>
 
-                            <!-- iPhone -->
-                            <div style="background: var(--surface-muted); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-light);">
-                                <strong style="font-size: 0.85rem; color: var(--text-dark); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.3rem;">
-                                    <i class="fa-brands fa-apple" style="color: #555;"></i> Sur iPhone (Safari)
-                                </strong>
-                                <span style="font-size: 0.82rem; color: var(--text-gray);">
-                                    Ouvrez ce site dans <strong>Safari</strong>, appuyez sur le bouton <strong>Partager</strong> (le carré avec une flèche vers le haut), puis faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong>.
-                                </span>
-                            </div>
+                            <p class="pwa-tip"><i class="fa-solid fa-lightbulb" style="color: #f59e0b;"></i> Si l'option n'apparaît pas, ouvrez le site directement dans Chrome ou Safari (et non dans le navigateur intégré de WhatsApp, Facebook ou Instagram), puis rechargez la page.</p>
                         </div>
                     </div>
                 </div>
-                
+                <script>
+                    (function () {
+                        var btn = document.getElementById('pwa-guide-btn');
+                        if (!btn) return;
+                        var label = document.getElementById('pwa-guide-label');
+                        var icon = document.getElementById('pwa-guide-icon');
+                        var status = document.getElementById('pwa-guide-status');
+                        var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+                        var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+                        function showStatus(msg, type) {
+                            status.textContent = msg;
+                            status.className = 'pwa-guide-status' + (type ? ' ' + type : '');
+                            status.hidden = false;
+                        }
+                        function setInstalled() {
+                            btn.disabled = true;
+                            label.textContent = 'Application installée';
+                            icon.className = 'fa-solid fa-circle-check';
+                        }
+
+                        if (isStandalone) {
+                            setInstalled();
+                            showStatus("Vous utilisez déjà l'application installée.", 'ok');
+                            return;
+                        }
+
+                        btn.addEventListener('click', function () {
+                            var promptEvent = window.deferredPrompt;
+                            if (promptEvent) {
+                                promptEvent.prompt();
+                                promptEvent.userChoice.then(function (choice) {
+                                    window.deferredPrompt = null;
+                                    if (choice && choice.outcome === 'accepted') {
+                                        setInstalled();
+                                        showStatus("Installation lancée ! Retrouvez FenneTech sur votre écran d'accueil.", 'ok');
+                                    } else {
+                                        showStatus("Installation annulée. Vous pouvez réessayer quand vous voulez.");
+                                    }
+                                });
+                                return;
+                            }
+                            if (isIOS) {
+                                showStatus("Sur iPhone, Apple n'autorise pas l'installation automatique : suivez la méthode « iPhone (Safari) » ci-dessous.");
+                            } else {
+                                showStatus("Votre navigateur n'a pas proposé l'installation automatique : suivez la méthode classique ci-dessous.");
+                            }
+                            var manual = document.getElementById('pwa-manual');
+                            if (manual) manual.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        });
+
+                        if (window.__pwaGuideInstalled) window.removeEventListener('appinstalled', window.__pwaGuideInstalled);
+                        window.__pwaGuideInstalled = setInstalled;
+                        window.addEventListener('appinstalled', setInstalled);
+                    })();
+                </script>
+
                 <div style="margin-top: 1.5rem; text-align: center;">
                     <a href="https://wa.me/213559322518" target="_blank" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; gap:0.5rem;"><i class="fa-brands fa-whatsapp"></i> Besoin d'aide ? Contactez-nous</a>
                 </div>
