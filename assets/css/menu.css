@@ -826,3 +826,20 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     background: var(--brand-light);
     position: relative;
 }
+
+/* Indication "suppléments disponibles" sur la carte d'un plat */
+.item-supp-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 8px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--brand);
+    background: rgba(0, 0, 0, 0.05);
+    background: color-mix(in srgb, var(--brand) 10%, transparent);
+}
+.item-supp-hint i { font-size: 0.7rem; }

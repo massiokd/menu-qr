@@ -55,7 +55,7 @@ $stmt = $pdo->prepare("SELECT * FROM restaurants WHERE slug = ? AND is_active = 
 $stmt->execute([$slug]);
 $resto = $stmt->fetch();
 
-if (!$resto) { showError("Ce menu n'existe pas, a été déplacé, ou l'abonnement du restaurant a expiré."); }
+if (!$resto) { showError("Ce menu n'existe pas, a été déplacé, ou l'abonnement du propriétaire a expiré."); }
 
 // ==========================================
 // NOUVEAU : COMPTEUR DE SCANS INTELLIGENT
@@ -207,9 +207,9 @@ function __t($obj, $field, $lang) {
 $slogan_text = trim(__t($resto, 'slogan', $lang));
 
 $ui_texts = [
-    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !'],
-    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!'],
-    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!']
+    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !', 'supps_hint' => 'Suppléments disponibles'],
+    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!', 'supps_hint' => 'إضافات متاحة'],
+    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!', 'supps_hint' => 'Extras available']
 ];
 $t = $ui_texts[$lang];
 ?>
@@ -529,6 +529,9 @@ $t = $ui_texts[$lang];
                                         <?php endif; ?>
                                         <?php if(!$item['disponible']): ?><span class="badge-out"><?= $t['out_of_stock'] ?></span><?php endif; ?>
                                     </div>
+                                    <?php if (!empty($item_supps)): ?>
+                                        <div class="item-supp-hint"><i class="fa-solid fa-circle-plus"></i> <?= $t['supps_hint'] ?></div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
