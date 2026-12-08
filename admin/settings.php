@@ -374,11 +374,22 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
         <!-- VUE 4 : QR CODE                            -->
         <!-- ========================================== -->
         <?php if ($tab === 'qrcode'): ?>
+<?php
+                // Couleur du QR Code = couleur du thème choisi par le restaurant
+                $qr_hex = $themes[$resto['theme'] ?? 'classique']['couleur'] ?? '#c2410c';
+                [$qr_r, $qr_g, $qr_b] = sscanf($qr_hex, '#%2x%2x%2x');
+                $qr_lum = (0.2126 * $qr_r + 0.7152 * $qr_g + 0.0722 * $qr_b) / 255;
+                $qr_banner_text = $qr_lum > 0.55 ? '#18181b' : '#ffffff';
+                // Couleur claire : on fonce les coins du QR pour garder un bon contraste au scan
+                $qr_corner = $qr_lum > 0.55
+                    ? sprintf('#%02x%02x%02x', (int)($qr_r * 0.6), (int)($qr_g * 0.6), (int)($qr_b * 0.6))
+                    : $qr_hex;
+            ?>
             <div class="app-card" style="text-align:center;">
                 <div class="app-card-header"><h2>Votre QR Code</h2><p>Prêt à imprimer pour vos tables.</p></div>
                 <div class="qr-preview-wrap">
                     <div id="qr-export-zone" class="qr-card-export">
-                        <h3><?= htmlspecialchars($resto['nom']) ?></h3><p>Scannez pour voir le menu</p>
+                        <h3><?= htmlspecialchars($resto['nom']) ?></h3><p style="background: <?= $qr_hex ?>; color: <?= $qr_banner_text ?>;">Scannez pour voir le menu</p>
                         <div id="qr-container" style="width: 240px; height: 240px; margin: 0 auto;"></div>
                     </div>
                 </div>
@@ -399,7 +410,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                         qrOptions: { typeNumber: 0, mode: "Byte", errorCorrectionLevel: "H" },
                         imageOptions: { hideBackgroundDots: true, imageSize: 0.4, margin: 4, crossOrigin: "anonymous" },
                         dotsOptions: { color: "#18181b", type: "rounded" }, backgroundOptions: { color: "#ffffff" },
-                        cornersSquareOptions: { color: "#c2410c", type: "extra-rounded" }, cornersDotOptions: { color: "#c2410c", type: "dot" }
+                        cornersSquareOptions: { color: "<?= $qr_corner ?>", type: "extra-rounded" }, cornersDotOptions: { color: "<?= $qr_corner ?>", type: "dot" }
                     });
                     qrCode.append(qrContainer);
                     const canvas = qrContainer.querySelector('canvas');
