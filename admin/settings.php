@@ -378,6 +378,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 <div class="app-card-header"><h2>Votre QR Code</h2><p>Prêt à imprimer pour vos tables.</p></div>
                 <div class="qr-preview-wrap">
                     <div id="qr-export-zone" class="qr-card-export">
+                        <svg class="qr-bg" xmlns="http://www.w3.org/2000/svg" width="300" height="640" viewBox="0 0 300 640"><defs><pattern id="qrDots" x="0" y="0" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1.2" fill="#cfcfd4"/></pattern></defs><rect width="300" height="640" fill="#fafafa"/><rect width="300" height="640" fill="url(#qrDots)"/></svg>
                         <div class="qr-inner">
                             <div class="qr-orn"><span class="qr-orn-line"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="qr-orn-line"></span></div>
                             <h3><?= htmlspecialchars($resto['nom']) ?></h3>
@@ -406,7 +407,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                         qrOptions: { typeNumber: 0, mode: "Byte", errorCorrectionLevel: "H" },
                         imageOptions: { hideBackgroundDots: true, imageSize: 0.4, margin: 4, crossOrigin: "anonymous" },
                         dotsOptions: { color: "#18181b", type: "rounded" }, backgroundOptions: { color: "#ffffff" },
-                        cornersSquareOptions: { color: "#18181b", type: "extra-rounded" }, cornersDotOptions: { color: "#18181b", type: "dot" }
+                        cornersSquareOptions: { color: "#c2410c", type: "extra-rounded" }, cornersDotOptions: { color: "#c2410c", type: "dot" }
                     });
                     qrCode.append(qrContainer);
                     const canvas = qrContainer.querySelector('canvas');
