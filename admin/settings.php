@@ -378,16 +378,15 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 <div class="app-card-header"><h2>Votre QR Code</h2><p>Prêt à imprimer pour vos tables.</p></div>
                 <div class="qr-preview-wrap">
                     <div id="qr-export-zone" class="qr-card-export">
-                        <div class="qr-kicker">Menu digital</div>
-                        <h3><?= htmlspecialchars($resto['nom']) ?></h3>
-                        <div class="qr-banner">Scannez pour voir le menu</div>
-                        <div id="qr-container" style="width: 240px; height: 240px; margin: 0 auto;"></div>
-                        <div class="qr-langs">
-                            <div dir="rtl">امسح الرمز لعرض القائمة</div>
-                            <div>Scan to view the menu</div>
+                        <div class="qr-inner">
+                            <div class="qr-orn"><span class="qr-orn-line"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="qr-orn-line"></span></div>
+                            <h3><?= htmlspecialchars($resto['nom']) ?></h3>
+                            <div class="qr-banner"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>Scannez pour voir le menu</span></div>
+                            <div class="qr-frame">
+                                <span class="qr-c qr-c-tl"></span><span class="qr-c qr-c-tr"></span><span class="qr-c qr-c-bl"></span><span class="qr-c qr-c-br"></span>
+                                <div id="qr-container" style="width: 240px; height: 240px; margin: 0 auto;"></div>
+                            </div>
                         </div>
-                        <div class="qr-hint">Ouvrez l'appareil photo de votre téléphone et pointez le QR code</div>
-                        <div class="qr-url"><?= htmlspecialchars(preg_replace('#^https?://#', '', $menu_url)) ?></div>
                     </div>
                 </div>
                 <div class="qr-actions-row">
