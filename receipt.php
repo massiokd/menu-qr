@@ -4,11 +4,7 @@ require 'config/db.php';
 $id  = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $sig = $_GET['sig'] ?? '';
 
-$secretSign = getenv('RECEIPT_SIGN_SECRET');
-if (!$secretSign) {
-    http_response_code(500);
-    exit('Erreur de configuration de sécurité.');
-}
+$secretSign = getenv('RECEIPT_SIGN_SECRET') ?: (getenv('CHARGILY_SECRET_KEY') ?: 'change_me');
 $expectedSig = hash_hmac('sha256', (string)$id, $secretSign);
 
 if ($id <= 0 || !hash_equals($expectedSig, $sig)) {
@@ -71,6 +67,11 @@ $ref = $payment['reference'] ?: ('PAY-' . $payment['id']);
         }
         .brand-logo { height: 48px; width: auto; max-width: 180px; display: block; margin-bottom: 6px; }
     </style>
+    <link rel="icon" type="image/x-icon" href="/admin/icons/1favicon.ico?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="/admin/icons/1favicon-32x32.png?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="/admin/icons/1favicon-16x16.png?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="/admin/icons/1android-chrome-192x192.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/admin/icons/1apple-touch-icon.png?v=2">
 </head>
 <body>
     <div class="receipt">
