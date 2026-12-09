@@ -285,7 +285,7 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
 
                     <!-- PANNEAU 1 : CIB / EDAHABIA (CHARGILY) -->
                     <div id="panel-chargily" class="payment-panel active">
-                        <form action="../actions/chargily_checkout.php" method="POST" data-turbo="false">
+                        <form action="../actions/chargily_checkout.php" method="POST" data-turbo="false" id="form-chargily">
                             <input type="hidden" name="plan" id="chargily-plan-input" value="<?= htmlspecialchars($defaultPlan) ?>">
 
                             <div class="total-summary-box">
@@ -308,6 +308,60 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
                                 Redirection sécurisée vers Chargily Pay • Votre abonnement est prolongé automatiquement.
                             </p>
                         </form>
+                        <style>
+                            .btn-pay-chargily.is-loading { cursor: wait; opacity: 0.92; }
+                            .btn-pay-chargily:disabled { cursor: wait; }
+                            .pay-loading-hint { display: none; margin: 0.6rem 0 0; font-size: 0.82rem; font-weight: 600; text-align: center; color: var(--text-gray); }
+                            .pay-loading-hint.show { display: block; }
+                        </style>
+                        <p class="pay-loading-hint" id="pay-loading-hint" role="status" aria-live="polite"></p>
+                        <script>
+                            (function () {
+                                var form = document.getElementById('form-chargily');
+                                var btn = document.getElementById('btn-submit-chargily');
+                                var hint = document.getElementById('pay-loading-hint');
+                                if (!form || !btn) return;
+                                var originalHtml = btn.innerHTML;
+                                var submitting = false;
+                                var timers = [];
+
+                                function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+                                function setHint(text) { hint.textContent = text; hint.classList.add('show'); }
+                                function reset() {
+                                    clearTimers();
+                                    submitting = false;
+                                    btn.disabled = false;
+                                    btn.classList.remove('is-loading');
+                                    btn.removeAttribute('aria-busy');
+                                    btn.innerHTML = originalHtml;
+                                    hint.classList.remove('show');
+                                    hint.textContent = '';
+                                }
+
+                                form.addEventListener('submit', function (e) {
+                                    if (submitting) { e.preventDefault(); return; } // évite le double clic (et un double paiement)
+                                    submitting = true;
+                                    originalHtml = btn.innerHTML; // garde le montant actuellement affiché
+                                    btn.classList.add('is-loading');
+                                    btn.setAttribute('aria-busy', 'true');
+                                    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>Connexion sécurisée à Chargily Pay…</span>';
+                                    setHint('Merci de patienter, ne fermez pas cette page.');
+                                    // Désactivation après l'envoi du formulaire
+                                    setTimeout(function () { btn.disabled = true; }, 0);
+                                    timers.push(setTimeout(function () { setHint('Toujours en cours… la redirection peut prendre quelques secondes.'); }, 6000));
+                                    timers.push(setTimeout(function () { setHint('Un peu plus long que d\'habitude. Merci de patienter encore un instant.'); }, 15000));
+                                    timers.push(setTimeout(function () {
+                                        reset();
+                                        setHint('La connexion est lente. Vous pouvez réessayer.');
+                                    }, 35000));
+                                });
+
+                                // Retour arrière depuis la page de paiement : on remet le bouton à l'état normal
+                                if (window.__payPageShow) window.removeEventListener('pageshow', window.__payPageShow);
+                                window.__payPageShow = function (ev) { if (ev.persisted) reset(); };
+                                window.addEventListener('pageshow', window.__payPageShow);
+                            })();
+                        </script>
                     </div>
 
                     <!-- PANNEAU 2 : BARIDIMOB / CCP -->
