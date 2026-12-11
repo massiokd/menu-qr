@@ -1,5 +1,6 @@
 <?php
 require 'config/db.php';
+require 'config/cache.php'; // On inclut le système de cache
 
 // Fonction globale pour afficher une erreur propre (garde ton code existant)
 function showError($message) {
@@ -55,14 +56,144 @@ if (empty($slug)) { showError("Aucun identifiant de restaurant n'a été fourni 
 
 $pdo = getDB();
 
-$stmt = $pdo->prepare("SELECT * FROM restaurants WHERE slug = ? AND is_active = true AND (plan = 'lifetime' OR expires_at > NOW() OR subscription_status = 'pending_verification')");
-$stmt->execute([$slug]);
-$resto = $stmt->fetch();
+// --- SYSTÈME DE CACHE ---
+$cache_key = 'menu_' . $slug;
+$cached_data = getCache($cache_key, 3600); // Cache valide 1 heure
 
-if (!$resto) { showError("Ce menu n'existe pas, a été déplacé, ou l'abonnement du propriétaire a expiré."); }
+if ($cached_data === false) {
+    // ==========================================
+    // CACHE VIDE : ON FAIT TOUTES LES REQUÊTES
+    // ==========================================
+    
+    $stmt = $pdo->prepare("SELECT * FROM restaurants WHERE slug = ? AND is_active = true AND (plan = 'lifetime' OR expires_at > NOW() OR subscription_status = 'pending_verification')");
+    $stmt->execute([$slug]);
+    $resto = $stmt->fetch();
+
+    if (!$resto) { showError("Ce menu n'existe pas, a été déplacé, ou l'abonnement du propriétaire a expiré."); }
+
+    // 2. Récupérer les catégories
+    $stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? AND is_active = true ORDER BY ordre ASC");
+    $stmtCat->execute([$resto['id']]);
+    $categories = $stmtCat->fetchAll();
+
+    // Charger les images de la bibliothèque (map slug → url)
+    $stmtPre = $pdo->query("SELECT slug, image_url FROM predefined_categories WHERE is_active = true");
+    $predefined_map = [];
+    while ($row = $stmtPre->fetch()) {
+        $predefined_map[$row['slug']] = $row['image_url'];
+    }
+
+    // Résoudre l'image de chaque catégorie (custom > biblio > rien)
+    foreach ($categories as &$cat) {
+        $img = $cat['image_url'];
+        if (empty($img) && !empty($cat['predefined_slug']) && isset($predefined_map[$cat['predefined_slug']])) {
+            $img = $predefined_map[$cat['predefined_slug']];
+        }
+        $cat['resolved_image'] = $img;
+    }
+    unset($cat);
+
+    // 3. Récupérer TOUS les plats en UNE SEULE requête
+    $stmtAllItems = $pdo->prepare("
+        SELECT items.*, categories.id as cat_id, categories.image_url as cat_image_url
+        FROM items 
+        JOIN categories ON items.category_id = categories.id 
+        WHERE categories.restaurant_id = ? AND categories.is_active = true
+            ORDER BY items.ordre ASC, items.id ASC
+    ");
+    $stmtAllItems->execute([$resto['id']]);
+    $all_items = $stmtAllItems->fetchAll();
+
+    // 4. Regrouper les plats par catégorie
+    $items_by_category = [];
+    foreach ($all_items as $item) {
+        $items_by_category[$item['cat_id']][] = $item;
+    }
+
+    // ==========================================
+    // CHARGER LES SUPPLÉMENTS DE TOUS LES ITEMS
+    // ==========================================
+    $supplements_by_item = [];
+    if (!empty($all_items)) {
+        $item_ids = array_column($all_items, 'id');
+        $placeholders = implode(',', array_fill(0, count($item_ids), '?'));
+        
+        $stmtSupp = $pdo->prepare("
+            SELECT * FROM item_supplements 
+            WHERE item_id IN ($placeholders) 
+            ORDER BY ordre ASC
+        ");
+        $stmtSupp->execute($item_ids);
+        $all_supps = $stmtSupp->fetchAll();
+        
+        foreach ($all_supps as $sup) {
+            $supplements_by_item[$sup['item_id']][] = $sup;
+        }
+    }
+
+    // --- DÉTECTION DES TRADUCTIONS ---
+    $has_translations = false;
+    if (!empty($resto['nom_ar']) || !empty($resto['nom_en']) || !empty($resto['slogan_ar']) || !empty($resto['slogan_en'])) $has_translations = true;
+    foreach ($categories as $cat) {
+        if ($cat['id'] !== 'tout' && $cat['id'] !== 'promo') {
+            if (!empty($cat['nom_ar']) || !empty($cat['nom_en'])) { $has_translations = true; break; }
+        }
+    }
+    if (!$has_translations) {
+        foreach ($all_items as $item) {
+            if (!empty($item['nom_ar']) || !empty($item['nom_en']) || !empty($item['description_ar']) || !empty($item['description_en'])) {
+                $has_translations = true; break;
+            }
+        }
+    }
+
+    // --- GESTION DES CATÉGORIES VIRTUELLES ---
+    $tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'nom_ar' => 'الكل', 'nom_en' => 'All', 'image_url' => null];
+    array_unshift($categories, $tout_cat); 
+
+    $promo_items = array_filter($all_items, function($item) {
+        return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
+    });
+
+    if (!empty($promo_items)) {
+        $promo_cat = ['id' => 'promo', 'nom' => 'Promos', 'nom_ar' => 'عروض', 'nom_en' => 'Offers', 'image_url' => null];
+        array_splice($categories, 1, 0, [$promo_cat]); 
+        $items_by_category['promo'] = $promo_items;
+    }
+
+    $first_category_id = 'tout';
+
+    // On prépare TOUTES les données pour le cache
+    $cached_data = [
+        'resto' => $resto,
+        'categories' => $categories,
+        'all_items' => $all_items,
+        'items_by_category' => $items_by_category,
+        'supplements_by_item' => $supplements_by_item,
+        'has_translations' => $has_translations,
+        'predefined_map' => $predefined_map,
+        'first_category_id' => $first_category_id
+    ];
+
+    // On sauvegarde TOUT d'un coup
+    setCache($cache_key, $cached_data);
+
+} else {
+    // ==========================================
+    // CACHE EXISTANT : ON UTILISE LES DONNÉES SAUVEGARDÉES
+    // ==========================================
+    $resto = $cached_data['resto'];
+    $categories = $cached_data['categories'];
+    $all_items = $cached_data['all_items'];
+    $items_by_category = $cached_data['items_by_category'];
+    $supplements_by_item = $cached_data['supplements_by_item'];
+    $has_translations = $cached_data['has_translations'];
+    $predefined_map = $cached_data['predefined_map'];
+    $first_category_id = $cached_data['first_category_id'];
+}
 
 // ==========================================
-// NOUVEAU : COMPTEUR DE SCANS INTELLIGENT
+// COMPTEUR DE SCANS (doit toujours s'exécuter, même avec le cache)
 // ==========================================
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -88,101 +219,9 @@ if (!$is_bot && !$already_scanned && !isset($_GET['preview'])) {
     $_SESSION[$scan_session_key] = $time_now;
 }
 
-// 2. Récupérer les catégories
-$stmtCat = $pdo->prepare("SELECT * FROM categories WHERE restaurant_id = ? AND is_active = true ORDER BY ordre ASC");
-$stmtCat->execute([$resto['id']]);
-$categories = $stmtCat->fetchAll();
-
-// Charger les images de la bibliothèque (map slug → url)
-$stmtPre = $pdo->query("SELECT slug, image_url FROM predefined_categories WHERE is_active = true");
-$predefined_map = [];
-while ($row = $stmtPre->fetch()) {
-    $predefined_map[$row['slug']] = $row['image_url'];
-}
-
-// Résoudre l'image de chaque catégorie (custom > biblio > rien)
-foreach ($categories as &$cat) {
-    $img = $cat['image_url'];
-    if (empty($img) && !empty($cat['predefined_slug']) && isset($predefined_map[$cat['predefined_slug']])) {
-        $img = $predefined_map[$cat['predefined_slug']];
-    }
-    $cat['resolved_image'] = $img;
-}
-unset($cat);
-
-// 3. Récupérer TOUS les plats en UNE SEULE requête
-$stmtAllItems = $pdo->prepare("
-    SELECT items.*, categories.id as cat_id, categories.image_url as cat_image_url
-    FROM items 
-    JOIN categories ON items.category_id = categories.id 
-    WHERE categories.restaurant_id = ? AND categories.is_active = true
-        ORDER BY items.ordre ASC, items.id ASC
-");
-$stmtAllItems->execute([$resto['id']]);
-$all_items = $stmtAllItems->fetchAll();
-
-// 4. Regrouper les plats par catégorie
-$items_by_category = [];
-foreach ($all_items as $item) {
-    $items_by_category[$item['cat_id']][] = $item;
-}
-
-// ==========================================
-// CHARGER LES SUPPLÉMENTS DE TOUS LES ITEMS
-// ==========================================
-$supplements_by_item = [];
-if (!empty($all_items)) {
-    $item_ids = array_column($all_items, 'id');
-    $placeholders = implode(',', array_fill(0, count($item_ids), '?'));
-    
-    $stmtSupp = $pdo->prepare("
-        SELECT * FROM item_supplements 
-        WHERE item_id IN ($placeholders) 
-        ORDER BY ordre ASC
-    ");
-    $stmtSupp->execute($item_ids);
-    $all_supps = $stmtSupp->fetchAll();
-    
-    foreach ($all_supps as $sup) {
-        $supplements_by_item[$sup['item_id']][] = $sup;
-    }
-}
-
-// --- DÉTECTION DES TRADUCTIONS ---
-$has_translations = false;
-if (!empty($resto['nom_ar']) || !empty($resto['nom_en']) || !empty($resto['slogan_ar']) || !empty($resto['slogan_en'])) $has_translations = true;
-foreach ($categories as $cat) {
-    if ($cat['id'] !== 'tout' && $cat['id'] !== 'promo') {
-        if (!empty($cat['nom_ar']) || !empty($cat['nom_en'])) { $has_translations = true; break; }
-    }
-}
-if (!$has_translations) {
-    foreach ($all_items as $item) {
-        if (!empty($item['nom_ar']) || !empty($item['nom_en']) || !empty($item['description_ar']) || !empty($item['description_en'])) {
-            $has_translations = true; break;
-        }
-    }
-}
-
-// --- GESTION DES CATÉGORIES VIRTUELLES ---
-$tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'nom_ar' => 'الكل', 'nom_en' => 'All', 'image_url' => null];
-array_unshift($categories, $tout_cat); 
-
-$promo_items = array_filter($all_items, function($item) {
-    return !empty($item['ancien_prix']) && $item['prix'] < $item['ancien_prix'] && $item['disponible'];
-});
-
-if (!empty($promo_items)) {
-    $promo_cat = ['id' => 'promo', 'nom' => 'Promos', 'nom_ar' => 'عروض', 'nom_en' => 'Offers', 'image_url' => null];
-    array_splice($categories, 1, 0, [$promo_cat]); 
-    $items_by_category['promo'] = $promo_items;
-}
-
-$first_category_id = 'tout';
-
 // --- LOGIQUE HORAIRES / OUVERT-FERMÉ ---
 date_default_timezone_set('Africa/Algiers');
-$current_day_en = strtolower(date('D')); 
+$current_day_en = strtolower(date('D'));
 $current_time = date('H:i');
 $hours = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
 $has_hours = !empty($hours);

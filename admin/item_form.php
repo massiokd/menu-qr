@@ -100,7 +100,7 @@ foreach ($predefined_supplements as $ps) {
 
             <div class="field-group">
                 <label class="field-label" for="description">Description (FR)</label>
-                <textarea id="description" name="description" class="form-control" placeholder="Ingrédients, accompagnement..."><?= htmlspecialchars($item['description']) ?></textarea>
+<textarea id="description" name="description" class="form-control" placeholder="Ingrédients, accompagnement..."><?= htmlspecialchars($item['description'] ?? '') ?></textarea>
             </div>
 
             <!-- SECTION PLIABLE : TRADUCTIONS -->
@@ -114,7 +114,7 @@ foreach ($predefined_supplements as $ps) {
                     </div>
                     <div class="field-group" style="margin-bottom:0.75rem;">
                         <label class="field-label">Description en Arabe</label>
-                        <textarea name="description_ar" class="form-control" placeholder="وصف الطبق..."><?= htmlspecialchars($item['description_ar'] ?? '') ?></textarea>
+                       <textarea name="description_ar" class="form-control" placeholder="وصف الطبق..."><?= htmlspecialchars($item['description_ar'] ?? '') ?></textarea>
                     </div>
 
                     <div class="field-group" style="margin-bottom:0.75rem;">
@@ -123,7 +123,7 @@ foreach ($predefined_supplements as $ps) {
                     </div>
                     <div class="field-group">
                         <label class="field-label">Description en Anglais</label>
-                        <textarea name="description_en" class="form-control" placeholder="Dish description..."><?= htmlspecialchars($item['description_en'] ?? '') ?></textarea>
+                      <textarea name="description_en" class="form-control" placeholder="Dish description..."><?= htmlspecialchars($item['description_en'] ?? '') ?></textarea>
                     </div>
                 </div>
             </details>
