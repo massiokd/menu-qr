@@ -58,7 +58,7 @@ $pdo = getDB();
 
 // --- SYSTÈME DE CACHE ---
 $cache_key = 'menu_' . $slug;
-$cached_data = getCache($cache_key, 3600); // Cache valide 1 heure
+$cached_data = getCache($cache_key, 1800); // Cache valide 1 heure
 
 if ($cached_data === false) {
     // ==========================================
