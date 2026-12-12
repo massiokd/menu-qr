@@ -25,7 +25,7 @@ if (($resto['plan'] ?? '') !== 'lifetime' && !empty($resto['expires_at'])) {
     $days_left = (int)ceil((strtotime($resto['expires_at']) - time()) / 86400);
 }
 
-$stmtScans = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '3 days'");
+$stmtScans = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 3)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC')");
 $stmtScans->execute([$resto_id]);
 $recent_scans = (int)$stmtScans->fetchColumn();
 

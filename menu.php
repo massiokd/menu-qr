@@ -86,7 +86,7 @@ if ($cached_data === false) {
     // CACHE VIDE : ON FAIT TOUTES LES REQUÊTES
     // ==========================================
     
-    $stmt = $pdo->prepare("SELECT * FROM restaurants WHERE slug = ? AND is_active = true AND (plan = 'lifetime' OR expires_at > NOW() OR subscription_status = 'pending_verification')");
+    $stmt = $pdo->prepare("SELECT * FROM restaurants WHERE slug = ? AND is_active = true AND (plan = 'lifetime' OR expires_at > (NOW() AT TIME ZONE 'Africa/Algiers') OR subscription_status = 'pending_verification')");
     $stmt->execute([$slug]);
     $resto = $stmt->fetch();
 
@@ -221,28 +221,45 @@ if ($cached_data === false) {
 // ==========================================
 // COMPTEUR DE SCANS (doit toujours s'exécuter, même avec le cache)
 // ==========================================
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+// Règles : 1 visite = 1 scan par visiteur et par restaurant toutes les 15 minutes (petit cookie, sans session serveur).
+// Ne comptent pas : robots et outils automatiques, aperçus de liens, aperçu du gérant, gérant connecté,
+// et les requêtes autres que GET.
 $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
-$bot_keywords = ['bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'whatsapp', 'telegram', 'preview', 'discord', 'slack', 'skype', 'twitterbot', 'linkedinbot', 'pinterest', 'embedly', 'quora link preview', 'applebot', 'yahoo'];
-$is_bot = false;
-foreach ($bot_keywords as $bot) {
-    if (stripos($user_agent, $bot) !== false) { $is_bot = true; break; }
-}
-$scan_session_key = 'scanned_resto_' . $resto['id'];
-$time_now = time();
-$cooldown = 15 * 60;
-$already_scanned = false;
-if (isset($_SESSION[$scan_session_key]) && ($time_now - $_SESSION[$scan_session_key]) < $cooldown) { $already_scanned = true; }
+$is_bot = ($user_agent === '')
+    || (stripos($user_agent, 'cubot') === false && preg_match('~bot\b|crawl|spider|slurp|scrap|headless|lighthouse|pingdom|uptime|gtmetrix|facebookexternalhit|facebot|whatsapp/|telegrambot|discordbot|slackbot|skypeuripreview|twitterbot|linkedinbot|pinterest|embedly|preview|curl/|wget/|python-|go-http-client|java/|axios|node-fetch|libwww|postman~i', $user_agent));
 
-if (!$is_bot && !$already_scanned && !isset($_GET['preview'])) {
-    $stmtScan = $pdo->prepare("INSERT INTO menu_scans (restaurant_id) VALUES (?)");
-    $stmtScan->execute([$resto['id']]);
-    $stmtCount = $pdo->prepare("UPDATE restaurants SET scan_count = scan_count + 1 WHERE id = ?");
-    $stmtCount->execute([$resto['id']]);
-    $resto['scan_count']++; 
-    $_SESSION[$scan_session_key] = $time_now;
+$cooldown = 15 * 60;
+$scan_cookie = 'fs_' . (int)$resto['id'];
+$already_scanned = isset($_COOKIE[$scan_cookie])
+    && ctype_digit((string)$_COOKIE[$scan_cookie])
+    && (time() - (int)$_COOKIE[$scan_cookie]) < $cooldown;
+$is_owner = isset($_COOKIE['FENNEC_GERANT']); // gérant connecté sur cet appareil : ses visites ne comptent pas
+$is_get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
+
+if ($is_get && !$is_bot && !$already_scanned && !$is_owner && !isset($_GET['preview'])) {
+    try {
+        // Un seul aller-retour : la ligne de détail ET le compteur sont mis à jour ensemble (jamais l'un sans l'autre)
+        $stmtScan = $pdo->prepare("
+            WITH ins AS (
+                INSERT INTO menu_scans (restaurant_id, scanned_at) VALUES (?, (NOW() AT TIME ZONE 'UTC')) RETURNING 1
+            )
+            UPDATE restaurants SET scan_count = COALESCE(scan_count, 0) + 1 WHERE id = ?
+        ");
+        $stmtScan->execute([$resto['id'], $resto['id']]);
+        $resto['scan_count'] = (int)($resto['scan_count'] ?? 0) + 1;
+
+        $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        setcookie($scan_cookie, (string)time(), [
+            'expires'  => time() + $cooldown,
+            'path'     => '/',
+            'secure'   => $is_https,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    } catch (Throwable $e) {
+        error_log('Comptage des scans : ' . $e->getMessage()); // le comptage ne doit jamais casser le menu
+    }
 }
 
 // --- LOGIQUE HORAIRES / OUVERT-FERMÉ ---

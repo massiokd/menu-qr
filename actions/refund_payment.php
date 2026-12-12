@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$payment_id]);
     $payment = $stmt->fetch();
 
-    if ($payment) {
+    if ($payment && ($payment['statut'] ?? '') === 'valide') {
         $montant_total   = (float)$payment['montant'];
         $already_refund  = (float)($payment['refunded_amount'] ?? 0);
         $remaining_max   = max(0.0, round($montant_total - $already_refund, 2));

@@ -17,7 +17,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $stmtCheck = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente'");
+    // Seules les demandes MANUELLES (justificatif) bloquent une nouvelle demande :
+    // un paiement par carte abandonné ne doit pas empêcher d'envoyer un justificatif.
+    $stmtCheck = $pdo->prepare("SELECT id FROM payments WHERE restaurant_id = ? AND statut = 'en_attente' AND COALESCE(payment_method, '') <> 'chargily'");
     $stmtCheck->execute([$resto_id]);
     if ($stmtCheck->fetch()) {
         header('Location: ../admin/subscription.php?error=already_pending');
@@ -29,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hasEarlyDiscount = (bool)$stmtResto->fetchColumn();
 
     $plan = $_POST['plan'] ?? '';
-    $reference = trim($_POST['reference'] ?? '');
+    $reference = mb_substr(trim($_POST['reference'] ?? ''), 0, 100);
 
     $stmtSettings = $pdo->query("SELECT key, value FROM app_settings");
     $settings = [];
@@ -76,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt = $pdo->prepare("INSERT INTO payments (restaurant_id, plan, montant, reference, receipt_url, statut) VALUES (?, ?, ?, ?, ?, 'en_attente')");
     $stmt->execute([$resto_id, $plan, $montant, $reference, $receipt_url]);
 
-    $stmtUpdate = $pdo->prepare("UPDATE restaurants SET subscription_status = 'pending_verification', is_active = true WHERE id = ?");
+    $stmtUpdate = $pdo->prepare("UPDATE restaurants SET subscription_status = 'pending_verification', is_active = (is_active OR subscription_status = 'suspended') WHERE id = ?");
     $stmtUpdate->execute([$resto_id]);
 
     header('Location: ../admin/subscription.php?success=1');

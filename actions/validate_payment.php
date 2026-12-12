@@ -11,7 +11,10 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
 $payment_id = (int)($_GET['id'] ?? 0);
 $pdo = getDB();
 
-$stmt = $pdo->prepare("SELECT * FROM payments WHERE id = ? AND statut = 'en_attente'");
+// Transaction + verrou : un double clic ne peut plus prolonger l'abonnement deux fois.
+// Les paiements par carte (Chargily) ne se valident jamais à la main : seul le webhook le fait.
+$pdo->beginTransaction();
+$stmt = $pdo->prepare("SELECT * FROM payments WHERE id = ? AND statut = 'en_attente' AND COALESCE(payment_method, '') <> 'chargily' FOR UPDATE");
 $stmt->execute([$payment_id]);
 $payment = $stmt->fetch();
 
@@ -53,7 +56,7 @@ if ($payment) {
         $expectedAmount = (float)round($prix[$plan] * (1 - $discounts[$plan]));
     }
 
-    if ((float)$payment['montant'] != $expectedAmount) {
+    if ((float)$payment['montant'] != $expectedAmount && (float)$payment['montant'] != (float)round($prix[$plan])) {
         die("Erreur critique : Le montant du paiement ne correspond pas au plan sélectionné. Paiement bloqué.");
     }
 
@@ -87,6 +90,7 @@ if ($payment) {
     $note_admin = "Votre paiement a été vérifié et validé avec succès. Merci !";
     $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
     $stmtPay->execute([$cleanRef, $note_admin, $payment_id]);
+    $pdo->commit();
 
     $stmtInfo = $pdo->prepare("SELECT u.email, r.nom as resto_nom, r.expires_at, r.plan FROM users u JOIN restaurants r ON u.restaurant_id = r.id WHERE u.restaurant_id = ? AND u.role = 'gerant'");
     $stmtInfo->execute([$resto_id]);

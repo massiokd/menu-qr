@@ -21,21 +21,21 @@ $stmtTotal->execute([$resto_id]);
 $total_scans = $stmtTotal->fetchColumn();
 
 // 2. Scans aujourd'hui
-$stmtToday = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND DATE(scanned_at) = CURRENT_DATE");
+$stmtToday = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 0)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC')");
 $stmtToday->execute([$resto_id]);
 $scans_today = $stmtToday->fetchColumn();
 
 // 3. Scans des 7 derniers jours (OPTIMISÉ : 1 seule requête au lieu de 7)
-$stmtWeek = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '7 days'");
+$stmtWeek = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 6)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC')");
 $stmtWeek->execute([$resto_id]);
 $scans_week = $stmtWeek->fetchColumn();
 
 // 4. Données du graphique (OPTIMISÉ : 1 seule requête groupée)
 $stmtChart = $pdo->prepare("
-    SELECT DATE(scanned_at) as scan_date, COUNT(*) as count 
+    SELECT (scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Algiers')::date as scan_date, COUNT(*) as count 
     FROM menu_scans 
-    WHERE restaurant_id = ? AND scanned_at >= CURRENT_DATE - INTERVAL '6 days' 
-    GROUP BY DATE(scanned_at)
+    WHERE restaurant_id = ? AND scanned_at >= (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 6)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC') 
+    GROUP BY 1
 ");
 $stmtChart->execute([$resto_id]);
 $scans_raw = $stmtChart->fetchAll(PDO::FETCH_KEY_PAIR); // Renvoie un tableau [date => count]

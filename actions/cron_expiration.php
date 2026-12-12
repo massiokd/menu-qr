@@ -10,6 +10,16 @@ if (!$secret_key || !isset($_GET['key']) || !hash_equals($secret_key, $_GET['key
 
 $pdo = getDB();
 
+// Une seule exécution par jour : un cron lancé plusieurs fois (ou toutes les heures) n'envoie jamais d'e-mails en double.
+$claim = $pdo->prepare("
+    INSERT INTO app_settings (key, value) VALUES ('cron_expiration_last_run', ?)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value WHERE app_settings.value <> EXCLUDED.value
+");
+$claim->execute([date('Y-m-d')]);
+if ($claim->rowCount() === 0) {
+    die("Déjà exécuté aujourd'hui.");
+}
+
 // --- 1. VÉRIFIER LES EXPIRATIONS DANS 3 JOURS ---
 $date_3_jours = date('Y-m-d', strtotime('+3 days'));
 $stmt = $pdo->prepare("
