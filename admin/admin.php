@@ -742,6 +742,38 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
     }
 
     // ==========================================
+    // CLAVIER MOBILE : les fenêtres restent visibles au-dessus du clavier
+    // ==========================================
+    (function () {
+        var vv = window.visualViewport;
+        if (!vv) return;
+        var root = document.documentElement;
+        function updateViewport() {
+            var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+            root.style.setProperty('--kb-height', kb + 'px');
+            root.style.setProperty('--vv-height', vv.height + 'px');
+        }
+        if (window.__fennecVV) {
+            vv.removeEventListener('resize', window.__fennecVV);
+            vv.removeEventListener('scroll', window.__fennecVV);
+        }
+        window.__fennecVV = updateViewport;
+        vv.addEventListener('resize', updateViewport);
+        vv.addEventListener('scroll', updateViewport);
+        updateViewport();
+
+        // Quand on touche un champ de recherche de la bibliothèque, on le garde dans la zone visible
+        ['pickerSearchInput', 'editPickerSearchInput'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('focus', function () {
+                    setTimeout(function () { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350);
+                });
+            }
+        });
+    })();
+
+    // ==========================================
     // 6. AJOUT DE CATÉGORIE
     // ==========================================
     function openAddCategoryModal() {

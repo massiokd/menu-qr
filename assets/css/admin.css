@@ -1757,3 +1757,8 @@ html[data-theme="dark"] .ccp-amount-pill {
         display: none;
     }
 }
+
+/* Clavier mobile : les fenêtres (bottom sheets) restent au-dessus du clavier et défilent si besoin */
+.modal-overlay { bottom: var(--kb-height, 0px); }
+.modal-box.sheet-box { max-height: calc(var(--vv-height, 100dvh) - 0.5rem); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.picker-groups { max-height: max(9rem, min(55vh, calc(var(--vv-height, 100vh) - 15.5rem))); }
