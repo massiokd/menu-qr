@@ -2,6 +2,7 @@
 session_name('FENNEC_ADMIN');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
     die("Non autorisé.");
@@ -124,6 +125,8 @@ if ($action === 'update_resto') {
         $stmtToggle->bindValue(':id', $resto_id, PDO::PARAM_INT);
         $stmtToggle->execute();
     }
+
+    clearMenuCacheByRestaurant($pdo, $resto_id);
 
     header('Location: ../super_admin.php');
     exit;

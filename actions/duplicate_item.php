@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
 
@@ -76,6 +77,7 @@ if (isset($_GET['id'])) {
             }
 
             $pdo->commit();
+            clearMenuCacheByRestaurant($pdo, $resto_id);
         } catch (Exception $e) {
             $pdo->rollBack();
             die("Erreur duplication plat : " . $e->getMessage());

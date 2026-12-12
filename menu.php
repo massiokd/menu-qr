@@ -1,6 +1,6 @@
 <?php
 require 'config/db.php';
-require 'config/cache.php'; // On inclut le système de cache
+require_once 'config/cache.php'; // On inclut le système de cache
 
 // Fonction globale pour afficher une erreur propre (garde ton code existant)
 function showError($message) {
@@ -58,7 +58,28 @@ $pdo = getDB();
 
 // --- SYSTÈME DE CACHE ---
 $cache_key = 'menu_' . $slug;
-$cached_data = getCache($cache_key, 1800); // Cache valide 1 heure
+// Cache valide 30 min (vidé automatiquement à chaque modification faite par le gérant).
+$cached_data = getCache($cache_key, 1800);
+
+// Cache d'un ancien format ou incomplet : on le jette et on reconstruit
+if ($cached_data !== false && !isset($cached_data['resto'], $cached_data['categories'], $cached_data['all_items'], $cached_data['items_by_category'], $cached_data['supplements_by_item'], $cached_data['predefined_map'])) {
+    $cached_data = false;
+}
+
+// Le cache ne doit jamais garder un menu visible après expiration ou désactivation du restaurant.
+// Si les infos en cache semblent périmées, on ignore le cache : c'est la base de données qui décide.
+if ($cached_data !== false) {
+    $c = $cached_data['resto'];
+    $still_valid = !empty($c['is_active']) && (
+        ($c['plan'] ?? '') === 'lifetime'
+        || (!empty($c['expires_at']) && strtotime($c['expires_at']) > time())
+        || ($c['subscription_status'] ?? '') === 'pending_verification'
+    );
+    if (!$still_valid) {
+        clearCache($cache_key);
+        $cached_data = false;
+    }
+}
 
 if ($cached_data === false) {
     // ==========================================
@@ -174,6 +195,11 @@ if ($cached_data === false) {
         'predefined_map' => $predefined_map,
         'first_category_id' => $first_category_id
     ];
+
+    // On ne garde JAMAIS dans le cache les informations privées du restaurant (inutiles pour l'affichage)
+    foreach (['email', 'commission_percentage', 'referrer_name', 'is_early_adopter'] as $private_key) {
+        unset($cached_data['resto'][$private_key]);
+    }
 
     // On sauvegarde TOUT d'un coup
     setCache($cache_key, $cached_data);

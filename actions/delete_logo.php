@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
@@ -18,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         deleteFromSupabase($logo);
         $stmtUpdate = $pdo->prepare("UPDATE restaurants SET logo_url = NULL WHERE id = ?");
         $stmtUpdate->execute([$resto_id]);
+        clearMenuCacheByRestaurant($pdo, $resto_id);
     }
 }
 header('Location: ../admin/settings.php?tab=branding');

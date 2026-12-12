@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
@@ -57,5 +58,6 @@ if (empty($cat['predefined_slug'])
 $stmtDel = $pdo->prepare("DELETE FROM categories WHERE id = ? AND restaurant_id = ?");
 $stmtDel->execute([$cat_id, $resto_id]);
 
+clearMenuCacheByRestaurant($pdo, $resto_id);
 header('Location: ../admin/admin.php');
 exit;

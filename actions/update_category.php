@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { 
@@ -75,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             WHERE id = ? AND restaurant_id = ?
         ");
         $stmt->execute([$nom, $nom_ar, $nom_en, $image_url, $predefined_slug, $cat_id, $resto_id]);
+        clearMenuCacheByRestaurant($pdo, $resto_id);
 
     } catch (Exception $e) {
         die("Erreur Base de données : " . $e->getMessage());

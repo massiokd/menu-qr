@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
     http_response_code(403);
@@ -15,5 +16,6 @@ $resto_id = $_SESSION['restaurant_id'];
 
 $stmt = $pdo->prepare("UPDATE restaurants SET theme = ? WHERE id = ?");
 $stmt->execute([$theme, $resto_id]);
+clearMenuCacheByRestaurant($pdo, $resto_id);
 
 echo json_encode(['success' => true]);

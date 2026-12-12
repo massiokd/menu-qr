@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 
 // Vérification de sécurité
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { 
@@ -44,5 +45,6 @@ if (!empty($ids) && is_array($ids)) {
 }
 
 // On renvoie une réponse JSON pour que le JavaScript puisse afficher le message de succès
+clearMenuCacheByRestaurant($pdo, $resto_id);
 echo json_encode(['success' => true]);
 exit;

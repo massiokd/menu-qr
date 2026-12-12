@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
 
@@ -44,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $stmt = $pdo->prepare("UPDATE restaurants SET nom=?, nom_ar=?, nom_en=?, slogan=?, slogan_ar=?, slogan_en=?, telephone=?, telephone_2=?, telephone_3=?, google_maps_url=?, instagram_url=?, facebook_url=?, tiktok_url=?, opening_hours=? WHERE id=?");
     $stmt->execute([$nom, $nom_ar, $nom_en, $slogan, $slogan_ar, $slogan_en, $telephone, $telephone_2, $telephone_3, $google_maps_url, $instagram, $facebook, $tiktok, $opening_hours, $_SESSION['restaurant_id']]);
+    clearMenuCacheByRestaurant($pdo, $_SESSION['restaurant_id']);
 }
 
 header('Location: ../admin/settings.php?success=profile');

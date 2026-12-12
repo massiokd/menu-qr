@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once '../config/cache.php';
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(403);
@@ -50,12 +51,14 @@ if ($action === 'update_prix') {
     $stmt = $pdo->prepare("UPDATE items SET prix = ?, ancien_prix = ? WHERE id = ?");
     $stmt->execute([$prix, $nouvel_ancien_prix, $item_id]);
     
+    clearMenuCacheByRestaurant($pdo, $resto_id);
     echo json_encode(['success' => true]);
 } 
 elseif ($action === 'toggle_dispo') {
     $stmt = $pdo->prepare("UPDATE items SET disponible = NOT disponible WHERE id = ? RETURNING disponible");
     $stmt->execute([$item_id]);
     $newStatus = $stmt->fetchColumn();
+    clearMenuCacheByRestaurant($pdo, $resto_id);
     echo json_encode(['success' => true, 'new_status' => $newStatus]);
 }
 else {
