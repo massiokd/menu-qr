@@ -1,6 +1,6 @@
 <?php
-session_start();
 require 'config/db.php';
+require_once 'config/security.php';
 require 'actions/email_helper.php';
 
 $message = '';
@@ -9,15 +9,22 @@ $messageType = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(trim($_POST['email'] ?? ''));
     $pdo = getDB();
+    $ip = client_ip();
+    $ip_limited = rate_limit_count('forgot:' . $ip, 3600) >= 5;
+    rate_limit_hit('forgot:' . $ip, 3600);
 
     // On récupère aussi reset_last_request pour l'anti-spam
     $stmt = $pdo->prepare("SELECT u.id, u.email, u.reset_last_request, r.nom as resto_nom FROM users u JOIN restaurants r ON u.restaurant_id = r.id WHERE u.email = ? AND u.role = 'gerant'");
     $stmt->execute([$email]);
-    $user = $stmt->fetch();
+    $user = $ip_limited ? false : $stmt->fetch();
 
     // 🛡️ SÉCURITÉ : On affiche TOUJOURS le même message final
     $message = "Si cet email est enregistré, un lien de réinitialisation vous a été envoyé.";
     $messageType = "success";
+    if ($ip_limited) {
+        $message = "Trop de demandes depuis votre connexion. Réessayez plus tard.";
+        $messageType = "error";
+    }
 
     if ($user) {
         // 🛡️ ANTI-SPAM : Vérifier si une demande a été faite il y a moins de 2 minutes
@@ -30,8 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($is_spammed) {
-            $message = "Une demande a déjà été faite récemment. Veuillez patienter 2 minutes.";
-            $messageType = "error";
+            // On ignore en silence : le message reste identique pour tout le monde (aucune fuite sur l'existence du compte)
         } else {
             // Générer le token et la date d'expiration
             $token = bin2hex(random_bytes(32));
@@ -39,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $now = date('Y-m-d H:i:s');
 
             $stmtUpdate = $pdo->prepare("UPDATE users SET reset_token = ?, reset_expires = ?, reset_last_request = ? WHERE id = ?");
-            $stmtUpdate->execute([$token, $expires, $now, $user['id']]);
+            $stmtUpdate->execute([hash('sha256', $token), $expires, $now, $user['id']]);
 
             $resetLink = "https://menu.fennetech.com/reset_password.php?token=" . $token;
 

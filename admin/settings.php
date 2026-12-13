@@ -217,6 +217,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
         <!-- VUE 2 : PROFIL                             -->
         <!-- ========================================== -->
         <?php if ($tab === 'profil'): ?>
+            <?php if (isset($_GET['warn']) && $_GET['warn'] === 'link'): ?><div class="feedback-banner feedback-danger">Un des liens n'a pas pu être enregistré (l'ancien a été conservé). Collez le lien complet de votre page, par exemple https://www.instagram.com/votre_compte</div><?php endif; ?>
             <div class="app-card">
                 <div class="app-card-header">
                     <h2>Profil de l'établissement</h2>

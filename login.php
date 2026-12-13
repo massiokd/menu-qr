@@ -1,5 +1,6 @@
 <?php
 require 'config/db.php';
+require_once 'config/security.php';
 
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
@@ -17,9 +18,14 @@ $showSecondCodeForm = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
+    $ip = client_ip();
+    $ip_blocked = rate_limit_count('login:' . $ip, 900) >= 15;
 
+    if ($ip_blocked) {
+        $error = "Trop de tentatives depuis votre connexion. Réessayez dans quelques minutes.";
+    }
     // Cas A : retour vers l'écran normal de connexion
-    if (isset($_POST['cancel_second_code'])) {
+    elseif (isset($_POST['cancel_second_code'])) {
         session_name('FENNEC_ADMIN');
         session_start();
         unset($_SESSION['pending_super_admin_id'], $_SESSION['super_admin_2fa_verified']);
@@ -45,7 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($adminUser && $adminUser['role'] === 'super_admin') {
                 $lockoutTs = !empty($adminUser['lockout_until']) ? strtotime((string)$adminUser['lockout_until']) : false;
                 if ($lockoutTs !== false && $lockoutTs > time()) {
-                    $error = "Compte temporairement bloqué suite à plusieurs échecs. Réessayez plus tard.";
+                    $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
+                    $showSecondCodeForm = true;
+                } elseif (rate_limit_count('2fa:' . $adminUser['id'], 900) >= 5) {
+                    $error = "Trop de tentatives. Réessayez dans quelques minutes.";
                     $showSecondCodeForm = true;
                 } elseif ($storedHash !== '' && password_verify($codeSaisi, $storedHash)) {
                     $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
@@ -62,6 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: super_admin.php');
                     exit;
                 } else {
+                    rate_limit_hit('2fa:' . $adminUser['id'], 900);
+                    rate_limit_hit('login:' . $ip, 900);
                     $attempts = (int)($adminUser['failed_attempts'] ?? 0) + 1;
                     if ($attempts >= 5) {
                         $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
@@ -92,15 +103,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND is_active = true LIMIT 1");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
+        $acct_key = 'acct:' . $ip . ':' . sha1($email);
 
-        if ($user) {
+        if (rate_limit_count($acct_key, 900) >= 5) {
+            $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
+        } elseif ($user) {
             $lockoutTs = !empty($user['lockout_until']) ? strtotime((string)$user['lockout_until']) : false;
             if ($lockoutTs !== false && $lockoutTs > time()) {
-                $error = "Compte temporairement bloqué suite à plusieurs échecs. Réessayez plus tard.";
+                $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
             } elseif (password_verify($password, $user['password_hash'])) {
-                $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
-                $stmtReset->execute([$user['id']]);
-
+                // Le super admin garde son compteur jusqu'à la validation du 2e code (sinon contournement possible)
+                if ($user['role'] !== 'super_admin') {
+                    $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
+                    $stmtReset->execute([$user['id']]);
+                }
                 if ($user['role'] === 'super_admin') {
                     session_name('FENNEC_ADMIN');
                     session_start();
@@ -123,19 +139,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     exit;
                 }
             } else {
+                rate_limit_hit('login:' . $ip, 900);
+                rate_limit_hit($acct_key, 900);
                 $attempts = (int)($user['failed_attempts'] ?? 0) + 1;
-                if ($attempts >= 5) {
+                if ($attempts >= 20) {
                     $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
                     $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
                     $stmtLock->execute([$attempts, $lockout, $user['id']]);
-                    $error = "Trop de tentatives échouées. Compte bloqué pendant 15 minutes.";
+                    $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
                 } else {
                     $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?");
                     $stmtFail->execute([$attempts, $user['id']]);
-                    $error = "Email ou mot de passe incorrect. (Tentative $attempts/5)";
+                    $error = "Email ou mot de passe incorrect.";
                 }
             }
         } else {
+            rate_limit_hit('login:' . $ip, 900);
+            rate_limit_hit($acct_key, 900);
             $error = "Email ou mot de passe incorrect.";
         }
     }

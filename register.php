@@ -1,9 +1,8 @@
 <?php
-session_start();
 require 'config/db.php';
+require_once 'config/security.php';
 require 'actions/email_helper.php';
 
-if (isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 
 $error = '';
 $success = '';
@@ -18,11 +17,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // On génère le slug à partir du nom (ex: "Le Comptoir" -> "le-comptoir")
     $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $nom_resto)));
     $slug = trim($slug, '-');
+    if ($slug === '') {
+        // Nom en arabe (ou sans lettres latines) : on génère un identifiant unique
+        $slug = 'resto-' . bin2hex(random_bytes(3));
+    }
 
     if (empty($nom_resto) || empty($telephone) || empty($email) || empty($password)) {
         $error = "Tous les champs sont obligatoires.";
-    } elseif (strlen($password) < 6) {
-        $error = "Le mot de passe doit contenir au moins 6 caractères.";
+    } elseif (strlen($password) < 8) {
+        $error = "Le mot de passe doit contenir au moins 8 caractères.";
     } elseif ($password !== $confirm_password) {
         $error = "Les deux mots de passe ne correspondent pas.";
     } else {
@@ -31,7 +34,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Vérifier si l'email ou le slug existe déjà
         $stmtCheck = $pdo->prepare("SELECT id FROM users WHERE email = ? UNION SELECT id FROM restaurants WHERE slug = ?");
         $stmtCheck->execute([$email, $slug]);
-        if ($stmtCheck->fetch()) {
+        $ip = client_ip();
+        $reg_limited = rate_limit_count('register:' . $ip, 3600) >= 5;
+        if (!$reg_limited) { rate_limit_hit('register:' . $ip, 3600); }
+
+        if ($reg_limited) {
+            $error = "Trop d'inscriptions depuis votre connexion. Réessayez plus tard.";
+        } elseif ($stmtCheck->fetch()) {
             $error = "Cet email est déjà utilisé, ou un restaurant avec ce nom existe déjà.";
         } else {
             try {
@@ -48,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $token = bin2hex(random_bytes(32));
                 
                 $stmtUser = $pdo->prepare("INSERT INTO users (restaurant_id, email, password_hash, role, is_active, email_verified, email_token) VALUES (?, ?, ?, 'gerant', false, false, ?)");
-                $stmtUser->execute([$resto_id, $email, $hash, $token]);
+                $stmtUser->execute([$resto_id, $email, $hash, hash('sha256', $token)]);
 
                 // 3. Envoyer l'email de vérification
                 $verifyLink = "https://menu.fennetech.com/verify.php?token=" . $token;

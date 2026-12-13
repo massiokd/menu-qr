@@ -1,6 +1,7 @@
 <?php
 require 'config/db.php';
-require_once 'config/cache.php'; // On inclut le système de cache
+require_once 'config/cache.php';
+require_once 'config/security.php'; // On inclut le système de cache
 
 // Fonction globale pour afficher une erreur propre (garde ton code existant)
 function showError($message) {
@@ -410,29 +411,29 @@ $t = $ui_texts[$lang];
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($resto['google_maps_url'])): ?>
-                <a href="<?= htmlspecialchars($resto['google_maps_url']) ?>" target="_blank" class="contact-icon-item">
+            <?php if (safe_url($resto['google_maps_url'] ?? '') !== ''): ?>
+                <a href="<?= htmlspecialchars(safe_url($resto['google_maps_url'])) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-solid fa-location-dot"></i></div>
                     <span><?= $t['route'] ?></span>
                 </a>
             <?php endif; ?>
 
-            <?php if (!empty($resto['facebook_url'])): ?>
-                <a href="<?= htmlspecialchars($resto['facebook_url']) ?>" target="_blank" class="contact-icon-item">
+            <?php if (safe_url($resto['facebook_url'] ?? '') !== ''): ?>
+                <a href="<?= htmlspecialchars(safe_url($resto['facebook_url'])) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-brands fa-facebook-f"></i></div>
                     <span>Facebook</span>
                 </a>
             <?php endif; ?>
 
-            <?php if (!empty($resto['instagram_url'])): ?>
-                <a href="<?= htmlspecialchars($resto['instagram_url']) ?>" target="_blank" class="contact-icon-item">
+            <?php if (safe_url($resto['instagram_url'] ?? '') !== ''): ?>
+                <a href="<?= htmlspecialchars(safe_url($resto['instagram_url'])) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-brands fa-instagram"></i></div>
                     <span>Instagram</span>
                 </a>
             <?php endif; ?>
 
-            <?php if (!empty($resto['tiktok_url'])): ?>
-                <a href="<?= htmlspecialchars($resto['tiktok_url']) ?>" target="_blank" class="contact-icon-item">
+            <?php if (safe_url($resto['tiktok_url'] ?? '') !== ''): ?>
+                <a href="<?= htmlspecialchars(safe_url($resto['tiktok_url'])) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-brands fa-tiktok"></i></div>
                     <span>TikTok</span>
                 </a>

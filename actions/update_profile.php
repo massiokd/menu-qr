@@ -3,6 +3,7 @@ session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
+require_once '../config/security.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
 
@@ -24,10 +25,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $telephone = $_POST['telephone'] ?? '';
     $telephone_2 = $_POST['telephone_2'] ?? '';
     $telephone_3 = $_POST['telephone_3'] ?? '';
-    $google_maps_url = $_POST['google_maps_url'] ?? '';
-    $instagram = $_POST['instagram_url'] ?? '';
-    $facebook = $_POST['facebook_url'] ?? '';
-    $tiktok = $_POST['tiktok_url'] ?? '';
+    // Liens : on accepte lien complet, pseudo ou adresse sans https. Si un lien est inutilisable,
+    // l'ancien est conservé et un avertissement s'affiche (rien n'est effacé par erreur).
+    $link_warning = false;
+    $stmtOldLinks = $pdo->prepare("SELECT google_maps_url, instagram_url, facebook_url, tiktok_url FROM restaurants WHERE id = ?");
+    $stmtOldLinks->execute([(int)$_SESSION['restaurant_id']]);
+    $old_links = $stmtOldLinks->fetch() ?: [];
+    $resolve_link = function ($field, $network) use ($old_links, &$link_warning) {
+        $raw = trim((string)($_POST[$field] ?? ''));
+        if ($raw === '') return '';
+        $clean = clean_url($raw, $network);
+        if ($clean === '') {
+            $link_warning = true;
+            return (string)($old_links[$field] ?? '');
+        }
+        return $clean;
+    };
+    $google_maps_url = $resolve_link('google_maps_url', '');
+    $instagram = $resolve_link('instagram_url', 'instagram');
+    $facebook = $resolve_link('facebook_url', 'facebook');
+    $tiktok = $resolve_link('tiktok_url', 'tiktok');
     
     // Récupération des horaires
     $hours_post = $_POST['hours'] ?? [];
@@ -48,5 +65,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     clearMenuCacheByRestaurant($pdo, $_SESSION['restaurant_id']);
 }
 
-header('Location: ../admin/settings.php?success=profile');
+header('Location: ../admin/settings.php?success=profile' . ($link_warning ? '&warn=link' : ''));
 exit;

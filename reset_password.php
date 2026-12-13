@@ -1,5 +1,4 @@
 <?php
-session_start();
 require 'config/db.php';
 
 $token = $_GET['token'] ?? '';
@@ -9,8 +8,8 @@ $success = '';
 $pdo = getDB();
 
 // Vérifier si le token est valide
-$stmt = $pdo->prepare("SELECT id FROM users WHERE reset_token = ? AND reset_expires > NOW()");
-$stmt->execute([$token]);
+$stmt = $pdo->prepare("SELECT id FROM users WHERE reset_token IN (?, ?) AND reset_expires > (NOW() AT TIME ZONE 'Africa/Algiers')");
+$stmt->execute([$token, hash('sha256', (string)$token)]);
 $user = $stmt->fetch();
 
 if (!$user) {
@@ -21,13 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $confirm = $_POST['confirm'] ?? '';
 
-    if (strlen($password) < 6) {
-        $error = "Le mot de passe doit contenir au moins 6 caractères.";
+    if (strlen($password) < 8) {
+        $error = "Le mot de passe doit contenir au moins 8 caractères.";
     } elseif ($password !== $confirm) {
         $error = "Les mots de passe ne correspondent pas.";
     } else {
         $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmtUpdate = $pdo->prepare("UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?");
+        $stmtUpdate = $pdo->prepare("UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL, failed_attempts = 0, lockout_until = NULL WHERE id = ?");
         $stmtUpdate->execute([$hash, $user['id']]);
         
         $success = "Votre mot de passe a été mis à jour avec succès !";

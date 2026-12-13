@@ -3,6 +3,7 @@ session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
+require_once '../config/security.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { 
@@ -42,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // 2. Traiter l'image
         if ($delete_image === 1) {
-            if (!empty($old_img) && empty($old_slug)) {
+            if (!empty($old_img) && empty($old_slug) && !imageUsedElsewhere($pdo, $old_img, 0, (int)$cat_id)) {
                 deleteFromSupabase($old_img);
             }
             $image_url = null;
@@ -51,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_FILES['image_cat']) && $_FILES['image_cat']['size'] > 0) {
             $new_img = uploadToSupabase($_FILES['image_cat'], 'cat');
             if ($new_img) {
-                if (!empty($old_img) && $delete_image === 0 && empty($old_slug)) {
+                if (!empty($old_img) && $delete_image === 0 && empty($old_slug) && !imageUsedElsewhere($pdo, $old_img, 0, (int)$cat_id)) {
                     deleteFromSupabase($old_img);
                 }
                 $image_url = $new_img;

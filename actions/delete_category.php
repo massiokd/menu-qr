@@ -3,6 +3,7 @@ session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
+require_once '../config/security.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
@@ -37,7 +38,7 @@ $items_to_delete = $stmtItems->fetchAll();
 // 3. Nettoyer les images des plats sur Supabase Storage
 // (toutes les images stockées dans items.image_url sont des uploads custom du gérant)
 foreach ($items_to_delete as $item) {
-    if (!empty($item['image_url'])) {
+    if (!empty($item['image_url']) && !imageUsedElsewhere($pdo, $item['image_url'], 0, $cat_id)) {
         deleteFromSupabase($item['image_url']);
     }
 }
@@ -47,7 +48,8 @@ foreach ($items_to_delete as $item) {
 //    → si predefined_slug est rempli, l'image appartient à predefined_categories, on la garde
 if (empty($cat['predefined_slug']) 
     && !empty($cat['image_url']) 
-    && strpos($cat['image_url'], '/assets/predefined/') === false) {
+    && strpos($cat['image_url'], '/assets/predefined/') === false
+    && !imageUsedElsewhere($pdo, $cat['image_url'], 0, $cat_id)) {
     deleteFromSupabase($cat['image_url']);
 }
 

@@ -12,6 +12,11 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
 
 $pdo = getDB();
 $theme = $_POST['theme'] ?? 'classique';
+if (!in_array($theme, ['classique', 'minuit', 'ocean', 'jardin', 'tokyo', 'rustique', 'rose', 'fastfood', 'minimaliste', 'royal', 'toscane', 'hiver'], true)) {
+    http_response_code(400);
+    echo json_encode(['success' => false]);
+    exit;
+}
 $resto_id = $_SESSION['restaurant_id'];
 
 $stmt = $pdo->prepare("UPDATE restaurants SET theme = ? WHERE id = ?");

@@ -3,6 +3,7 @@ session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
+require_once '../config/security.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
@@ -30,7 +31,7 @@ $item = $stmt->fetch();
 
 if ($item) {
     // 2. Nettoyer l'image du Storage Supabase (si elle existe)
-if (!empty($item['image_url']) && strpos($item['image_url'], '/assets/predefined/') === false) {
+if (!empty($item['image_url']) && strpos($item['image_url'], '/assets/predefined/') === false && !imageUsedElsewhere($pdo, $item['image_url'], (int)$item['id'])) {
     deleteFromSupabase($item['image_url']);
 }
 

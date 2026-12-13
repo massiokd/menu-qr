@@ -1,0 +1,174 @@
+<?php
+// config/security.php — protections communes.
+// Inclus automatiquement par config/db.php (voir LISEZMOI.txt) : s'applique alors à tout le site.
+
+if (!defined('FENNEC_SECURITY_LOADED')) {
+    define('FENNEC_SECURITY_LOADED', true);
+
+    require_once __DIR__ . '/cache.php';
+
+    // ---------------------------------------------------------------
+    // IP réelle du visiteur (derrière notre proxy Traefik : dernière IP de X-Forwarded-For)
+    // ---------------------------------------------------------------
+    if (!function_exists('client_ip')) {
+        function client_ip() {
+            $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+            $is_public = filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+            if (!$is_public && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+                $parts = array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']));
+                $last = end($parts);
+                if ($last !== false && filter_var($last, FILTER_VALIDATE_IP)) {
+                    return $last;
+                }
+            }
+            return $remote;
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Limiteur de tentatives (fichiers, aucun changement de base de données)
+    // ---------------------------------------------------------------
+    if (!function_exists('rate_limit_file')) {
+        function rate_limit_file($bucket) {
+            return cacheDir() . 'rl_' . md5($bucket) . '.json';
+        }
+    }
+    if (!function_exists('rate_limit_count')) {
+        function rate_limit_count($bucket, $window) {
+            $file = rate_limit_file($bucket);
+            if (!is_file($file)) return 0;
+            $list = json_decode((string)@file_get_contents($file), true);
+            if (!is_array($list)) return 0;
+            $min = time() - (int)$window;
+            $n = 0;
+            foreach ($list as $t) {
+                if ((int)$t > $min) $n++;
+            }
+            return $n;
+        }
+    }
+    if (!function_exists('rate_limit_hit')) {
+        function rate_limit_hit($bucket, $window) {
+            $file = rate_limit_file($bucket);
+            $now = time();
+            $min = $now - (int)$window;
+            $fh = @fopen($file, 'c+');
+            if (!$fh) return;
+            if (flock($fh, LOCK_EX)) {
+                $list = [];
+                $old = json_decode((string)stream_get_contents($fh), true);
+                if (is_array($old)) {
+                    foreach ($old as $t) {
+                        if ((int)$t > $min) $list[] = (int)$t;
+                    }
+                }
+                $list[] = $now;
+                ftruncate($fh, 0);
+                rewind($fh);
+                fwrite($fh, json_encode($list));
+                fflush($fh);
+                flock($fh, LOCK_UN);
+            }
+            fclose($fh);
+            if (mt_rand(1, 100) === 1) {
+                foreach (glob(cacheDir() . 'rl_*.json') ?: [] as $f) {
+                    if (filemtime($f) < time() - 86400) @unlink($f);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Liens externes : seuls http:// et https:// sont acceptés (jamais javascript:)
+    // ---------------------------------------------------------------
+    if (!function_exists('safe_url')) {
+        function safe_url($url) {
+            $url = trim((string)$url);
+            if ($url === '' || strlen($url) > 500) return '';
+            if (!preg_match('#^https?://[^\s<>"\']+$#iu', $url)) return '';
+            return $url;
+        }
+    }
+    if (!function_exists('clean_url')) {
+        // Accepte tout ce qu'un gérant peut raisonnablement coller :
+        //  - un lien complet (avec ou sans texte autour : on garde le premier lien trouvé)
+        //  - un pseudo seul (@mon_compte) pour Instagram / Facebook / TikTok
+        //  - une adresse sans https:// (ex : instagram.com/mon_compte)
+        // Tout le reste (javascript:, data:, texte inutilisable) renvoie '' (lien refusé).
+        function clean_url($url, $network = '') {
+            $url = trim((string)$url);
+            if ($url === '') return '';
+            if (preg_match('#https?://[^\s<>"\']+#iu', $url, $m)) {
+                return safe_url(rtrim($m[0], '.,;)'));
+            }
+            $bases = [
+                'instagram' => 'https://www.instagram.com/',
+                'facebook'  => 'https://www.facebook.com/',
+                'tiktok'    => 'https://www.tiktok.com/@',
+            ];
+            if (isset($bases[$network]) && preg_match('/^@?([A-Za-z0-9._\-]{2,60})$/', $url, $m)) {
+                return $bases[$network] . $m[1];
+            }
+            if (preg_match('#^(www\.)?[a-z0-9\-]+(\.[a-z0-9\-]+)+(/\S*)?$#iu', $url)) {
+                return safe_url('https://' . $url);
+            }
+            return '';
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Une même image peut être partagée (plat dupliqué) : ne la supprimer que si personne d'autre ne l'utilise
+    // ---------------------------------------------------------------
+    if (!function_exists('imageUsedElsewhere')) {
+        function imageUsedElsewhere($pdo, $url, $ignoreItemId = 0, $ignoreCategoryId = 0, $ignoreRestoId = 0) {
+            try {
+                $stmt = $pdo->prepare("
+                    SELECT
+                      (SELECT COUNT(*) FROM items WHERE image_url = ? AND id <> ? AND category_id <> ?) +
+                      (SELECT COUNT(*) FROM categories WHERE image_url = ? AND id <> ?) +
+                      (SELECT COUNT(*) FROM restaurants WHERE logo_url = ? AND id <> ?)
+                ");
+                $stmt->execute([$url, (int)$ignoreItemId, (int)$ignoreCategoryId, $url, (int)$ignoreCategoryId, $url, (int)$ignoreRestoId]);
+                return ((int)$stmt->fetchColumn()) > 0;
+            } catch (Throwable $e) {
+                return true; // en cas de doute, on ne supprime pas
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Protection CSRF sans aucun changement dans les formulaires :
+    // - toute requête POST, et tout lien d'action (/actions/...), doit venir de notre propre site.
+    // - le webhook Chargily, le cron et le ping sont exemptés (ce sont des serveurs, pas des navigateurs).
+    // ---------------------------------------------------------------
+    if (!function_exists('enforce_same_origin')) {
+        function enforce_same_origin() {
+            $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
+            if (in_array($script, ['chargily_webhook.php', 'cron_expiration.php', 'ping.php'], true)) return;
+
+            $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+            $is_action = strpos($_SERVER['SCRIPT_NAME'] ?? '', '/actions/') !== false;
+            if (($method === 'GET' || $method === 'HEAD') && !$is_action) return;
+
+            $site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
+            if ($site !== '') {
+                if (!in_array($site, ['same-origin', 'none'], true)) {
+                    http_response_code(403);
+                    exit('Requête refusée.');
+                }
+                return;
+            }
+            // Anciens navigateurs : on compare Origin / Referer avec notre domaine
+            $src = $_SERVER['HTTP_ORIGIN'] ?? ($_SERVER['HTTP_REFERER'] ?? '');
+            if ($src !== '') {
+                $host = parse_url($src, PHP_URL_HOST);
+                $our = preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '');
+                if ($host && strcasecmp($host, $our) !== 0) {
+                    http_response_code(403);
+                    exit('Requête refusée.');
+                }
+            }
+        }
+    }
+    enforce_same_origin();
+}

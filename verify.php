@@ -9,8 +9,8 @@ if (!empty($token)) {
     $pdo = getDB();
     
     // On cherche un utilisateur avec ce token
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email_token = ? AND email_verified = false");
-    $stmt->execute([$token]);
+    $stmt = $pdo->prepare("SELECT id FROM users WHERE email_token IN (?, ?) AND email_verified = false");
+    $stmt->execute([$token, hash('sha256', (string)$token)]);
     $user = $stmt->fetch();
 
     if ($user) {
