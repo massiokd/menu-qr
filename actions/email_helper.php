@@ -95,7 +95,7 @@ function getEmailTemplate($title, $content, $btnText = '', $btnLink = '') {
                         <tr>
                             <td align='center' style='padding: 20px; background-color: #f9fafb; border-top: 1px solid #f3f4f6; font-size: 12px; color: #9ca3af;'>
                                 <p style='margin: 0 0 5px 0;'>© " . date('Y') . " FenneTech. Tous droits réservés.</p>
-                                <p style='margin: 0;'>L'innovation digitale au service des restaurants algériens.</p>
+                                <p style='margin: 0;'>L'innovation digitale au service des établissements de restauration algériens.</p>
                             </td>
                         </tr>
                     </table>
@@ -116,7 +116,7 @@ function sendResetEmail($toEmail, $restoName, $resetLink) {
     $title = "Réinitialisation de mot de passe";
     $content = "
         <p>Bonjour,</p>
-        <p>Vous avez demandé à réinitialiser le mot de passe de votre compte pour le restaurant <strong>{$safeResto}</strong>.</p>
+        <p>Vous avez demandé à réinitialiser le mot de passe de votre compte pour l'établissement <strong>{$safeResto}</strong>.</p>
         <p>Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe. Ce lien expirera dans 1 heure.</p>
         <p style='font-size: 13px; color: #9ca3af; margin-top: 20px;'>Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet email en toute sécurité.</p>
     ";
@@ -134,7 +134,7 @@ function sendSecurityAlert($toEmail, $restoName) {
     $title = "Alerte de sécurité";
     $content = "
         <p>Bonjour,</p>
-        <p>Une demande de réinitialisation de mot de passe a été effectuée pour le compte du restaurant <strong>{$safeResto}</strong>.</p>
+        <p>Une demande de réinitialisation de mot de passe a été effectuée pour le compte de l'établissement <strong>{$safeResto}</strong>.</p>
         <p>Si vous êtes à l'origine de cette demande, vous pouvez ignorer cet email et utiliser le lien reçu séparément.</p>
         <p style='color: #dc2626; font-weight: bold;'>Si vous n'avez rien demandé, quelqu'un essaie peut-être d'accéder à votre compte. Contactez-nous immédiatement.</p>
     ";
@@ -155,8 +155,8 @@ function sendExpiringSoonEmail($toEmail, $restoName, $daysLeft, $expiryDate) {
     $title = "Votre abonnement expire bientôt";
     $content = "
         <p>Bonjour,</p>
-        <p>L'abonnement de votre restaurant <strong>{$safeResto}</strong> expire dans <strong>{$safeDays} jours</strong> (le {$safeDate}).</p>
-        <p>Pour éviter que votre menu ne soit inaccessible à vos clients, nous vous invitons à renouveler votre abonnement dès maintenant.</p>
+        <p>L'abonnement de votre établissement <strong>{$safeResto}</strong> expire dans <strong>{$safeDays} jours</strong> (le {$safeDate}).</p>
+        <p>Pour éviter que votre menu ne devienne inaccessible à vos clients, nous vous invitons à renouveler votre abonnement dès maintenant.</p>
     ";
 
     $html = getEmailTemplate($title, $content, "Se connecter pour renouveler", "https://menu.fennetech.com/admin/subscription.php");
@@ -172,7 +172,7 @@ function sendExpiredEmail($toEmail, $restoName) {
     $title = "Votre abonnement a expiré";
     $content = "
         <p>Bonjour,</p>
-        <p>L'abonnement de votre restaurant <strong>{$safeResto}</strong> a expiré.</p>
+        <p>L'abonnement de votre établissement <strong>{$safeResto}</strong> a expiré.</p>
         <p>Votre menu n'est plus accessible par vos clients pour le moment. Pour le réactiver et retrouver vos statistiques, veuillez régulariser votre situation.</p>
     ";
 
@@ -220,7 +220,7 @@ function sendPaymentConfirmedEmail(
     $title = "Votre paiement a été validé";
     $content = "
         <p>Bonjour,</p>
-        <p>Nous avons le plaisir de vous informer que le paiement pour votre restaurant <strong>{$safeResto}</strong> a bien été validé.</p>
+        <p>Nous avons le plaisir de vous informer que le paiement pour votre établissement <strong>{$safeResto}</strong> a bien été validé.</p>
         <p>Votre abonnement <strong>{$safePlan}</strong> est maintenant actif jusqu'au <strong>{$safeExp}</strong>.</p>
         {$receiptBox}
         <p>Merci pour votre confiance.</p>
@@ -242,7 +242,7 @@ function sendVerificationEmail($toEmail, $restoName, $verifyLink) {
     $title = "Bienvenue sur FenneTech";
     $content = "
         <p>Bonjour,</p>
-        <p>Votre compte pour le restaurant <strong>{$safeResto}</strong> a bien été créé.</p>
+        <p>Votre compte pour l'établissement <strong>{$safeResto}</strong> a bien été créé.</p>
         <p>Pour activer votre compte et commencer à configurer votre menu digital, veuillez cliquer sur le bouton ci-dessous :</p>
     ";
 
