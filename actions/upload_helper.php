@@ -15,7 +15,8 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     // 2. Compression et conversion WebP (Ta logique d'origine)
     $image = @imagecreatefromstring(file_get_contents($tmpName));
     $compressedData = null;
-    $originalExtension = strtolower(pathinfo($fileArray['name'], PATHINFO_EXTENSION));
+    // L'extension est déduite du vrai type du fichier (jamais du nom fourni par l'utilisateur)
+    $originalExtension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$realMime];
 
     if ($image) {
         $width = imagesx($image);
@@ -51,6 +52,7 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
         
         $targetFile = $uploadDir . $fileName;
         if (file_put_contents($targetFile, $compressedData)) {
+            @chmod($targetFile, 0644);
             // On renvoie un chemin relatif (l'URL sera construite par le navigateur)
             return '/uploads/' . $fileName; 
         }

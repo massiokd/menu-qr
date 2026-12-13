@@ -1,5 +1,6 @@
 <?php
 date_default_timezone_set('Africa/Algiers');
+require_once __DIR__ . '/security.php';
 // config/db.php
 function getDB() {
     $host = getenv('DB_HOST');

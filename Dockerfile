@@ -18,8 +18,17 @@ RUN docker-php-ext-install pdo_pgsql curl gd
 # 3. Limites d'upload
 RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" > /usr/local/etc/php/conf.d/uploads.ini
 
-# 4. Activer mod_rewrite
-RUN a2enmod rewrite
+# 4. Activer mod_rewrite + en-têtes de sécurité
+RUN a2enmod rewrite headers
+
+# 4b. PHP en mode production (erreurs dans les logs, jamais affichées aux visiteurs) + OPcache (pages plus rapides)
+RUN docker-php-ext-install opcache \
+    && printf "display_errors = Off\nlog_errors = On\nexpose_php = Off\n" > /usr/local/etc/php/conf.d/security.ini \
+    && printf "opcache.enable=1\nopcache.memory_consumption=128\nopcache.max_accelerated_files=10000\nopcache.validate_timestamps=1\nopcache.revalidate_freq=60\n" > /usr/local/etc/php/conf.d/opcache.ini
+
+# 4c. Config Apache : blocage de .git / Dockerfile / config, /uploads sans exécution PHP, limites de mémoire
+COPY fennetech-security.conf /etc/apache2/conf-available/fennetech-security.conf
+RUN a2enconf fennetech-security
 
 # 5. Script de démarrage
 COPY docker-entrypoint.sh /usr/local/bin/
