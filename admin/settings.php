@@ -394,10 +394,12 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                         </div>
                     </div>
                 </div>
-                <div class="qr-actions-row">
+                <div class="qr-actions-row" style="flex-wrap: wrap;">
                     <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" class="btn-outline-card">Voir le menu</a>
+                    <button type="button" id="download-png-btn" class="btn-primary">Télécharger PNG</button>
                     <button type="button" id="download-pdf-btn" class="btn-primary">Télécharger PDF</button>
                 </div>
+                <p style="margin: 0.9rem 0 0; font-size: 0.85rem;"><a href="#" id="download-qr-only-btn" style="color: var(--text-gray); text-decoration: underline;">Télécharger seulement le QR code (PNG, sans le cadre)</a></p>
             </div>
             <script>
                 document.addEventListener("turbo:load", function () {
@@ -416,6 +418,46 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     qrCode.append(qrContainer);
                     const canvas = qrContainer.querySelector('canvas');
                     if (canvas) { canvas.style.width = '240px'; canvas.style.height = '240px'; }
+                    const safeName = '<?= preg_replace('/[^a-zA-Z0-9]/', '_', $resto['nom']) ?>';
+
+                    // Enregistre un fichier (sur iPhone : feuille de partage « Enregistrer l'image »)
+                    function saveBlob(blob, filename) {
+                        const file = new File([blob], filename, { type: blob.type });
+                        if (/iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
+                            navigator.share({ files: [file] }).catch(function () {});
+                            return;
+                        }
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url; a.download = filename;
+                        document.body.appendChild(a); a.click(); a.remove();
+                        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+                    }
+
+                    // PNG haute définition de la carte complète
+                    const pngBtn = document.getElementById("download-png-btn");
+                    if (pngBtn) {
+                        pngBtn.onclick = function () {
+                            const element = document.getElementById("qr-export-zone");
+                            setTimeout(function () {
+                                html2pdf().set({
+                                    html2canvas: { scale: 4, useCORS: true, backgroundColor: null, scrollX: 0, scrollY: 0 }
+                                }).from(element).toCanvas().get('canvas').then(function (canvas) {
+                                    canvas.toBlob(function (blob) { saveBlob(blob, 'QR_Menu_' + safeName + '.png'); }, 'image/png');
+                                });
+                            }, 100);
+                        };
+                    }
+
+                    // QR code seul (utile pour l'intégrer dans un autre visuel)
+                    const qrOnlyBtn = document.getElementById("download-qr-only-btn");
+                    if (qrOnlyBtn) {
+                        qrOnlyBtn.onclick = function (e) {
+                            e.preventDefault();
+                            qrCode.download({ name: 'QR_seul_' + safeName, extension: 'png' });
+                        };
+                    }
+
                     const dlBtn = document.getElementById("download-pdf-btn");
                     if (dlBtn) {
                         dlBtn.onclick = function () {
