@@ -189,7 +189,8 @@ function sendPaymentConfirmedEmail(
     $amount = null,
     $reference = '',
     $paymentDate = null,
-    $receiptUrl = ''
+    $receiptUrl = '',
+    $invoiceNumber = null
 ) {
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
@@ -204,11 +205,12 @@ function sendPaymentConfirmedEmail(
     $safeResto = esc($restoName);
     $safePlan  = esc($plan);
     $safeExp   = esc($expiryDate);
+    $invTitle  = $invoiceNumber ? ('FACTURE N° ' . esc($invoiceNumber)) : 'FACTURE';
 
     $receiptBox = "
         <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:18px; margin:20px 0; font-size:14px; color:#1c1917;'>
-            <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>REÇU DE PAIEMENT</div>
-            <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech — NIF : <strong>{$nif}</strong></p>
+            <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>{$invTitle}</div>
+            <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech (OUAKED Massinissa, auto-entrepreneur) — NIF : <strong>{$nif}</strong></p>
             <p style='margin:4px 0;'><strong>Client / Établissement :</strong> {$safeResto}</p>
             <p style='margin:4px 0;'><strong>Date du paiement :</strong> {$dateStr}</p>
             <p style='margin:4px 0;'><strong>Référence :</strong> {$refStr}</p>
@@ -226,7 +228,7 @@ function sendPaymentConfirmedEmail(
         <p>Merci pour votre confiance.</p>
     ";
 
-    $btnText = !empty($receiptUrl) ? "Télécharger / Imprimer le reçu" : "Accéder à mon menu";
+    $btnText = !empty($receiptUrl) ? "Télécharger / Imprimer la facture" : "Accéder à mon menu";
     $btnLink = !empty($receiptUrl) ? $receiptUrl : "https://menu.fennetech.com/admin/admin.php";
 
     $html = getEmailTemplate($title, $content, $btnText, $btnLink);

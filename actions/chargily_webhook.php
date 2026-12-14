@@ -1,6 +1,7 @@
 <?php
 require '../config/db.php';
 require 'email_helper.php';
+require_once __DIR__ . '/../config/invoice.php';
 
 $secretKey  = getenv('CHARGILY_SECRET_KEY') ?: '';
 $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: '';
@@ -65,6 +66,7 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                 $baseDate = new DateTime($current_expiry);
             }
 
+            $period_start = $baseDate->format('Y-m-d H:i:s');
             $expires_at = null;
             if ($plan === 'monthly') {
                 $baseDate->modify('+1 month');
@@ -95,6 +97,17 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
             $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
             $stmtPay->execute([$cleanRef, $note, $payment_id]);
 
+            // Facture : émise dans la même transaction, mais sans jamais empêcher l'activation de l'abonnement
+            $invoice_number = null;
+            try {
+                $pdo->exec('SAVEPOINT invoice_sp');
+                $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'chargily');
+                $pdo->exec('RELEASE SAVEPOINT invoice_sp');
+            } catch (Throwable $e) {
+                $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
+                error_log('Facture non émise (paiement #' . $payment_id . ') : ' . $e->getMessage());
+            }
+
             $pdo->commit();
 
             $done = [
@@ -102,6 +115,7 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                 'payment_id' => $payment_id,
                 'cleanRef'   => $cleanRef,
                 'montant'    => $payment['montant'] ?? null,
+                'invoice_number' => $invoice_number,
             ];
         }
     } catch (Throwable $e) {
@@ -134,7 +148,8 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                     $done['montant'],
                     $done['cleanRef'],
                     date('d/m/Y'),
-                    $receiptUrl
+                    $receiptUrl,
+                    $done['invoice_number']
                 );
             }
         } catch (Throwable $e) {

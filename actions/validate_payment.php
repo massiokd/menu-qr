@@ -2,6 +2,7 @@
 session_name('FENNEC_ADMIN');
 session_start();
 require '../config/db.php';
+require_once '../config/invoice.php';
 require 'email_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
@@ -67,6 +68,7 @@ if ($payment) {
         $baseDate = new DateTime($current_expiry);
     }
 
+    $period_start = $baseDate->format('Y-m-d H:i:s');
     $expires_at = null;
     if ($plan === 'monthly') {
         $baseDate->modify('+1 month');
@@ -90,6 +92,17 @@ if ($payment) {
     $note_admin = "Votre paiement a été vérifié et validé avec succès. Merci !";
     $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
     $stmtPay->execute([$cleanRef, $note_admin, $payment_id]);
+
+        // Facture : émise dans la même transaction, mais sans jamais empêcher l'activation de l'abonnement
+            $invoice_number = null;
+            try {
+                $pdo->exec('SAVEPOINT invoice_sp');
+                $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'ccp_baridimob');
+                $pdo->exec('RELEASE SAVEPOINT invoice_sp');
+            } catch (Throwable $e) {
+                $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
+                error_log('Facture non émise (paiement #' . $payment_id . ') : ' . $e->getMessage());
+            }
     $pdo->commit();
 
     $stmtInfo = $pdo->prepare("SELECT u.email, r.nom as resto_nom, r.expires_at, r.plan FROM users u JOIN restaurants r ON u.restaurant_id = r.id WHERE u.restaurant_id = ? AND u.role = 'gerant'");
@@ -117,7 +130,8 @@ if (!$secretSign) {
             $payment['montant'] ?? null,
             $cleanRef,
             date('d/m/Y'),
-            $receiptUrl
+            $receiptUrl,
+            $invoice_number
         );
     }
 }
