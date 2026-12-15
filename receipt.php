@@ -32,6 +32,7 @@ $money = function ($v) { return number_format((float)$v, 2, ',', ' ') . ' DZD'; 
 $vatShort = ucfirst(preg_replace('/^TVA\s+/iu', '', (string)$inv['vat_mention']));
 $dateIssue = date('d/m/Y', strtotime($inv['issued_at']));
 $datePaid  = date('d/m/Y', strtotime($inv['paid_at']));
+$compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on resserre pour rester sur UNE page A4
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -45,7 +46,7 @@ $datePaid  = date('d/m/Y', strtotime($inv['paid_at']));
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; background: #eef0f3; font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #1f2937; font-size: 14px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .page { max-width: 840px; margin: 20px auto; background: #fff; padding: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+        .page { max-width: 794px; margin: 20px auto; background: #fff; padding: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
         .accent { height: 8px; background: linear-gradient(90deg, #c2410c, #ea580c); }
         .inner { padding: 34px 40px 30px; }
         .top { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 26px; }
@@ -88,10 +89,36 @@ $datePaid  = date('d/m/Y', strtotime($inv['paid_at']));
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
         @media (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } }
-        @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; max-width: none; border-radius: 0; } .actions { display: none; } @page { size: A4; margin: 12mm; } }
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            html, body { background: #fff; width: auto; height: auto; }
+            body { font-size: 12px; line-height: 1.4; }
+            .page { box-shadow: none; margin: 0; max-width: none; width: 100%; border-radius: 0; overflow: visible; }
+            .accent { height: 5px; }
+            .inner { padding: 14px 4px 0; }
+            .top { margin-bottom: 14px; }
+            .brand img { height: 48px; }
+            .doc-title h1 { font-size: 24px; }
+            .two { gap: 12px; margin-bottom: 14px; }
+            .box { padding: 9px 12px; }
+            table.items th { padding: 7px 10px; }
+            table.items td { padding: 8px 10px; }
+            .words { margin: 12px 0; padding: 9px 12px; }
+            .pay { padding: 10px 12px; }
+            .sign { margin-top: 16px; }
+            .sign img { height: 56px; }
+            .legal { margin-top: 14px; padding-top: 8px; font-size: 10.5px; }
+            .actions { display: none; }
+            .two, table.items, .totals, .words, .pay, .sign, .legal { break-inside: avoid; page-break-inside: avoid; }
+            body.compact { font-size: 11px; line-height: 1.3; }
+            body.compact .sign img { height: 44px; }
+            body.compact table.items td { padding: 5px 8px; }
+            body.compact .box { padding: 7px 10px; }
+        }
     </style>
 </head>
-<body>
+<body class="<?= $compact ?>">
 <div class="page">
     <div class="accent"></div>
     <div class="inner">
