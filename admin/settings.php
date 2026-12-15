@@ -441,7 +441,9 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                             const element = document.getElementById("qr-export-zone");
                             setTimeout(function () {
                                 html2pdf().set({
-                                    html2canvas: { scale: 4, useCORS: true, backgroundColor: null, scrollX: 0, scrollY: 0 }
+                                    margin: 0,
+                                    html2canvas: { scale: 4, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+                                    jsPDF: { unit: 'px', format: [element.offsetWidth, element.offsetHeight], orientation: 'portrait' }
                                 }).from(element).toCanvas().get('canvas').then(function (canvas) {
                                     canvas.toBlob(function (blob) { saveBlob(blob, 'QR_Menu_' + safeName + '.png'); }, 'image/png');
                                 });

@@ -108,12 +108,15 @@ if (!function_exists('invoice_issue')) {
         $stmt->execute([(int)$resto_id]);
         $r = $stmt->fetch();
         if (!$r) throw new Exception('Établissement introuvable pour la facture.');
+        $stmtMail = $pdo->prepare("SELECT email FROM users WHERE restaurant_id = ? AND role = 'gerant' ORDER BY id LIMIT 1");
+        $stmtMail->execute([(int)$resto_id]);
+        $login_email = (string)$stmtMail->fetchColumn();
         $buyer = [
             'name'     => trim((string)($r['billing_name'] ?? '')) !== '' ? trim($r['billing_name']) : (string)$r['nom'],
             'shop'     => (string)$r['nom'],
             'address'  => trim((string)($r['billing_address'] ?? '')) !== '' ? trim($r['billing_address']) : (string)($r['adresse'] ?? ''),
             'phone'    => (string)($r['telephone'] ?? ''),
-            'email'    => (string)($r['email'] ?? ''),
+            'email'    => $login_email !== '' ? $login_email : (string)($r['email'] ?? ''),
             'activity' => (string)($r['billing_activity'] ?? ''),
             'nif'      => (string)($r['billing_nif'] ?? ''),
             'rc'       => (string)($r['billing_rc'] ?? ''),
