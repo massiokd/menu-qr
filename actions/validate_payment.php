@@ -3,6 +3,7 @@ session_name('FENNEC_ADMIN');
 session_start();
 require '../config/db.php';
 require_once '../config/invoice.php';
+require_once '../config/subscription.php';
 require 'email_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
@@ -61,25 +62,11 @@ if ($payment) {
         die("Erreur critique : Le montant du paiement ne correspond pas au plan sélectionné. Paiement bloqué.");
     }
 
-    $requestDate = !empty($payment['created_at']) ? new DateTime($payment['created_at']) : new DateTime();
-    $baseDate = clone $requestDate;
-
-    if (!empty($current_expiry) && strtotime($current_expiry) > $baseDate->getTimestamp()) {
-        $baseDate = new DateTime($current_expiry);
-    }
-
-    $period_start = $baseDate->format('Y-m-d H:i:s');
-    $expires_at = null;
-    if ($plan === 'monthly') {
-        $baseDate->modify('+1 month');
-        $expires_at = $baseDate->format('Y-m-d H:i:s');
-    } elseif ($plan === '3_months') {
-        $baseDate->modify('+3 months');
-        $expires_at = $baseDate->format('Y-m-d H:i:s');
-    } elseif ($plan === 'yearly') {
-        $baseDate->modify('+1 year');
-        $expires_at = $baseDate->format('Y-m-d H:i:s');
-    }
+    // Calcul unique des dates (identique au paiement par carte) : la période commence aujourd'hui,
+    // ou le lendemain de la fin de l'abonnement en cours si les achats s'additionnent.
+    $period = sub_period($current_expiry, $plan);
+    $period_start = $period ? $period['start'] : null;
+    $expires_at = $period ? $period['end'] : null; // plan « à vie » : pas de date de fin
 
     $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
     $stmtUpdate->execute([$plan, $expires_at, $resto_id]);

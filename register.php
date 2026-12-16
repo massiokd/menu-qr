@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->beginTransaction();
                 
                 // 1. Créer le restaurant (Essai 14 jours)
-                $expires_at = date('Y-m-d H:i:s', strtotime('+14 days'));
+                $expires_at = date('Y-m-d 23:59:59', strtotime('+14 days'));
                 $stmtResto = $pdo->prepare("INSERT INTO restaurants (nom, slug, email, telephone, plan, expires_at, is_active, subscription_status) VALUES (?, ?, ?, ?, 'trial', ?, true, 'active')");
                 $stmtResto->execute([$nom_resto, $slug, $email, $telephone, $expires_at]);
                 $resto_id = $pdo->lastInsertId();

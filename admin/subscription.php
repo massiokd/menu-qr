@@ -130,6 +130,10 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
                 <p class="plan-hero-title"><?= htmlspecialchars($plans_fr[$resto['plan']] ?? $resto['plan']) ?></p>
                 <?php if ($resto['plan'] !== 'lifetime'): ?>
                     <p class="plan-hero-meta">Expire le <strong><?= !empty($resto['expires_at']) ? date('d/m/Y', strtotime($resto['expires_at'])) : 'Non définie' ?></strong></p>
+                    <?php if (!empty($resto['expires_at']) && strtotime($resto['expires_at']) > time()): ?>
+                        <?php require_once __DIR__ . '/../config/subscription.php'; $next_period = sub_period($resto['expires_at'], 'monthly'); ?>
+                        <p class="plan-hero-meta" style="font-size: 0.8rem; opacity: 0.85;">Un nouvel achat s'ajoute à la suite de l'abonnement en cours : rien n'est perdu (la nouvelle période commence le <strong><?= date('d/m/Y', strtotime($next_period['start'])) ?></strong>).</p>
+                    <?php endif; ?>
                 <?php else: ?>
                     <p class="plan-hero-meta" style="color:#34d399; font-weight:700;">Accès illimité actif</p>
                 <?php endif; ?>

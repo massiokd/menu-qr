@@ -266,7 +266,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                             <div class="field-group" style="background:var(--surface-muted); padding:1rem; border-radius:0.5rem;">
                                 <label class="field-label">Lien Google Maps</label>
                                 <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.5rem;">1. Ouvrez Google Maps.<br>2. Cherchez votre restaurant.<br>3. Cliquez sur "Partager" -> "Copier le lien".<br>4. Collez le lien ici.</p>
-                                <input type="url" name="google_maps_url" value="<?= htmlspecialchars($resto['google_maps_url'] ?? '') ?>" class="form-control" placeholder="https://maps.app.goo.gl/...">
+                                <input type="text" name="google_maps_url" value="<?= htmlspecialchars($resto['google_maps_url'] ?? '') ?>" class="form-control" placeholder="https://maps.app.goo.gl/...">
                             </div>
                         </div>
                     </details>
@@ -274,9 +274,29 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     <details class="form-section">
                         <summary>Réseaux Sociaux</summary>
                         <div class="section-content">
-                            <div class="field-group"><label class="field-label">Instagram</label><input type="url" name="instagram_url" value="<?= htmlspecialchars($resto['instagram_url'] ?? '') ?>" class="form-control"></div>
-                            <div class="field-group"><label class="field-label">Facebook</label><input type="url" name="facebook_url" value="<?= htmlspecialchars($resto['facebook_url'] ?? '') ?>" class="form-control"></div>
-                            <div class="field-group"><label class="field-label">TikTok</label><input type="url" name="tiktok_url" value="<?= htmlspecialchars($resto['tiktok_url'] ?? '') ?>" class="form-control"></div>
+                            <div class="field-group"><label class="field-label">Instagram</label><input type="text" name="instagram_url" value="<?= htmlspecialchars($resto['instagram_url'] ?? '') ?>" class="form-control"></div>
+                            <div class="field-group"><label class="field-label">Facebook</label><input type="text" name="facebook_url" value="<?= htmlspecialchars($resto['facebook_url'] ?? '') ?>" class="form-control"></div>
+                            <div class="field-group"><label class="field-label">TikTok</label><input type="text" name="tiktok_url" value="<?= htmlspecialchars($resto['tiktok_url'] ?? '') ?>" class="form-control"></div>
+                        </div>
+                    </details>
+
+                    <details class="form-section">
+                        <summary>Avis Google</summary>
+                        <div class="section-content">
+                            <div class="field-group">
+                                <label class="field-label">Lien pour laisser un avis Google</label>
+                                <input type="text" name="google_review_url" value="<?= htmlspecialchars($resto['google_review_url'] ?? '') ?>" class="form-control" placeholder="https://g.page/r/…/review">
+                                <p style="margin: 0.45rem 0 0; font-size: 0.8rem; color: var(--text-gray); line-height: 1.5;">Vos clients verront un bouton « Avis Google » sur votre menu. <strong>Comment obtenir ce lien :</strong> ouvrez votre fiche Google (Google Maps ou Google Business Profile), cliquez sur « Demander des avis » (ou « Partager »), copiez le lien et collez-le ici.</p>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="form-section">
+                        <summary>Wi-Fi de l'établissement</summary>
+                        <div class="section-content">
+                            <div class="field-group"><label class="field-label">Nom du réseau Wi-Fi</label><input type="text" name="wifi_name" maxlength="64" value="<?= htmlspecialchars($resto['wifi_name'] ?? '') ?>" class="form-control" placeholder="Ex : Comptoir_Clients"></div>
+                            <div class="field-group"><label class="field-label">Mot de passe</label><input type="text" name="wifi_password" maxlength="100" value="<?= htmlspecialchars($resto['wifi_password'] ?? '') ?>" class="form-control" autocomplete="off"></div>
+                            <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-gray); line-height: 1.5;">Laissez vides pour ne rien afficher. ⚠ <strong>Le mot de passe sera visible par toute personne qui ouvre votre menu</strong>, même hors de votre établissement : utilisez de préférence un Wi-Fi « invités » distinct de celui du personnel.</p>
                         </div>
                     </details>
 

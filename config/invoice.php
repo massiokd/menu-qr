@@ -192,13 +192,15 @@ if (!function_exists('invoice_get_or_issue')) {
         $p = $stmt->fetch();
         if (!$p || empty($p['restaurant_id'])) return false;
 
-        $end = !empty($p['resto_expires']) ? $p['resto_expires'] : date('Y-m-d H:i:s');
+        $end = !empty($p['resto_expires']) ? $p['resto_expires'] : date('Y-m-d 23:59:59');
         $months = ['monthly' => 1, '3_months' => 3, 'yearly' => 12][$p['plan']] ?? 0;
         $start = null;
         if ($months > 0) {
-            $d = new DateTime($end);
+            // début = lendemain de la fin, moins la durée (cohérent avec sub_period)
+            $d = new DateTime(date('Y-m-d', strtotime($end)));
+            $d->modify('+1 day');
             $d->modify('-' . $months . ' months');
-            $start = $d->format('Y-m-d H:i:s');
+            $start = $d->format('Y-m-d 00:00:00');
         }
         try {
             $pdo->beginTransaction();

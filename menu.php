@@ -294,9 +294,9 @@ function __t($obj, $field, $lang) {
 $slogan_text = trim(__t($resto, 'slogan', $lang));
 
 $ui_texts = [
-    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !', 'supps_hint' => 'Suppléments disponibles'],
-    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!', 'supps_hint' => 'إضافات متاحة'],
-    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!', 'supps_hint' => 'Extras available']
+    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !', 'supps_hint' => 'Suppléments disponibles', 'wifi' => 'Wi-Fi', 'wifi_network' => 'Réseau', 'wifi_password' => 'Mot de passe', 'wifi_copy' => 'Copier', 'wifi_copied' => 'Copié ✓', 'wifi_close' => 'Fermer', 'review' => 'Avis Google'],
+    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!', 'supps_hint' => 'إضافات متاحة', 'wifi' => 'واي فاي', 'wifi_network' => 'اسم الشبكة', 'wifi_password' => 'كلمة المرور', 'wifi_copy' => 'نسخ', 'wifi_copied' => 'تم النسخ ✓', 'wifi_close' => 'إغلاق', 'review' => 'قيّمنا'],
+    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!', 'supps_hint' => 'Extras available', 'wifi' => 'Wi-Fi', 'wifi_network' => 'Network', 'wifi_password' => 'Password', 'wifi_copy' => 'Copy', 'wifi_copied' => 'Copied ✓', 'wifi_close' => 'Close', 'review' => 'Google review']
 ];
 $t = $ui_texts[$lang];
 ?>
@@ -415,6 +415,20 @@ $t = $ui_texts[$lang];
                 <a href="<?= htmlspecialchars(safe_url($resto['google_maps_url'])) ?>" target="_blank" class="contact-icon-item">
                     <div class="icon-circle"><i class="fa-solid fa-location-dot"></i></div>
                     <span><?= $t['route'] ?></span>
+                </a>
+            <?php endif; ?>
+
+            <?php if (trim((string)($resto['wifi_name'] ?? '')) !== '' && trim((string)($resto['wifi_password'] ?? '')) !== ''): ?>
+                <div class="contact-icon-item" onclick="openWifiModal(event)" role="button" tabindex="0">
+                    <div class="icon-circle"><i class="fa-solid fa-wifi"></i></div>
+                    <span><?= $t['wifi'] ?></span>
+                </div>
+            <?php endif; ?>
+
+            <?php if (safe_url($resto['google_review_url'] ?? '') !== ''): ?>
+                <a href="<?= htmlspecialchars(safe_url($resto['google_review_url'])) ?>" target="_blank" rel="noopener" class="contact-icon-item">
+                    <div class="icon-circle"><i class="fa-solid fa-star"></i></div>
+                    <span><?= $t['review'] ?></span>
                 </a>
             <?php endif; ?>
 
@@ -701,6 +715,28 @@ $t = $ui_texts[$lang];
         });
 
         function togglePhoneMenu(e) { e.stopPropagation(); document.getElementById('phoneDropdown').classList.toggle('show'); }
+
+        // WI-FI : fenêtre avec copie en un clic
+        function openWifiModal(e) { if (e) e.stopPropagation(); var o = document.getElementById('wifiOverlay'); if (o) o.classList.add('show'); }
+        function closeWifiModal() { var o = document.getElementById('wifiOverlay'); if (o) o.classList.remove('show'); }
+        function fallbackCopy(text, done) {
+            var t = document.createElement('textarea');
+            t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+            document.body.appendChild(t); t.select();
+            try { document.execCommand('copy'); done(); } catch (err) {}
+            document.body.removeChild(t);
+        }
+        function copyWifi(btn, id) {
+            var text = document.getElementById(id).textContent;
+            var done = function () {
+                btn.textContent = btn.getAttribute('data-done'); btn.classList.add('copied');
+                setTimeout(function () { btn.textContent = btn.getAttribute('data-label'); btn.classList.remove('copied'); }, 1600);
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+            } else { fallbackCopy(text, done); }
+        }
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeWifiModal(); });
         document.addEventListener('click', function() { const d = document.getElementById('phoneDropdown'); if (d) d.classList.remove('show'); });
 
         // NOUVEAU : PARTAGER LE MENU
@@ -984,5 +1020,22 @@ window.addEventListener('load', () => {
     });
 });
     </script>
+<?php if (trim((string)($resto['wifi_name'] ?? '')) !== '' && trim((string)($resto['wifi_password'] ?? '')) !== ''): ?>
+<div class="wifi-overlay" id="wifiOverlay" onclick="closeWifiModal()">
+    <div class="wifi-card" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-label="<?= $t['wifi'] ?>">
+        <div class="wifi-icon"><i class="fa-solid fa-wifi"></i></div>
+        <h3><?= $t['wifi'] ?></h3>
+        <div class="wifi-row">
+            <div><small><?= $t['wifi_network'] ?></small><strong id="wifiSsid"><?= htmlspecialchars($resto['wifi_name']) ?></strong></div>
+            <button type="button" class="wifi-copy" data-label="<?= $t['wifi_copy'] ?>" data-done="<?= $t['wifi_copied'] ?>" onclick="copyWifi(this, 'wifiSsid')"><?= $t['wifi_copy'] ?></button>
+        </div>
+        <div class="wifi-row">
+            <div><small><?= $t['wifi_password'] ?></small><strong id="wifiPass"><?= htmlspecialchars($resto['wifi_password']) ?></strong></div>
+            <button type="button" class="wifi-copy" data-label="<?= $t['wifi_copy'] ?>" data-done="<?= $t['wifi_copied'] ?>" onclick="copyWifi(this, 'wifiPass')"><?= $t['wifi_copy'] ?></button>
+        </div>
+        <button type="button" class="wifi-close" onclick="closeWifiModal()"><?= $t['wifi_close'] ?></button>
+    </div>
+</div>
+<?php endif; ?>
 </body>
 </html>

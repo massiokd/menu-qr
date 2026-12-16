@@ -2,6 +2,7 @@
 require '../config/db.php';
 require 'email_helper.php';
 require_once __DIR__ . '/../config/invoice.php';
+require_once __DIR__ . '/../config/subscription.php';
 
 $secretKey  = getenv('CHARGILY_SECRET_KEY') ?: '';
 $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: '';
@@ -61,28 +62,14 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
             $stmtResto->execute([$resto_id]);
             $current_expiry = $stmtResto->fetchColumn();
 
-            $baseDate = new DateTime();
-            if (!empty($current_expiry) && strtotime($current_expiry) > $baseDate->getTimestamp()) {
-                $baseDate = new DateTime($current_expiry);
-            }
-
-            $period_start = $baseDate->format('Y-m-d H:i:s');
-            $expires_at = null;
-            if ($plan === 'monthly') {
-                $baseDate->modify('+1 month');
-                $expires_at = $baseDate->format('Y-m-d H:i:s');
-            } elseif ($plan === '3_months') {
-                $baseDate->modify('+3 months');
-                $expires_at = $baseDate->format('Y-m-d H:i:s');
-            } elseif ($plan === 'yearly') {
-                $baseDate->modify('+1 year');
-                $expires_at = $baseDate->format('Y-m-d H:i:s');
-            }
-
-            if ($expires_at === null) {
+            // Calcul unique des dates : les achats s'additionnent (la nouvelle période suit l'abonnement en cours)
+            $period = sub_period($current_expiry, $plan);
+            if (!$period) {
                 // Ne jamais effacer la date d'expiration d'un restaurant à cause d'un plan inattendu
                 throw new Exception("Plan inconnu : " . $plan);
             }
+            $period_start = $period['start'];
+            $expires_at = $period['end'];
 
             $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
             $stmtUpdate->execute([$plan, $expires_at, $resto_id]);

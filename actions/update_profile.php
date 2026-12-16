@@ -62,6 +62,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $stmt = $pdo->prepare("UPDATE restaurants SET nom=?, nom_ar=?, nom_en=?, slogan=?, slogan_ar=?, slogan_en=?, telephone=?, telephone_2=?, telephone_3=?, google_maps_url=?, instagram_url=?, facebook_url=?, tiktok_url=?, opening_hours=? WHERE id=?");
     $stmt->execute([$nom, $nom_ar, $nom_en, $slogan, $slogan_ar, $slogan_en, $telephone, $telephone_2, $telephone_3, $google_maps_url, $instagram, $facebook, $tiktok, $opening_hours, $_SESSION['restaurant_id']]);
+    // Avis Google + Wi-Fi (colonnes créées par migration_avis_wifi.sql) : un souci ici ne doit jamais empêcher l'enregistrement du reste
+    try {
+        $review_raw = trim((string)($_POST['google_review_url'] ?? ''));
+        $stmtOldReview = $pdo->prepare("SELECT google_review_url FROM restaurants WHERE id = ?");
+        $stmtOldReview->execute([(int)$_SESSION['restaurant_id']]);
+        $old_review = (string)$stmtOldReview->fetchColumn();
+        $google_review_url = '';
+        if ($review_raw !== '') {
+            $candidate = clean_url($review_raw);
+            $host = strtolower((string)parse_url($candidate, PHP_URL_HOST));
+            $is_google = $candidate !== '' && (bool)preg_match('/(^|\.)(google\.[a-z.]{2,6}|g\.page|goo\.gl|g\.co|share\.google)$/', $host);
+            if ($is_google) {
+                $google_review_url = $candidate;
+            } else {
+                $google_review_url = $old_review; // lien qui n'est pas un lien Google : on garde l'ancien et on prévient
+                $link_warning = true;
+            }
+        }
+        $clean_wifi = function ($key, $max) {
+            $v = preg_replace('/[\x00-\x1F\x7F]/u', '', trim((string)($_POST[$key] ?? '')));
+            return mb_substr((string)$v, 0, $max, 'UTF-8');
+        };
+        $stmtExtra = $pdo->prepare("UPDATE restaurants SET google_review_url = ?, wifi_name = ?, wifi_password = ? WHERE id = ?");
+        $stmtExtra->execute([$google_review_url, $clean_wifi('wifi_name', 64), $clean_wifi('wifi_password', 100), (int)$_SESSION['restaurant_id']]);
+    } catch (Throwable $e) {
+        error_log('Profil : avis Google / Wi-Fi non enregistrés : ' . $e->getMessage());
+    }
+
     clearMenuCacheByRestaurant($pdo, $_SESSION['restaurant_id']);
 }
 

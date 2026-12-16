@@ -40,7 +40,7 @@ foreach ($expiring_soon as $user) {
 }
 
 // --- 2. VÉRIFIER LES EXPIRATIONS AUJOURD'HUI (ou récentes) ---
-$today = date('Y-m-d');
+$today = date('Y-m-d', strtotime('-1 day')); // abonnements terminés hier à 23:59 : l'e-mail « a expiré » part le lendemain matin
 $stmt = $pdo->prepare("
     SELECT u.email, r.nom as resto_nom 
     FROM users u 
