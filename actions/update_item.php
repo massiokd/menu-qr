@@ -4,7 +4,7 @@ session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
 
-if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'gerant') {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Non autorisé']);
     exit;
@@ -31,7 +31,7 @@ if (!$stmtCheck->fetch()) {
 if ($action === 'update_prix') {
     $prix = (float)($_POST['prix'] ?? 0);
 
-    // Changement de prix rapide : ne cr?e jamais de promo ; garde une promo existante si elle reste valide
+    // Changement de prix rapide : ne crée jamais de promo ; garde une promo existante si elle reste valide
     $stmt = $pdo->prepare("UPDATE items SET prix = ?, ancien_prix = CASE WHEN ancien_prix IS NOT NULL AND ancien_prix > ? THEN ancien_prix ELSE NULL END WHERE id = ?");
     $stmt->execute([$prix, $prix, $item_id]);
 

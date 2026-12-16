@@ -258,7 +258,7 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
                                     <div class="item-info">
                                         <h3 class="item-name item-search-name"><?= htmlspecialchars($item['nom']) ?></h3>
-                                        <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : '�%puisǸ' ?></div>
+                                        <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : 'Épuisé' ?></div>
                                         <?php if (!empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']): ?>
                                             <span class="promo-badge" style="display:inline-block; margin-top:0.2rem; padding:0.15rem 0.45rem; border-radius:999px; background:#fee2e2; color:#b91c1c; font-size:0.68rem; font-weight:700;">Promo (<?= (int)$item['ancien_prix'] ?> DA)</span>
                                         <?php endif; ?>
@@ -717,15 +717,12 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     if (data.new_status) {
                         row.classList.remove('is-out-stock');
                         statusText.textContent = 'Disponible';
-                        showToast('Plat marquǸ disponible');
+                        showToast('Plat marqué disponible');
                     } else {
                         row.classList.add('is-out-stock');
-                        statusText.textContent = '�%puisǸ';
-                        showToast('Plat marquǸ ǸpuisǸ');
+                        statusText.textContent = 'Épuisé';
+                        showToast('Plat marqué épuisé');
                     }
-                }
-            });
-    }
                 }
             });
     }
