@@ -270,6 +270,7 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
     font-size: 0.75rem; font-weight: 700; color: var(--text-gray); text-align: center;
     line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     overflow: hidden; white-space: normal; transition: color 0.2s;
+    width: 100%; max-width: 100%; min-width: 0; overflow-wrap: anywhere;
 }
 .admin-tab-btn.active .admin-tab-img-wrapper { border-color: var(--brand-color); transform: scale(1.05); box-shadow: 0 4px 12px rgba(194, 65, 12, 0.2); }
 .admin-tab-btn.active .admin-tab-name { color: var(--brand-color); font-weight: 800; }
@@ -1246,6 +1247,7 @@ html[data-theme="dark"] .ccp-amount-pill {
     color: var(--text-dark);
     white-space: nowrap;
     -webkit-line-clamp: 1;
+    width: auto; max-width: none; overflow-wrap: normal;
 }
 
 .admin-sticky-container.is-scrolled .admin-tab-btn.active {
