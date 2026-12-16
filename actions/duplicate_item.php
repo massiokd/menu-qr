@@ -35,14 +35,15 @@ if (isset($_GET['id'])) {
 
             // 4. Insérer la copie (avec tags)
             $stmtInsert = $pdo->prepare("
-                INSERT INTO items (category_id, nom, description, prix, image_url, disponible, ordre, nom_ar, description_ar, nom_en, description_en, tags) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO items (category_id, nom, description, prix, ancien_prix, image_url, disponible, ordre, nom_ar, description_ar, nom_en, description_en, tags) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmtInsert->execute([
                 $item['category_id'],
                 $nom,
                 $item['description'],
                 $item['prix'],
+                $item['ancien_prix'] ?? null,
                 $item['image_url'],
                 $item['disponible'],
                 $new_ordre,
@@ -50,7 +51,7 @@ if (isset($_GET['id'])) {
                 $item['description_ar'],
                 $nom_en,
                 $item['description_en'],
-                $item['tags'] ?? null   // ✅ AJOUT
+                $item['tags'] ?? null
             ]);
             $new_item_id = (int)$pdo->lastInsertId();
 

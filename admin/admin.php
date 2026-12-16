@@ -258,7 +258,10 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
 
                                     <div class="item-info">
                                         <h3 class="item-name item-search-name"><?= htmlspecialchars($item['nom']) ?></h3>
-                                        <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : 'Épuisé' ?></div>
+                                        <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : '�%puisǸ' ?></div>
+                                        <?php if (!empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']): ?>
+                                            <span class="promo-badge" style="display:inline-block; margin-top:0.2rem; padding:0.15rem 0.45rem; border-radius:999px; background:#fee2e2; color:#b91c1c; font-size:0.68rem; font-weight:700;">Promo (<?= (int)$item['ancien_prix'] ?> DA)</span>
+                                        <?php endif; ?>
                                     </div>
 
                                     <div class="item-price-wrap">
@@ -276,6 +279,9 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                                         <button type="button" class="btn-kebab" onclick="toggleKebab(event, this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                         <div class="kebab-dropdown">
                                             <a href="item_form.php?id=<?= $item['id'] ?>" data-turbo-frame="item-form-frame"><i class="fa-solid fa-pen"></i> Modifier</a>
+                                            <?php if (!empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']): ?>
+                                                <a href="#" onclick="clearPromo(<?= $item['id'] ?>, this); return false;"><i class="fa-solid fa-tag"></i> Retirer la promo</a>
+                                            <?php endif; ?>
                                             <a href="#" onclick="openDuplicateModal('../actions/duplicate_item.php?id=<?= $item['id'] ?>', 'Dupliquer le plat <strong><?= htmlspecialchars(addslashes($item['nom'])) ?></strong> ?')"><i class="fa-solid fa-copy"></i> Dupliquer</a>
                                             <a href="#" class="text-danger" onclick="openDeleteModal('../actions/delete_item.php?id=<?= $item['id'] ?>', 'Supprimer <?= htmlspecialchars(addslashes($item['nom'])) ?> ?')"><i class="fa-solid fa-trash"></i> Supprimer</a>
                                         </div>
@@ -673,6 +679,29 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
         }, 800);
     }
 
+    // 2b. RETIRER LA PROMO
+    function clearPromo(itemId, el) {
+        const formData = new FormData();
+        formData.append('action', 'clear_promo');
+        formData.append('item_id', itemId);
+        fetch('../actions/update_item.php', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const row = el.closest('.item-compact-row');
+                    if (row) {
+                        const badge = row.querySelector('.promo-badge');
+                        if (badge) badge.remove();
+                    }
+                    closeKebab();
+                    showToast('Promotion retirée');
+                } else {
+                    showToast('Erreur de sauvegarde');
+                }
+            })
+            .catch(() => showToast('Erreur réseau'));
+    }
+
     // 3. TOGGLE DISPO
     function toggleDispoSwitch(itemId, checkboxEl) {
         const formData = new FormData();
@@ -688,12 +717,15 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
                     if (data.new_status) {
                         row.classList.remove('is-out-stock');
                         statusText.textContent = 'Disponible';
-                        showToast('Plat marqué disponible');
+                        showToast('Plat marquǸ disponible');
                     } else {
                         row.classList.add('is-out-stock');
-                        statusText.textContent = 'Épuisé';
-                        showToast('Plat marqué épuisé');
+                        statusText.textContent = '�%puisǸ';
+                        showToast('Plat marquǸ ǸpuisǸ');
                     }
+                }
+            });
+    }
                 }
             });
     }

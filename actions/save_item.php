@@ -59,7 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $category_id = $_POST['category_id'];
     $nom = $_POST['nom'];
     $description = $_POST['description'];
-    $prix = $_POST['prix'];
+    $prix = (float)($_POST['prix'] ?? 0);
+    $promo_active = isset($_POST['promo_active']) && $_POST['promo_active'] === '1';
+    $ancien_prix_input = $_POST['ancien_prix'] ?? '';
     $existing_image = $_POST['existing_image'] ?? '';
     
     // Traductions
@@ -105,28 +107,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Transaction pour item + suppléments
+    // Transaction pour item + supplǸments
     $pdo->beginTransaction();
     try {
+        // Promotion explicite uniquement : la baisse de prix ne l'active jamais d'office
+        $ancien_prix = null;
+        if ($promo_active && $ancien_prix_input !== '' && $ancien_prix_input !== null) {
+            $ancien_prix_val = (float)$ancien_prix_input;
+            if ($ancien_prix_val > $prix) {
+                $ancien_prix = $ancien_prix_val;
+            }
+        }
+
         // 1. Insert / Update de l'item
         if ($item_id) {
-            $stmtCurrent = $pdo->prepare("SELECT prix, ancien_prix FROM items WHERE id = ?");
-            $stmtCurrent->execute([$item_id]);
-            $current = $stmtCurrent->fetch();
-            $prix_actuel = $current['prix'];
-            $ancien_prix_actuel = $current['ancien_prix'];
-
-            if ($prix < $prix_actuel) {
-                $nouvel_ancien_prix = empty($ancien_prix_actuel) ? $prix_actuel : $ancien_prix_actuel;
-            } else {
-                $nouvel_ancien_prix = null;
-            }
-
             $stmt = $pdo->prepare("UPDATE items SET category_id=?, nom=?, description=?, prix=?, ancien_prix=?, image_url=?, nom_ar=?, description_ar=?, nom_en=?, description_en=?, tags=? WHERE id=?");
-            $stmt->execute([$category_id, $nom, $description, $prix, $nouvel_ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags, $item_id]);
+            $stmt->execute([$category_id, $nom, $description, $prix, $ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags, $item_id]);
         } else {
-            $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, image_url, nom_ar, description_ar, nom_en, description_en, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$category_id, $nom, $description, $prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags]);
+            $stmt = $pdo->prepare("INSERT INTO items (category_id, nom, description, prix, ancien_prix, image_url, nom_ar, description_ar, nom_en, description_en, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$category_id, $nom, $description, $prix, $ancien_prix, $image_url, $nom_ar, $description_ar, $nom_en, $description_en, $tags]);
             $item_id = $pdo->lastInsertId();
         }
 

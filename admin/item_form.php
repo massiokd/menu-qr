@@ -17,6 +17,7 @@ $item = [
     'nom' => '',
     'description' => '',
     'prix' => '',
+    'ancien_prix' => '',
     'image_url' => '',
     'category_id' => $cat_id,
     'nom_ar' => '',
@@ -228,6 +229,19 @@ foreach ($predefined_supplements as $ps) {
                 <input type="number" id="prix" name="prix" class="form-control" value="<?= htmlspecialchars($item['prix']) ?>" required placeholder="Ex. : 800" min="0" step="1" inputmode="numeric">
             </div>
 
+            <?php $promo_active = !empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']; ?>
+            <div class="field-group" style="margin-bottom:1.25rem;">
+                <label style="display:flex; align-items:center; gap:0.6rem; font-weight:600; cursor:pointer; color:var(--text-dark);">
+                    <input type="checkbox" id="promo-active" name="promo_active" value="1" <?= $promo_active ? 'checked' : '' ?> onchange="togglePromoFields()" style="width:18px; height:18px; accent-color:var(--brand-color);">
+                    Activer une promotion
+                </label>
+                <div id="promo-fields" style="display: <?= $promo_active ? 'block' : 'none' ?>; margin-top:0.75rem; padding:0.85rem 1rem; border:1px solid var(--border-light); border-radius:0.75rem; background:var(--surface-muted);">
+                    <label class="field-label" for="ancien_prix">Ancien prix barré (DZD)</label>
+                    <input type="number" id="ancien_prix" name="ancien_prix" class="form-control" value="<?= htmlspecialchars((string)($item['ancien_prix'] ?? '')) ?>" placeholder="Ex. : 1000" min="0" step="1" inputmode="numeric">
+                    <span class="field-subhint">Doit être supérieur au prix actuel. Décochez pour retirer la promotion.</span>
+                </div>
+            </div>
+
             <div class="field-group">
                 <span class="field-label">Photo</span>
 
@@ -304,6 +318,28 @@ foreach ($predefined_supplements as $ps) {
     </div>
 
     <script>
+        function togglePromoFields() {
+            const checked = document.getElementById('promo-active').checked;
+            const wrap = document.getElementById('promo-fields');
+            const input = document.getElementById('ancien_prix');
+            wrap.style.display = checked ? 'block' : 'none';
+            input.required = checked;
+            if (!checked) { input.value = ''; }
+        }
+        (function () {
+            const form = document.getElementById('item-form');
+            if (!form) return;
+            form.addEventListener('submit', function (e) {
+                if (!document.getElementById('promo-active').checked) return;
+                const prix = parseFloat(document.getElementById('prix').value);
+                const ancien = parseFloat(document.getElementById('ancien_prix').value);
+                if (!(ancien > prix)) {
+                    e.preventDefault();
+                    alert("L'ancien prix doit être supérieur au prix actuel.");
+                }
+            });
+        })();
+
         function deleteItemImage() {
             document.getElementById('image-preview').src = '';
             document.getElementById('image-preview').style.display = 'none';

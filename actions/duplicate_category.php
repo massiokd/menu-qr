@@ -47,8 +47,8 @@ if (isset($_GET['id'])) {
             $items = $stmtItems->fetchAll();
 
             $stmtInsertItem = $pdo->prepare("
-                INSERT INTO items (category_id, nom, description, prix, image_url, disponible, ordre, nom_ar, description_ar, nom_en, description_en, tags) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO items (category_id, nom, description, prix, ancien_prix, image_url, disponible, ordre, nom_ar, description_ar, nom_en, description_en, tags) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmtGetSupp = $pdo->prepare("SELECT * FROM item_supplements WHERE item_id = ? ORDER BY ordre ASC");
             $stmtInsSupp = $pdo->prepare("
@@ -66,6 +66,7 @@ if (isset($_GET['id'])) {
                     $item_nom,
                     $item['description'],
                     $item['prix'],
+                    $item['ancien_prix'] ?? null,
                     $item['image_url'],
                     $item['disponible'],
                     $item['ordre'],
@@ -73,7 +74,7 @@ if (isset($_GET['id'])) {
                     $item['description_ar'],
                     $item_nom_en,
                     $item['description_en'],
-                    $item['tags'] ?? null   // ✅ AJOUT
+                    $item['tags'] ?? null
                 ]);
                 $new_item_id = (int)$pdo->lastInsertId();
 

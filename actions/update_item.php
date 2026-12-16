@@ -29,31 +29,22 @@ if (!$stmtCheck->fetch()) {
 
 // Traitement des actions
 if ($action === 'update_prix') {
-    $prix = $_POST['prix'] ?? 0;
-    
-    // Logique de promotion (identique à save_item.php)
-    $stmtCurrent = $pdo->prepare("SELECT prix, ancien_prix FROM items WHERE id = ?");
-    $stmtCurrent->execute([$item_id]);
-    $current = $stmtCurrent->fetch();
-    $prix_actuel = $current['prix'];
-    $ancien_prix_actuel = $current['ancien_prix'];
+    $prix = (float)($_POST['prix'] ?? 0);
 
-    if ($prix < $prix_actuel) {
-        if (empty($ancien_prix_actuel)) {
-            $nouvel_ancien_prix = $prix_actuel;
-        } else {
-            $nouvel_ancien_prix = $ancien_prix_actuel;
-        }
-    } else {
-        $nouvel_ancien_prix = null;
-    }
+    // Changement de prix rapide : ne cr?e jamais de promo ; garde une promo existante si elle reste valide
+    $stmt = $pdo->prepare("UPDATE items SET prix = ?, ancien_prix = CASE WHEN ancien_prix IS NOT NULL AND ancien_prix > ? THEN ancien_prix ELSE NULL END WHERE id = ?");
+    $stmt->execute([$prix, $prix, $item_id]);
 
-    $stmt = $pdo->prepare("UPDATE items SET prix = ?, ancien_prix = ? WHERE id = ?");
-    $stmt->execute([$prix, $nouvel_ancien_prix, $item_id]);
-    
     clearMenuCacheByRestaurant($pdo, $resto_id);
     echo json_encode(['success' => true]);
-} 
+}
+elseif ($action === 'clear_promo') {
+    $stmt = $pdo->prepare("UPDATE items SET ancien_prix = NULL WHERE id = ?");
+    $stmt->execute([$item_id]);
+
+    clearMenuCacheByRestaurant($pdo, $resto_id);
+    echo json_encode(['success' => true]);
+}
 elseif ($action === 'toggle_dispo') {
     $stmt = $pdo->prepare("UPDATE items SET disponible = NOT disponible WHERE id = ? RETURNING disponible");
     $stmt->execute([$item_id]);
