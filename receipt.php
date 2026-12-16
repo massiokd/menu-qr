@@ -88,22 +88,23 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 11.5px; color: #6b7280; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
-        @media (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } }
+        @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } }
         @media print {
             @page { size: A4 portrait; margin: 10mm; }
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            html, body { background: #fff; width: auto; height: auto; }
-            body { font-size: 12px; line-height: 1.4; }
-            .page { box-shadow: none; margin: 0; max-width: none; width: 100%; border-radius: 0; overflow: visible; }
+            html, body { background: #fff; width: auto; height: auto; margin: 0; padding: 0; }
+            body { font-size: 12px; line-height: 1.4; max-width: 100%; }
+            .page { box-shadow: none; margin: 0; width: auto; max-width: 100%; border-radius: 0; overflow: visible; }
             .accent { height: 5px; }
-            .inner { padding: 14px 4px 0; }
+            .inner { padding: 14px 10px 0; }
             .top { margin-bottom: 14px; }
             .brand img { height: 48px; }
             .doc-title h1 { font-size: 24px; }
             .two { gap: 12px; margin-bottom: 14px; }
-            .box { padding: 9px 12px; }
-            table.items th { padding: 7px 10px; }
-            table.items td { padding: 8px 10px; }
+            .box { padding: 9px 12px; min-width: 0; }
+            table.items { width: 100%; max-width: 100%; table-layout: fixed; }
+            table.items th, table.items td { padding: 7px 6px; overflow-wrap: break-word; }
+            .nw { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
             .words { margin: 12px 0; padding: 9px 12px; }
             .pay { padding: 10px 12px; }
             .sign { margin-top: 16px; }
@@ -113,7 +114,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             .two, table.items, .totals, .words, .pay, .sign, .legal { break-inside: avoid; page-break-inside: avoid; }
             body.compact { font-size: 11px; line-height: 1.3; }
             body.compact .sign img { height: 44px; }
-            body.compact table.items td { padding: 5px 8px; }
+            body.compact table.items td { padding: 5px 6px; }
             body.compact .box { padding: 7px 10px; }
         }
     </style>
