@@ -437,7 +437,7 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
             // --- Coordonnées de facturation + liste des factures ---
             $my_invoices = [];
             try {
-                $stmtInv = $pdo->prepare("SELECT number, issued_at, total_ttc, payment_id FROM invoices WHERE restaurant_id = ? AND doc_type = 'facture' ORDER BY id DESC LIMIT 24");
+                $stmtInv = $pdo->prepare("SELECT number, issued_at, total_ttc, payment_id FROM invoices WHERE restaurant_id = ? AND doc_type = 'facture' ORDER BY id DESC LIMIT 12");
                 $stmtInv->execute([(int)$resto_id]);
                 $my_invoices = $stmtInv->fetchAll();
             } catch (Throwable $e) {

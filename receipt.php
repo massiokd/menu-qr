@@ -55,16 +55,16 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .doc-title { text-align: right; }
         .doc-title h1 { margin: 0; font-size: 30px; letter-spacing: 3px; color: #c2410c; font-weight: 800; }
         .doc-title .num { margin-top: 2px; font-size: 15px; font-weight: 700; }
-        .doc-title .date { color: #6b7280; font-size: 13px; }
+        .doc-title .date { color: #374151; font-size: 13px; }
         .badge-paid { display: inline-block; margin-top: 6px; padding: 2px 12px; border: 2px solid #16a34a; color: #16a34a; border-radius: 6px; font-weight: 800; font-size: 12px; letter-spacing: 2px; transform: rotate(-3deg); }
         .two { display: flex; gap: 20px; margin-bottom: 24px; }
         .box { flex: 1; border: 1px solid #e5e7eb; border-top: 3px solid #1f2937; border-radius: 8px; padding: 14px 16px; }
-        .box h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #6b7280; }
+        .box h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #374151; }
         .box .name { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
         .box p { margin: 2px 0; }
-        .muted { color: #6b7280; }
+        .muted { color: #374151; }
         .kv { display: flex; justify-content: space-between; gap: 12px; margin-top: 3px; font-size: 13px; }
-        .kv span:first-child { color: #6b7280; }
+        .kv span:first-child { color: #374151; }
         .kv span:last-child { font-weight: 700; text-align: right; word-break: break-all; }
         .ids { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e5e7eb; }
         table.items { width: 100%; border-collapse: collapse; margin: 4px 0 6px; table-layout: fixed; }
@@ -74,7 +74,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         table.items th.r, .r { text-align: right; }
         .nw { white-space: nowrap; }
         table.items td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-        .detail { color: #6b7280; font-size: 12.5px; margin-top: 2px; }
+        .detail { color: #374151; font-size: 13px; margin-top: 2px; }
         .totals { width: 52%; margin-left: auto; margin-top: 10px; border-collapse: collapse; }
         .totals td { padding: 5px 12px; }
         .totals td:last-child { text-align: right; white-space: nowrap; }
@@ -82,10 +82,10 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .words { margin: 20px 0 18px; padding: 12px 16px; background: #fff7ed; border-left: 4px solid #c2410c; border-radius: 4px; }
         .pay { display: flex; gap: 20px; flex-wrap: wrap; padding: 14px 16px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; }
         .pay > div { flex: 1; min-width: 220px; }
-        .label { color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; }
+        .label { color: #374151; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; }
         .sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; }
         .sign img { height: 78px; width: auto; display: block; margin: 2px auto; }
-        .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 11.5px; color: #6b7280; text-align: center; line-height: 1.6; }
+        .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #374151; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
         @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } }
@@ -93,7 +93,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             @page { size: A4 portrait; margin: 10mm; }
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             html, body { background: #fff; width: auto; height: auto; margin: 0; padding: 0; }
-            body { font-size: 12px; line-height: 1.4; max-width: 100%; }
+            body { font-size: 13px; line-height: 1.4; max-width: 100%; }
             .page { box-shadow: none; margin: 0; width: auto; max-width: 100%; border-radius: 0; overflow: visible; }
             .accent { height: 5px; }
             .inner { padding: 14px 10px 0; }
@@ -104,18 +104,20 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             .box { padding: 9px 12px; min-width: 0; }
             table.items { width: 100%; max-width: 100%; table-layout: fixed; }
             table.items th, table.items td { padding: 7px 6px; overflow-wrap: break-word; }
+            table.items th { font-size: 12.5px; }
             .nw { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
             .words { margin: 12px 0; padding: 9px 12px; }
             .pay { padding: 10px 12px; }
             .sign { margin-top: 16px; }
             .sign img { height: 56px; }
-            .legal { margin-top: 14px; padding-top: 8px; font-size: 10.5px; }
+            .legal { margin-top: 14px; padding-top: 8px; font-size: 11.5px; }
             .actions { display: none; }
             .two, table.items, .totals, .words, .pay, .sign, .legal { break-inside: avoid; page-break-inside: avoid; }
-            body.compact { font-size: 11px; line-height: 1.3; }
+            body.compact { font-size: 12px; line-height: 1.3; }
             body.compact .sign img { height: 44px; }
             body.compact table.items td { padding: 5px 6px; }
             body.compact .box { padding: 7px 10px; }
+            body.compact .legal { font-size: 11px; }
         }
     </style>
 </head>
