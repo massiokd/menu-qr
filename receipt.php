@@ -97,8 +97,8 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             .page { box-shadow: none; margin: 0; width: auto; max-width: 100%; border-radius: 0; overflow: visible; }
             .accent { height: 5px; }
             .inner { padding: 14px 10px 0; }
-            .top { margin-bottom: 14px; }
-            .brand img { height: 48px; }
+            .top { margin-bottom: 10px; }
+            .brand img { height: 56px; }
             .doc-title h1 { font-size: 24px; }
             .two { gap: 12px; margin-bottom: 14px; }
             .box { padding: 9px 12px; min-width: 0; }
@@ -108,13 +108,13 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             .nw { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
             .words { margin: 12px 0; padding: 9px 12px; }
             .pay { padding: 10px 12px; }
-            .sign { margin-top: 16px; }
-            .sign img { height: 56px; }
+            .sign { margin-top: 8px; }
+            .sign img { height: 72px; }
             .legal { margin-top: 14px; padding-top: 8px; font-size: 11.5px; }
             .actions { display: none; }
             .two, table.items, .totals, .words, .pay, .sign, .legal { break-inside: avoid; page-break-inside: avoid; }
             body.compact { font-size: 12px; line-height: 1.3; }
-            body.compact .sign img { height: 44px; }
+            body.compact .sign img { height: 58px; }
             body.compact table.items td { padding: 5px 6px; }
             body.compact .box { padding: 7px 10px; }
             body.compact .legal { font-size: 11px; }
@@ -204,7 +204,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             <div>Fait à <?= $h($seller['city'] ?? '') ?>, le <?= $h($dateIssue) ?></div>
             <div style="text-align:center;">
                 <div class="label">Le vendeur</div>
-                <img src="/assets/images/signature.png" alt="Signature" onerror="this.style.display='none'">
+                <img src="/assets/images/signature-print.png" alt="Signature" onerror="this.style.display='none'">
                 <div><strong><?= $h($seller['name'] ?? '') ?></strong></div>
             </div>
         </div>
