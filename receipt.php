@@ -45,7 +45,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
     <link rel="icon" type="image/png" sizes="32x32" href="/admin/icons/1favicon-32x32.png?v=2">
     <style>
         * { box-sizing: border-box; }
-        body { margin: 0; background: #eef0f3; font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #1f2937; font-size: 14px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body { margin: 0; background: #eef0f3; font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #111827; font-size: 14px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .page { max-width: 794px; margin: 20px auto; background: #fff; padding: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
         .accent { height: 8px; background: linear-gradient(90deg, #c2410c, #ea580c); }
         .inner { padding: 34px 40px 30px; }
@@ -53,39 +53,39 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .brand img { height: 62px; width: auto; display: block; }
         .brand-name { display: none; font-size: 24px; font-weight: 800; }
         .doc-title { text-align: right; }
-        .doc-title h1 { margin: 0; font-size: 30px; letter-spacing: 3px; color: #c2410c; font-weight: 800; }
+        .doc-title h1 { margin: 0; font-size: 30px; letter-spacing: 3px; color: #9a3412; font-weight: 800; }
         .doc-title .num { margin-top: 2px; font-size: 15px; font-weight: 700; }
-        .doc-title .date { color: #374151; font-size: 13px; }
-        .badge-paid { display: inline-block; margin-top: 6px; padding: 2px 12px; border: 2px solid #16a34a; color: #16a34a; border-radius: 6px; font-weight: 800; font-size: 12px; letter-spacing: 2px; transform: rotate(-3deg); }
+        .doc-title .date { color: #1f2937; font-size: 13px; }
+        .badge-paid { display: inline-block; margin-top: 6px; padding: 2px 12px; border: 2px solid #15803d; color: #15803d; border-radius: 6px; font-weight: 800; font-size: 12px; letter-spacing: 2px; transform: rotate(-3deg); }
         .two { display: flex; gap: 20px; margin-bottom: 24px; }
-        .box { flex: 1; border: 1px solid #e5e7eb; border-top: 3px solid #1f2937; border-radius: 8px; padding: 14px 16px; }
-        .box h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #374151; }
+        .box { flex: 1; border: 1px solid #e5e7eb; border-top: 3px solid #111827; border-radius: 8px; padding: 14px 16px; }
+        .box h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #1f2937; }
         .box .name { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
         .box p { margin: 2px 0; }
-        .muted { color: #374151; }
+        .muted { color: #1f2937; }
         .kv { display: flex; justify-content: space-between; gap: 12px; margin-top: 3px; font-size: 13px; }
-        .kv span:first-child { color: #374151; }
+        .kv span:first-child { color: #1f2937; }
         .kv span:last-child { font-weight: 700; text-align: right; word-break: break-all; }
         .ids { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e5e7eb; }
         table.items { width: 100%; border-collapse: collapse; margin: 4px 0 6px; table-layout: fixed; }
-        table.items th { background: #1f2937; color: #fff; text-align: left; padding: 10px 12px; font-size: 12px; letter-spacing: 0.5px; }
+        table.items th { background: #111827; color: #fff; text-align: left; padding: 10px 12px; font-size: 12px; letter-spacing: 0.5px; }
         table.items th:first-child { border-radius: 6px 0 0 6px; }
         table.items th:last-child { border-radius: 0 6px 6px 0; }
         table.items th.r, .r { text-align: right; }
         .nw { white-space: nowrap; }
         table.items td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-        .detail { color: #374151; font-size: 13px; margin-top: 2px; }
+        .detail { color: #1f2937; font-size: 13px; margin-top: 2px; }
         .totals { width: 52%; margin-left: auto; margin-top: 10px; border-collapse: collapse; }
         .totals td { padding: 5px 12px; }
         .totals td:last-child { text-align: right; white-space: nowrap; }
-        .totals .grand td { border-top: 2px solid #1f2937; font-size: 17px; font-weight: 800; padding-top: 10px; color: #c2410c; }
+        .totals .grand td { border-top: 2px solid #111827; font-size: 17px; font-weight: 800; padding-top: 10px; color: #9a3412; }
         .words { margin: 20px 0 18px; padding: 12px 16px; background: #fff7ed; border-left: 4px solid #c2410c; border-radius: 4px; }
         .pay { display: flex; gap: 20px; flex-wrap: wrap; padding: 14px 16px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; }
         .pay > div { flex: 1; min-width: 220px; }
-        .label { color: #374151; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; }
+        .label { color: #1f2937; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; }
         .sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; }
         .sign img { height: 78px; width: auto; display: block; margin: 2px auto; }
-        .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #374151; text-align: center; line-height: 1.6; }
+        .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #1f2937; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
         @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } }
