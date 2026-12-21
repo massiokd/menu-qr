@@ -1,9 +1,21 @@
 <?php
+use Chargily\ChargilyPay\Auth\Credentials;
+use Chargily\ChargilyPay\ChargilyPay;
+
 require '../config/db.php';
 require 'email_helper.php';
 require_once __DIR__ . '/../config/invoice.php';
 require_once __DIR__ . '/../config/subscription.php';
 
+$autoloadId = __DIR__ . '/../vendor/autoload.php';
+if (!file_exists($autoloadId)) {
+    error_log('Chargily webhook : vendor/autoload.php manquant, traitement impossible');
+    http_response_code(500);
+    exit('Erreur interne');
+}
+require_once $autoloadId;
+
+$publicKey  = getenv('CHARGILY_PUBLIC_KEY') ?: '';
 $secretKey  = getenv('CHARGILY_SECRET_KEY') ?: '';
 $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: '';
 
@@ -14,12 +26,13 @@ $expectedLive = ($modeEnv === 'live') ? true : (($modeEnv === 'test') ? false : 
 $rawPayload = file_get_contents('php://input');
 $signature  = $_SERVER['HTTP_SIGNATURE'] ?? '';
 
-if (empty($rawPayload) || empty($signature) || empty($secretKey)) {
-    error_log('Chargily webhook : requête invalide (payload, signature ou clé secrète manquant)');
+if (empty($rawPayload) || empty($signature) || empty($secretKey) || empty($publicKey)) {
+    error_log('Chargily webhook : requête invalide (payload, signature ou clé manquant)');
     http_response_code(400);
     exit('Requête invalide');
 }
 
+// Signature vérifiée manuellement AVANT tout parsing (même algorithme que le SDK : HMAC-SHA256 du payload brut avec la clé secrète)
 $computedSignature = hash_hmac('sha256', $rawPayload, $secretKey);
 if (!hash_equals($computedSignature, $signature)) {
     error_log('Chargily webhook : signature invalide');
@@ -30,19 +43,58 @@ if (!hash_equals($computedSignature, $signature)) {
 // RECEIPT_SIGN_SECRET ne sert qu'au lien de reçu dans l'e-mail de confirmation :
 // son absence ne doit JAMAIS bloquer l'activation d'un paiement déjà encaissé.
 
-$event = json_decode($rawPayload, true);
-if (!is_array($event)) {
+$rawEvent = json_decode($rawPayload, true);
+if (!is_array($rawEvent)) {
     error_log('Chargily webhook : payload JSON invalide');
     http_response_code(400);
     exit('Payload invalide');
 }
-$eventType = $event['type'] ?? '';
-$checkout  = (isset($event['data']) && is_array($event['data'])) ? $event['data'] : [];
+$rawEventType = (string)($rawEvent['type'] ?? '');
+$rawCheckout  = (isset($rawEvent['data']) && is_array($rawEvent['data'])) ? $rawEvent['data'] : [];
+
+// Parsing principal via le SDK officiel ; repli sur le payload brut déjà vérifié
+// si le SDK ne peut pas construire son élément (il suppose certaines clés documentées).
+$eventType = $rawEventType;
+$checkout  = $rawCheckout;
+try {
+    $credentials = new Credentials([
+        'mode'   => ($modeEnv === 'live' || $modeEnv === 'test') ? $modeEnv : 'test',
+        'public' => $publicKey,
+        'secret' => $secretKey,
+    ]);
+    $client = new ChargilyPay($credentials);
+    $webhookElement = $client->webhook()->get();
+    if ($webhookElement) {
+        $eventType = (string)($webhookElement->getType() ?? $rawEventType);
+        $dataElement = $webhookElement->getData();
+        if ($dataElement) {
+            // Fusion : les champs du SDK priment, ceux qu'il n'expose pas (ex. checkout_url) restent ceux du payload signé
+            $checkout = array_merge($rawCheckout, $dataElement->toArray());
+        }
+    }
+} catch (Throwable $e) {
+    error_log('Chargily webhook : parsing SDK en échec, repli payload brut : ' . mb_substr($e->getMessage(), 0, 300));
+    $eventType = $rawEventType;
+    $checkout  = $rawCheckout;
+}
+
+// livemode peut arriver en booléen OU en chaîne ("true"/"false") au niveau événement : normalisation explicite (le SDK ne l'expose pas sur l'élément checkout)
+$liveFlag = null;
+$rawLive = $rawEvent['livemode'] ?? $rawCheckout['livemode'] ?? null;
+if (is_bool($rawLive)) {
+    $liveFlag = $rawLive;
+} elseif (is_string($rawLive)) {
+    $v = strtolower(trim($rawLive));
+    if (in_array($v, ['true', '1'], true)) $liveFlag = true;
+    elseif (in_array($v, ['false', '0'], true)) $liveFlag = false;
+} elseif (is_int($rawLive)) {
+    $liveFlag = $rawLive !== 0;
+}
 
 // Extrait payment_id/restaurant_id des metadata, formats tableau d'objets (actuel) et objet associatif (historique)
 $metaPaymentId = null;
 $metaRestoId = null;
-$meta = $checkout['metadata'] ?? null;
+$meta = $checkout['metadata'] ?? ($rawCheckout['metadata'] ?? null);
 if (is_array($meta)) {
     if (isset($meta['payment_id'])) {
         $metaPaymentId = (int)$meta['payment_id'];
@@ -102,25 +154,10 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
             $payment_id = (int)$payment['id'];
 
             // Contrôles d'intégrité de l'événement : un paiement incohérent n'active rien et est tracé en base
-            // livemode peut arriver en booléen OU en chaîne ("true"/"false") selon les payloads : normalisation explicite
-            $liveFlag = null;
-            if (isset($checkout['livemode'])) {
-                $rawLive = $checkout['livemode'];
-                if (is_bool($rawLive)) {
-                    $liveFlag = $rawLive;
-                } elseif (is_string($rawLive)) {
-                    $v = strtolower(trim($rawLive));
-                    if (in_array($v, ['true', '1'], true)) $liveFlag = true;
-                    elseif (in_array($v, ['false', '0'], true)) $liveFlag = false;
-                } elseif (is_int($rawLive)) {
-                    $liveFlag = $rawLive !== 0;
-                }
-            }
-
             $rejet = null;
             if (isset($checkout['status']) && $checkout['status'] !== 'paid') {
                 $rejet = 'statut inattendu (' . (is_scalar($checkout['status']) ? $checkout['status'] : gettype($checkout['status'])) . ')';
-            } elseif (isset($checkout['currency']) && strtolower((string)$checkout['currency']) !== 'dzd') {
+            } elseif (isset($checkout['currency']) && $checkout['currency'] !== null && strtolower((string)$checkout['currency']) !== 'dzd') {
                 $rejet = 'devise inattendue (' . $checkout['currency'] . ')';
             } elseif ($expectedLive !== null && $liveFlag !== null && $liveFlag !== $expectedLive) {
                 $rejet = 'livemode incohérent avec CHARGILY_MODE';

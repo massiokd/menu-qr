@@ -5,4 +5,5 @@
 *.zip
 uploads/
 cache/
+vendor/
 .env

@@ -1,0 +1,10 @@
+{
+    "name": "fennetech/menu-qr",
+    "description": "Menu QR FenneTech (PHP 8.2 + Apache, PostgreSQL)",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "chargily/chargily-pay": "^2.0.9"
+    }
+}
