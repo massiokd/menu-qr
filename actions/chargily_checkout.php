@@ -22,12 +22,17 @@ if ($resto_id <= 0) {
     exit;
 }
 
-$stmtResto = $pdo->prepare("SELECT id, nom, email, is_early_adopter FROM restaurants WHERE id = ?");
+$stmtResto = $pdo->prepare("SELECT id, nom, email, plan, is_early_adopter FROM restaurants WHERE id = ?");
 $stmtResto->execute([$resto_id]);
 $resto = $stmtResto->fetch();
 
 if (!$resto) {
     header('Location: ../admin/subscription.php?error=invalid_session');
+    exit;
+}
+
+if (($resto['plan'] ?? '') === 'lifetime') {
+    header('Location: ../admin/subscription.php?error=lifetime_active');
     exit;
 }
 
@@ -59,6 +64,15 @@ if (!empty($resto['is_early_adopter']) && isset($discounts[$plan])) {
     $montant = (int)round($prix[$plan] * (1 - $discounts[$plan]));
 }
 
+// Fail-fast AVANT toute insertion : une config invalide ne doit créer aucune ligne en_attente
+$secretKey = getenv('CHARGILY_SECRET_KEY') ?: '';
+$mode      = getenv('CHARGILY_MODE') ?: 'test';
+if ($secretKey === '' || !in_array($mode, ['live', 'test'], true)) {
+    error_log('Chargily checkout : configuration invalide (clé secrète absente ou CHARGILY_MODE inconnu)');
+    header('Location: ../admin/subscription.php?error=chargily_init');
+    exit;
+}
+
 $stmtInsert = $pdo->prepare("
     INSERT INTO payments (restaurant_id, plan, montant, payment_method, statut)
     VALUES (?, ?, ?, 'chargily', 'en_attente')
@@ -67,13 +81,14 @@ $stmtInsert = $pdo->prepare("
 $stmtInsert->execute([$resto_id, $plan, $montant]);
 $payment_id = (int)$stmtInsert->fetchColumn();
 
-$secretKey = getenv('CHARGILY_SECRET_KEY') ?: '';
-$mode      = getenv('CHARGILY_MODE') ?: 'test';
 $apiUrl    = ($mode === 'live')
     ? 'https://pay.chargily.net/api/v2/checkouts'
     : 'https://pay.chargily.net/test/api/v2/checkouts';
 
 $baseUrl = 'https://menu.fennetech.com'; // Sécurité : URL forcée pour éviter le phishing
+
+// Nom tronqué/nettoyé : la description peut être transmise à SATIM, on évite les valeurs longues ou à caractères de contrôle
+$restoNomNettoye = mb_substr(preg_replace('/[\s\x00-\x1F\x7F]+/', ' ', trim((string)($resto['nom'] ?? ''))) ?? '', 0, 60);
 
 $payload = [
     'amount'           => $montant,
@@ -81,8 +96,9 @@ $payload = [
     'success_url'      => $baseUrl . '/admin/subscription.php?chargily=success',
     'failure_url'      => $baseUrl . '/admin/subscription.php?chargily=failed',
     'webhook_endpoint' => $baseUrl . '/actions/chargily_webhook.php',
-    'description'      => 'Abonnement FenneTech (' . $plan . ') - ' . $resto['nom'],
+    'description'      => 'Abonnement FenneTech (' . $plan . ')' . ($restoNomNettoye !== '' ? ' - ' . $restoNomNettoye : ''),
     'locale'           => 'fr',
+    // Format objet déjà validé en production ; le webhook sait aussi relire un tableau d'objets si Chargily le renvoie ainsi
     'metadata'         => [
         'payment_id'    => (string)$payment_id,
         'restaurant_id' => (string)$resto_id,
@@ -90,32 +106,57 @@ $payload = [
     ],
 ];
 
+$postFields = json_encode($payload, JSON_UNESCAPED_UNICODE);
+if ($postFields === false) {
+    error_log('Chargily checkout : encodage JSON du checkout impossible (payment_id=' . $payment_id . ')');
+    $stmtFailJson = $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = 'Erreur initialisation Chargily Pay' WHERE id = ?");
+    $stmtFailJson->execute([$payment_id]);
+    header('Location: ../admin/subscription.php?error=chargily_init');
+    exit;
+}
+
 $ch = curl_init($apiUrl);
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_POST           => true,
+    CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_1_1,
     CURLOPT_HTTPHEADER     => [
         'Authorization: Bearer ' . $secretKey,
         'Content-Type: application/json',
         'Accept: application/json',
     ],
-    CURLOPT_POSTFIELDS     => json_encode($payload),
+    CURLOPT_POSTFIELDS     => $postFields,
+    CURLOPT_CONNECTTIMEOUT => 10,
     CURLOPT_TIMEOUT        => 20,
 ]);
 
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$response    = curl_exec($ch);
+$curlErrno   = curl_errno($ch);
+$curlError   = curl_error($ch);
+$httpCode    = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
-$data = json_decode($response, true);
+$data        = is_string($response) ? json_decode($response, true) : null;
+$checkoutUrl = is_array($data) ? safe_url($data['checkout_url'] ?? '') : '';
+$checkoutHost = $checkoutUrl !== '' ? (string)parse_url($checkoutUrl, PHP_URL_HOST) : '';
 
-if ($httpCode >= 200 && $httpCode < 300 && !empty($data['checkout_url']) && !empty($data['id'])) {
+if ($httpCode >= 200 && $httpCode < 300 && $checkoutHost === 'pay.chargily.dz' && !empty($data['id'])) {
     $stmtUpd = $pdo->prepare("UPDATE payments SET chargily_checkout_id = ? WHERE id = ?");
     $stmtUpd->execute([$data['id'], $payment_id]);
 
-    header('Location: ' . $data['checkout_url']);
+    header('Location: ' . $checkoutUrl);
     exit;
 }
+
+// Échec d'initialisation : journaliser pour diagnostic (jamais la clé, jamais le payload complet)
+error_log(sprintf(
+    'Chargily checkout : création refusée (payment_id=%d http=%d curl_errno=%d curl_error=%s corps=%s)',
+    $payment_id,
+    $httpCode,
+    $curlErrno,
+    $curlError,
+    mb_substr(is_string($response) ? $response : '', 0, 500)
+));
 
 $stmtFail = $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = 'Erreur initialisation Chargily Pay' WHERE id = ?");
 $stmtFail->execute([$payment_id]);

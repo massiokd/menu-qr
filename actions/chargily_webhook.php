@@ -7,30 +7,57 @@ require_once __DIR__ . '/../config/subscription.php';
 $secretKey  = getenv('CHARGILY_SECRET_KEY') ?: '';
 $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: '';
 
+// Mode explicitement configuré (null si absent : aucun contrôle livemode dans ce cas)
+$modeEnv      = getenv('CHARGILY_MODE');
+$expectedLive = ($modeEnv === 'live') ? true : (($modeEnv === 'test') ? false : null);
+
 $rawPayload = file_get_contents('php://input');
 $signature  = $_SERVER['HTTP_SIGNATURE'] ?? '';
 
 if (empty($rawPayload) || empty($signature) || empty($secretKey)) {
+    error_log('Chargily webhook : requête invalide (payload, signature ou clé secrète manquant)');
     http_response_code(400);
     exit('Requête invalide');
 }
 
 $computedSignature = hash_hmac('sha256', $rawPayload, $secretKey);
 if (!hash_equals($computedSignature, $signature)) {
+    error_log('Chargily webhook : signature invalide');
     http_response_code(403);
     exit('Signature invalide');
 }
 
-// Vérifié AVANT tout traitement : on ne doit jamais valider un paiement puis échouer ensuite
-if (empty($secretSign)) {
-    error_log('Chargily webhook : RECEIPT_SIGN_SECRET manquant');
-    http_response_code(500);
-    exit('Erreur de configuration de sécurité.');
-}
+// RECEIPT_SIGN_SECRET ne sert qu'au lien de reçu dans l'e-mail de confirmation :
+// son absence ne doit JAMAIS bloquer l'activation d'un paiement déjà encaissé.
 
 $event = json_decode($rawPayload, true);
+if (!is_array($event)) {
+    error_log('Chargily webhook : payload JSON invalide');
+    http_response_code(400);
+    exit('Payload invalide');
+}
 $eventType = $event['type'] ?? '';
-$checkout  = $event['data'] ?? [];
+$checkout  = (isset($event['data']) && is_array($event['data'])) ? $event['data'] : [];
+
+// Extrait payment_id/restaurant_id des metadata, formats tableau d'objets (actuel) et objet associatif (historique)
+$metaPaymentId = null;
+$metaRestoId = null;
+$meta = $checkout['metadata'] ?? null;
+if (is_array($meta)) {
+    if (isset($meta['payment_id'])) {
+        $metaPaymentId = (int)$meta['payment_id'];
+        $metaRestoId = isset($meta['restaurant_id']) ? (int)$meta['restaurant_id'] : null;
+    } else {
+        foreach ($meta as $item) {
+            if (is_array($item) && isset($item['payment_id'])) {
+                $metaPaymentId = (int)$item['payment_id'];
+                $metaRestoId = isset($item['restaurant_id']) ? (int)$item['restaurant_id'] : null;
+                break;
+            }
+        }
+    }
+    if ($metaPaymentId !== null && $metaPaymentId <= 0) $metaPaymentId = null;
+}
 
 if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
     $pdo = getDB();
@@ -45,65 +72,136 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
         $stmt->execute([$checkoutId]);
         $payment = $stmt->fetch();
 
+        // Filet de sécurité : si l'id du checkout n'a jamais été rattaché au paiement, retrouver le paiement via metadata signées par Chargily
+        if (!$payment && $metaPaymentId !== null) {
+            $stmtMeta = $pdo->prepare("SELECT * FROM payments WHERE id = ? AND payment_method = 'chargily' LIMIT 1 FOR UPDATE");
+            $stmtMeta->execute([$metaPaymentId]);
+            $candidate = $stmtMeta->fetch();
+            if ($candidate
+                && (empty($candidate['chargily_checkout_id']) || (string)$candidate['chargily_checkout_id'] === $checkoutId)
+                && ($metaRestoId === null || $metaRestoId === (int)$candidate['restaurant_id'])) {
+                $payment = $candidate;
+                if (empty($candidate['chargily_checkout_id'])) {
+                    $pdo->prepare("UPDATE payments SET chargily_checkout_id = ? WHERE id = ?")
+                        ->execute([$checkoutId, (int)$candidate['id']]);
+                }
+            } else {
+                error_log("Chargily webhook : metadata incohérentes pour checkout.paid checkout_id=$checkoutId metadata_payment_id=$metaPaymentId");
+            }
+        }
+
         if (!$payment || $payment['statut'] !== 'en_attente') {
             // Inconnu ou déjà traité : rien à faire, on répond OK pour que Chargily n'insiste pas
+            if (!$payment) {
+                error_log("Chargily webhook : checkout.paid sans paiement correspondant (checkout_id=$checkoutId, metadata_payment_id=" . ($metaPaymentId ?? 'absent') . ')');
+            }
             $pdo->rollBack();
         } else {
             $resto_id   = (int)$payment['restaurant_id'];
             $plan       = $payment['plan'];
             $payment_id = (int)$payment['id'];
 
-            // Contrôle du montant : pour l'instant on journalise seulement (aucun blocage)
+            // Contrôles d'intégrité de l'événement : un paiement incohérent n'active rien et est tracé en base
+            // livemode peut arriver en booléen OU en chaîne ("true"/"false") selon les payloads : normalisation explicite
+            $liveFlag = null;
+            if (isset($checkout['livemode'])) {
+                $rawLive = $checkout['livemode'];
+                if (is_bool($rawLive)) {
+                    $liveFlag = $rawLive;
+                } elseif (is_string($rawLive)) {
+                    $v = strtolower(trim($rawLive));
+                    if (in_array($v, ['true', '1'], true)) $liveFlag = true;
+                    elseif (in_array($v, ['false', '0'], true)) $liveFlag = false;
+                } elseif (is_int($rawLive)) {
+                    $liveFlag = $rawLive !== 0;
+                }
+            }
+
+            $rejet = null;
+            if (isset($checkout['status']) && $checkout['status'] !== 'paid') {
+                $rejet = 'statut inattendu (' . (is_scalar($checkout['status']) ? $checkout['status'] : gettype($checkout['status'])) . ')';
+            } elseif (isset($checkout['currency']) && strtolower((string)$checkout['currency']) !== 'dzd') {
+                $rejet = 'devise inattendue (' . $checkout['currency'] . ')';
+            } elseif ($expectedLive !== null && $liveFlag !== null && $liveFlag !== $expectedLive) {
+                $rejet = 'livemode incohérent avec CHARGILY_MODE';
+            }
+
+            // Montant : journalisé mais non bloquant (comportement d'origine) tant qu'aucun payload réel n'a confirmé l'égalité systématique
             if (isset($checkout['amount']) && (int)round((float)$checkout['amount']) !== (int)$payment['montant']) {
-                error_log("Chargily webhook : montant différent (reçu " . $checkout['amount'] . ", attendu " . $payment['montant'] . ") pour le paiement #" . $payment_id);
+                error_log("Chargily webhook : montant différent (reçu " . $checkout['amount'] . ", attendu " . $payment['montant'] . ") pour le paiement #$payment_id");
             }
 
-            $stmtResto = $pdo->prepare("SELECT expires_at FROM restaurants WHERE id = ? FOR UPDATE");
-            $stmtResto->execute([$resto_id]);
-            $current_expiry = $stmtResto->fetchColumn();
+            if ($rejet !== null) {
+                error_log("Chargily webhook : paiement rejeté pour le paiement #$payment_id (checkout $checkoutId) : $rejet");
+                $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = ? WHERE id = ?")
+                    ->execute(['Paiement Chargily rejeté par contrôle webhook : ' . $rejet, $payment_id]);
+                $pdo->commit();
+            } else {
+                $stmtResto = $pdo->prepare("SELECT plan, expires_at FROM restaurants WHERE id = ? FOR UPDATE");
+                $stmtResto->execute([$resto_id]);
+                $restoRow = $stmtResto->fetch();
+                $current_expiry = $restoRow['expires_at'] ?? null;
+                $current_plan = $restoRow['plan'] ?? null;
 
-            // Calcul unique des dates : les achats s'additionnent (la nouvelle période suit l'abonnement en cours)
-            $period = sub_period($current_expiry, $plan);
-            if (!$period) {
-                // Ne jamais effacer la date d'expiration d'un restaurant à cause d'un plan inattendu
-                throw new Exception("Plan inconnu : " . $plan);
+                // Référence interne propre (ex: FNT-20261203-00024)
+                $datePart = !empty($payment['created_at']) ? date('Ymd', strtotime($payment['created_at'])) : date('Ymd');
+                $cleanRef = !empty($payment['reference'])
+                    ? $payment['reference']
+                    : ('FNT-' . $datePart . '-' . str_pad((string)$payment_id, 5, '0', STR_PAD_LEFT));
+
+                if ($current_plan === 'lifetime') {
+                    // Compte déjà à vie (achat redondant ou promotion entre-temps) : ne jamais dégrader la formule
+                    $note = "Paiement électronique CIB/Edahabia reçu (Chargily ID: " . $checkoutId . ") sur un compte déjà à vie : aucun changement de formule.";
+                    $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?")
+                        ->execute([$cleanRef, $note, $payment_id]);
+                    $pdo->commit();
+
+                    $done = [
+                        'resto_id'   => $resto_id,
+                        'payment_id' => $payment_id,
+                        'cleanRef'   => $cleanRef,
+                        'montant'    => $payment['montant'] ?? null,
+                        'invoice_number' => null,
+                    ];
+                } else {
+                    // Calcul unique des dates : les achats s'additionnent (la nouvelle période suit l'abonnement en cours)
+                    $period = sub_period($current_expiry, $plan);
+                    if (!$period) {
+                        // Ne jamais effacer la date d'expiration d'un restaurant à cause d'un plan inattendu
+                        throw new Exception("Plan inconnu : " . $plan);
+                    }
+                    $period_start = $period['start'];
+                    $expires_at = $period['end'];
+
+                    $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
+                    $stmtUpdate->execute([$plan, $expires_at, $resto_id]);
+
+                    $note = "Paiement électronique CIB/Edahabia validé automatiquement (Chargily ID: " . $checkoutId . ").";
+                    $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
+                    $stmtPay->execute([$cleanRef, $note, $payment_id]);
+
+                    // Facture : émise dans la même transaction, mais sans jamais empêcher l'activation de l'abonnement
+                    $invoice_number = null;
+                    try {
+                        $pdo->exec('SAVEPOINT invoice_sp');
+                        $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'chargily');
+                        $pdo->exec('RELEASE SAVEPOINT invoice_sp');
+                    } catch (Throwable $e) {
+                        $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
+                        error_log('Facture non émise (paiement #' . $payment_id . ') : ' . $e->getMessage());
+                    }
+
+                    $pdo->commit();
+
+                    $done = [
+                        'resto_id'   => $resto_id,
+                        'payment_id' => $payment_id,
+                        'cleanRef'   => $cleanRef,
+                        'montant'    => $payment['montant'] ?? null,
+                        'invoice_number' => $invoice_number,
+                    ];
+                }
             }
-            $period_start = $period['start'];
-            $expires_at = $period['end'];
-
-            $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
-            $stmtUpdate->execute([$plan, $expires_at, $resto_id]);
-
-            // Référence interne propre (ex: FNT-20261203-00024)
-            $datePart = !empty($payment['created_at']) ? date('Ymd', strtotime($payment['created_at'])) : date('Ymd');
-            $cleanRef = !empty($payment['reference'])
-                ? $payment['reference']
-                : ('FNT-' . $datePart . '-' . str_pad((string)$payment_id, 5, '0', STR_PAD_LEFT));
-
-            $note = "Paiement électronique CIB/Edahabia validé automatiquement (Chargily ID: " . $checkoutId . ").";
-            $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
-            $stmtPay->execute([$cleanRef, $note, $payment_id]);
-
-            // Facture : émise dans la même transaction, mais sans jamais empêcher l'activation de l'abonnement
-            $invoice_number = null;
-            try {
-                $pdo->exec('SAVEPOINT invoice_sp');
-                $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'chargily');
-                $pdo->exec('RELEASE SAVEPOINT invoice_sp');
-            } catch (Throwable $e) {
-                $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
-                error_log('Facture non émise (paiement #' . $payment_id . ') : ' . $e->getMessage());
-            }
-
-            $pdo->commit();
-
-            $done = [
-                'resto_id'   => $resto_id,
-                'payment_id' => $payment_id,
-                'cleanRef'   => $cleanRef,
-                'montant'    => $payment['montant'] ?? null,
-                'invoice_number' => $invoice_number,
-            ];
         }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) { $pdo->rollBack(); }
@@ -124,8 +222,14 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                 $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
                 $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
 
-                $sig = hash_hmac('sha256', (string)$done['payment_id'], $secretSign);
-                $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $done['payment_id'] . "&sig=" . $sig;
+                // Lien de reçu seulement si le secret de signature est configuré ; sinon l'e-mail part sans ce lien
+                if ($secretSign !== '') {
+                    $sig = hash_hmac('sha256', (string)$done['payment_id'], $secretSign);
+                    $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $done['payment_id'] . "&sig=" . $sig;
+                } else {
+                    error_log('Chargily webhook : RECEIPT_SIGN_SECRET absent, e-mail envoyé sans lien de reçu (paiement #' . $done['payment_id'] . ')');
+                    $receiptUrl = '';
+                }
 
                 sendPaymentConfirmedEmail(
                     $info['email'],
@@ -143,10 +247,22 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
             error_log("Chargily webhook : e-mail de confirmation non envoyé : " . $e->getMessage());
         }
     }
-} elseif ($eventType === 'checkout.failed' && !empty($checkout['id'])) {
+} elseif (in_array($eventType, ['checkout.failed', 'checkout.canceled', 'checkout.cancelled', 'checkout.expired'], true) && !empty($checkout['id'])) {
     $pdo = getDB();
-    $stmt = $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = 'Paiement CIB/Edahabia échoué ou annulé.' WHERE chargily_checkout_id = ? AND statut = 'en_attente'");
-    $stmt->execute([$checkout['id']]);
+    $notes = [
+        'checkout.failed'   => 'Paiement CIB/Edahabia échoué ou annulé.',
+        'checkout.canceled' => 'Paiement CIB/Edahabia annulé avant completion.',
+        'checkout.cancelled' => 'Paiement CIB/Edahabia annulé avant completion.',
+        'checkout.expired'  => 'Checkout CIB/Edahabia expiré sans paiement.',
+    ];
+    $noteEchec = $notes[$eventType] ?? 'Paiement CIB/Edahabia échoué ou annulé.';
+    $stmt = $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = ? WHERE chargily_checkout_id = ? AND statut = 'en_attente'");
+    $stmt->execute([$noteEchec, $checkout['id']]);
+    if ($stmt->rowCount() === 0 && $metaPaymentId !== null) {
+        // Même filet que checkout.paid : paiement jamais rattaché à son checkout_id
+        $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = ? WHERE id = ? AND payment_method = 'chargily' AND statut = 'en_attente'")
+            ->execute([$noteEchec, $metaPaymentId]);
+    }
 }
 
 http_response_code(200);
