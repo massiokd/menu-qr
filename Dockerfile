@@ -25,6 +25,7 @@ RUN apt-get update \
         libjpeg62-turbo-dev \
         libpng-dev \
         libwebp-dev \
+        libonig-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Configurer et installer les extensions PHP
