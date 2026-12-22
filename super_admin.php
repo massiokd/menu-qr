@@ -457,14 +457,78 @@ if (isset($_GET['ajax_search'])) {
     exit;
 }
 
-// --- HISTORIQUE PAIEMENTS ---
-$payments = $pdo->query("
+// --- HISTORIQUE PAIEMENTS (filtres serveur pf_* , indépendants des filtres tableau de bord f_*) ---
+$pf_statut = (isset($_GET['pf_statut']) && in_array($_GET['pf_statut'], ['en_attente', 'valide', 'refuse', 'rembourse'], true)) ? $_GET['pf_statut'] : '';
+$pf_plan   = (isset($_GET['pf_plan']) && array_key_exists($_GET['pf_plan'], $plans_fr)) ? $_GET['pf_plan'] : '';
+$pf_method = (isset($_GET['pf_method']) && in_array($_GET['pf_method'], ['chargily', 'ccp_baridimob', 'cheque', 'especes', 'manuel'], true)) ? $_GET['pf_method'] : '';
+$pf_period = (isset($_GET['pf_period']) && in_array($_GET['pf_period'], $allowed_periods, true)) ? $_GET['pf_period'] : 'all';
+$pf_from   = (isset($_GET['pf_from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['pf_from'])) ? $_GET['pf_from'] : '';
+$pf_to     = (isset($_GET['pf_to']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['pf_to'])) ? $_GET['pf_to'] : '';
+$pf_q      = isset($_GET['pf_q']) ? trim((string)$_GET['pf_q']) : '';
+
+$payHistWhere = ["1=1"];
+$payHistParams = [];
+if ($pf_statut !== '') {
+    $payHistWhere[] = "p.statut = :pf_statut";
+    $payHistParams[':pf_statut'] = $pf_statut;
+}
+if ($pf_plan !== '') {
+    $payHistWhere[] = "p.plan = :pf_plan";
+    $payHistParams[':pf_plan'] = $pf_plan;
+}
+if ($pf_method === 'manuel') {
+    $payHistWhere[] = "COALESCE(p.payment_method, '') <> 'chargily'";
+} elseif ($pf_method === 'ccp_baridimob') {
+    $payHistWhere[] = "(p.payment_method = 'ccp_baridimob' OR p.payment_method IS NULL)";
+} elseif ($pf_method !== '') {
+    $payHistWhere[] = "p.payment_method = :pf_method";
+    $payHistParams[':pf_method'] = $pf_method;
+}
+if ($pf_period === 'this_month') {
+    $payHistWhere[] = "TO_CHAR(p.created_at, 'YYYY-MM') = TO_CHAR(NOW(), 'YYYY-MM')";
+} elseif ($pf_period === '7d') {
+    $payHistWhere[] = "p.created_at >= NOW() - INTERVAL '7 days'";
+} elseif ($pf_period === '30d') {
+    $payHistWhere[] = "p.created_at >= NOW() - INTERVAL '30 days'";
+} elseif ($pf_period === '3m') {
+    $payHistWhere[] = "p.created_at >= NOW() - INTERVAL '3 months'";
+} elseif ($pf_period === '6m') {
+    $payHistWhere[] = "p.created_at >= NOW() - INTERVAL '6 months'";
+} elseif ($pf_period === 'year') {
+    $payHistWhere[] = "DATE_PART('year', p.created_at) = DATE_PART('year', NOW())";
+} elseif ($pf_period === 'custom') {
+    if ($pf_from !== '') {
+        $payHistWhere[] = "p.created_at::date >= :pf_from";
+        $payHistParams[':pf_from'] = $pf_from;
+    }
+    if ($pf_to !== '') {
+        $payHistWhere[] = "p.created_at::date <= :pf_to";
+        $payHistParams[':pf_to'] = $pf_to;
+    }
+}
+if ($pf_q !== '') {
+    $payHistWhere[] = "(r.nom ILIKE :pf_q1 OR COALESCE(p.reference, '') ILIKE :pf_q2 OR COALESCE(p.chargily_checkout_id, '') ILIKE :pf_q3 OR CAST(p.id AS text) = :pf_q_id)";
+    $payHistParams[':pf_q1'] = '%' . $pf_q . '%';
+    $payHistParams[':pf_q2'] = '%' . $pf_q . '%';
+    $payHistParams[':pf_q3'] = '%' . $pf_q . '%';
+    $payHistParams[':pf_q_id'] = $pf_q;
+}
+$payHistSqlWhere = implode(' AND ', $payHistWhere);
+
+$stmtPayHistCount = $pdo->prepare("SELECT COUNT(*) FROM payments p JOIN restaurants r ON p.restaurant_id = r.id WHERE $payHistSqlWhere");
+$stmtPayHistCount->execute($payHistParams);
+$payHistTotal = (int)$stmtPayHistCount->fetchColumn();
+
+$stmtPaymentsHist = $pdo->prepare("
     SELECT p.*, r.nom as resto_nom
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
+    WHERE $payHistSqlWhere
     ORDER BY p.created_at DESC
-    LIMIT 20
-")->fetchAll();
+    LIMIT 100
+");
+$stmtPaymentsHist->execute($payHistParams);
+$payments = $stmtPaymentsHist->fetchAll();
 $all_restos_for_select = $pdo->query("SELECT id, nom FROM restaurants ORDER BY nom ASC")->fetchAll();
 
 // --- FACTURES MANUELLES (super-admin) : paiements validés proposés + factures déjà émises ---
@@ -912,17 +976,78 @@ $suggestions = $stmtSugg->fetchAll();
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <div>
             <h2 class="text-xl font-bold text-gray-800">Historique des Paiements</h2>
-            <p class="text-xs text-gray-500 mt-0.5">Affichage des 20 derniers paiements (filtrage instantané sur la liste chargée)</p>
+            <p class="text-xs text-gray-500 mt-0.5"><?= count($payments) ?> paiement(s) affiché(s) sur <?= $payHistTotal ?> pour ces filtres (100 maximum affichés)</p>
         </div>
         <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-            <div class="relative flex-1 sm:w-72">
-                <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                <input type="text" id="paymentSearchInput" oninput="filterPaymentsTable(this.value)" placeholder="Réf, restaurant, plan, montant..." class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
-            </div>
             <button type="button" onclick="openModal('manual-payment-modal')" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Ajouter un paiement</button>
             <a href="actions/export_csv.php?type=payments" class="justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold shadow-sm flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-file-excel"></i> Exporter</a>
         </div>
     </div>
+
+    <form method="GET" action="super_admin.php" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
+        <input type="hidden" name="tab" value="payments">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Recherche</label>
+                <input type="text" name="pf_q" value="<?= htmlspecialchars($pf_q, ENT_QUOTES, 'UTF-8') ?>" placeholder="Restaurant, référence, N° paiement, ID Chargily..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Statut</label>
+                <select name="pf_statut" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+                    <option value="" <?= $pf_statut === '' ? 'selected' : '' ?>>Tous les statuts</option>
+                    <option value="en_attente" <?= $pf_statut === 'en_attente' ? 'selected' : '' ?>>En attente</option>
+                    <option value="valide" <?= $pf_statut === 'valide' ? 'selected' : '' ?>>Validé</option>
+                    <option value="refuse" <?= $pf_statut === 'refuse' ? 'selected' : '' ?>>Refusé</option>
+                    <option value="rembourse" <?= $pf_statut === 'rembourse' ? 'selected' : '' ?>>Remboursé</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Formule</label>
+                <select name="pf_plan" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+                    <option value="">Toutes les formules</option>
+                    <?php foreach ($plans_fr as $pk => $pl): ?>
+                    <option value="<?= htmlspecialchars($pk, ENT_QUOTES, 'UTF-8') ?>" <?= $pf_plan === $pk ? 'selected' : '' ?>><?= htmlspecialchars($pl, ENT_QUOTES, 'UTF-8') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Moyen de paiement</label>
+                <select name="pf_method" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+                    <option value="" <?= $pf_method === '' ? 'selected' : '' ?>>Tous les moyens</option>
+                    <option value="chargily" <?= $pf_method === 'chargily' ? 'selected' : '' ?>>E-Paiement (Chargily)</option>
+                    <option value="ccp_baridimob" <?= $pf_method === 'ccp_baridimob' ? 'selected' : '' ?>>CCP / BaridiMob</option>
+                    <option value="cheque" <?= $pf_method === 'cheque' ? 'selected' : '' ?>>Chèque</option>
+                    <option value="especes" <?= $pf_method === 'especes' ? 'selected' : '' ?>>Espèces</option>
+                    <option value="manuel" <?= $pf_method === 'manuel' ? 'selected' : '' ?>>Manuel (hors Chargily)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Période</label>
+                <select name="pf_period" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+                    <option value="all" <?= $pf_period === 'all' ? 'selected' : '' ?>>Toutes périodes</option>
+                    <option value="this_month" <?= $pf_period === 'this_month' ? 'selected' : '' ?>>Ce mois</option>
+                    <option value="7d" <?= $pf_period === '7d' ? 'selected' : '' ?>>7 derniers jours</option>
+                    <option value="30d" <?= $pf_period === '30d' ? 'selected' : '' ?>>30 derniers jours</option>
+                    <option value="3m" <?= $pf_period === '3m' ? 'selected' : '' ?>>3 derniers mois</option>
+                    <option value="6m" <?= $pf_period === '6m' ? 'selected' : '' ?>>6 derniers mois</option>
+                    <option value="year" <?= $pf_period === 'year' ? 'selected' : '' ?>>Cette année</option>
+                    <option value="custom" <?= $pf_period === 'custom' ? 'selected' : '' ?>>Personnalisée (dates ci-dessous)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Du</label>
+                <input type="date" name="pf_from" value="<?= htmlspecialchars($pf_from, ENT_QUOTES, 'UTF-8') ?>" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Au</label>
+                <input type="date" name="pf_to" value="<?= htmlspecialchars($pf_to, ENT_QUOTES, 'UTF-8') ?>" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
+            </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 mt-4">
+            <button type="submit" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-filter"></i> Filtrer</button>
+            <a href="super_admin.php?tab=payments" class="justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-rotate-left"></i> Réinitialiser</a>
+        </div>
+    </form>
 
     <?php if (isset($_GET['bon_sent'])): ?>
         <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">Bon renvoyé par e-mail au gérant.</div>
@@ -1005,6 +1130,9 @@ $suggestions = $stmtSugg->fetchAll();
                         </td>
                     </tr>
                     <?php endforeach; ?>
+                    <?php if (empty($payments)): ?>
+                    <tr><td colspan="9" class="p-6 text-center text-sm text-gray-500">Aucun paiement ne correspond à ces filtres. <a href="super_admin.php?tab=payments" class="text-orange-600 font-bold hover:underline">Réinitialiser les filtres</a></td></tr>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
