@@ -14,10 +14,11 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
 
 $payment_id = (int)($_GET['id'] ?? 0);
 $send = (($_GET['send'] ?? '') === '1');
+$back_tab = (($_GET['back'] ?? '') === 'bons') ? 'bons' : 'payments';
 $pdo = getDB();
 
-$redirectBack = function ($extra = '') {
-    header('Location: ../super_admin.php?tab=payments' . $extra);
+$redirectBack = function ($extra = '') use ($back_tab) {
+    header('Location: ../super_admin.php?tab=' . $back_tab . $extra);
     exit;
 };
 
@@ -36,6 +37,10 @@ if ($secretSign === '') $redirectBack('&bon_error=1');
 $receiptUrl = invoice_receipt_url('bon', $payment_id, $secretSign);
 
 if (!$send) {
+    if ($back_tab === 'bons') {
+        // Depuis la section Bons : retour à la liste avec le numéro créé (ou déjà existant).
+        $redirectBack('&bon_created=' . urlencode((string)$inv['number']));
+    }
     header('Location: ' . $receiptUrl);
     exit;
 }

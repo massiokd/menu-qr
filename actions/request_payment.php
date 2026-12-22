@@ -40,9 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $prix = [
-        'monthly'  => $settings['price_monthly'] ?? 900,
-        '3_months' => $settings['price_3_months'] ?? 2400,
-        'yearly'   => $settings['price_yearly'] ?? 8400,
+        'monthly'  => $settings['price_monthly'] ?? 1200,
+        '3_months' => $settings['price_3_months'] ?? 3000,
+        'yearly'   => $settings['price_yearly'] ?? 10000,
     ];
 
     if (!array_key_exists($plan, $prix)) {

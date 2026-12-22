@@ -19,14 +19,14 @@ $pdo = getDB();
 $inv = null;
 $legacySig = false;
 if ($facture_id > 0) {
-    // Facture libre : signature sur l'id de la facture, document lu tel quel (jamais d'émission automatique).
-    $expectedSig = hash_hmac('sha256', 'invoice:' . $facture_id, $secretSign);
-    if ($type !== 'facture' || !hash_equals($expectedSig, $sig)) {
+    // Document libre (facture ou bon sans paiement) : signature sur le type + id du document, lu tel quel (jamais d'émission automatique).
+    $expectedSig = hash_hmac('sha256', 'invoice:' . $type . ':' . $facture_id, $secretSign);
+    if (!hash_equals($expectedSig, $sig)) {
         http_response_code(403);
-        exit('Accès à la facture refusé.');
+        exit('Accès au document refusé.');
     }
-    $stmt = $pdo->prepare("SELECT * FROM invoices WHERE id = ? AND doc_type = 'facture'");
-    $stmt->execute([$facture_id]);
+    $stmt = $pdo->prepare("SELECT * FROM invoices WHERE id = ? AND doc_type = ?");
+    $stmt->execute([$facture_id, $type]);
     $inv = $stmt->fetch() ?: null;
 } else {
     $expectedSigNew = invoice_link_sig($type, $id, $secretSign);
@@ -206,7 +206,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         <hr class="bon-sep">
         <div class="bon-row"><span class="k">Date :</span><span class="v"><?= $h($datePaid) ?></span></div>
         <div class="bon-row"><span class="k">Reçu de :</span><span class="v"><?= $h(!empty($buyer['shop']) ? $buyer['shop'] : ($buyer['name'] ?? '')) ?></span></div>
-        <div class="bon-row"><span class="k">Pour :</span><span class="v"><?php foreach ($lines as $l): ?><?= $h($l['designation'] ?? '') ?><?php if (!empty($l['detail'])): ?><span class="bon-detail"><?= $h($l['detail']) ?></span><?php endif; ?><?php endforeach; ?></span></div>
+        <div class="bon-row"><span class="k">Pour :</span><span class="v"><?php if (!empty($lines)): ?><?= $h($lines[0]['designation'] ?? '') ?><?php if (!empty($lines[0]['detail'])): ?><span class="bon-detail"><?= $h($lines[0]['detail']) ?></span><?php endif; ?><?php endif; ?></span></div>
         <div class="bon-amount"><span class="k">Montant reçu</span><span class="v"><?= $h($money($inv['total_ttc'])) ?></span></div>
         <div class="bon-letters"><?= $h($inv['total_letters']) ?></div>
         <div class="bon-bottom">

@@ -7,6 +7,7 @@ session_name('FENNEC_ADMIN');
 session_start();
 require '../config/db.php';
 require_once '../config/invoice.php';
+require_once '../config/subscription.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
     die("Non autorisé");
@@ -80,6 +81,18 @@ $buyer_override = [
 ];
 $designation = $clean('designation', 200);
 
+// Tarif attendu (catalogue 1200/3000/10000/14900, remise « premiers clients » le cas échéant)
+// pour libeller correctement la ligne de remise dans la facture.
+$stmtEarly = $pdo->prepare("SELECT is_early_adopter FROM restaurants WHERE id = ?");
+$stmtEarly->execute([$resto_id]);
+$hasEarlyDiscount = (bool)$stmtEarly->fetchColumn();
+$catalogue = sub_catalogue_prices($pdo);
+$pricing = sub_plan_pricing($catalogue[$plan], $plan, $hasEarlyDiscount);
+$discountLabel = null;
+if ($pricing['discount'] > 0 && round($montant, 2) !== round((float)$pricing['payable'], 2)) {
+    $discountLabel = 'Remise';
+}
+
 try {
     $pdo->beginTransaction();
     $number = invoice_issue(
@@ -93,10 +106,10 @@ try {
         $method,
         'facture',
         [
-            'buyer'         => $buyer_override,
-            'paid_at'       => $paid_at,
-            'simple_lines'  => true,
-            'designation'   => $designation !== '' ? $designation : null,
+            'buyer'           => $buyer_override,
+            'paid_at'         => $paid_at,
+            'discount_label'  => $discountLabel,
+            'designation'     => $designation !== '' ? $designation : null,
         ]
     );
     $pdo->commit();

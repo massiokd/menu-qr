@@ -116,7 +116,7 @@ if (!function_exists('invoice_receipt_url_for_invoice')) {
         if (!empty($inv['payment_id'])) {
             return invoice_receipt_url((string)$inv['doc_type'], (int)$inv['payment_id'], $secret);
         }
-        $sig = hash_hmac('sha256', 'invoice:' . (int)$inv['id'], (string)$secret);
+        $sig = hash_hmac('sha256', 'invoice:' . (string)$inv['doc_type'] . ':' . (int)$inv['id'], (string)$secret);
         return 'https://menu.fennetech.com/receipt.php?facture_id=' . (int)$inv['id']
             . '&type=' . (string)$inv['doc_type']
             . '&sig=' . $sig;
@@ -155,7 +155,7 @@ if (!function_exists('invoice_issue')) {
         $seller = require __DIR__ . '/seller.php';
 
         // Acheteur : coordonnées de facturation si renseignées, sinon les informations de l'établissement
-        $stmt = $pdo->prepare("SELECT nom, adresse, telephone, email, billing_name, billing_address, billing_nif, billing_rc, billing_nis, billing_activity FROM restaurants WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT nom, adresse, telephone, email, billing_name, billing_address, billing_nif, billing_rc, billing_nis, billing_activity, is_early_adopter FROM restaurants WHERE id = ?");
         $stmt->execute([(int)$resto_id]);
         $r = $stmt->fetch();
         if (!$r) throw new Exception('Établissement introuvable pour la facture.');
@@ -220,7 +220,9 @@ if (!function_exists('invoice_issue')) {
                 'amount'      => $list_price,
             ]];
             if ($discount > 0) {
-                $lines[] = ['designation' => 'Remise offre de lancement (premiers clients)', 'detail' => '', 'qty' => 1, 'unit_price' => -$discount, 'amount' => -$discount];
+                // Libellé exact : « premiers clients » seulement si l'établissement est bien dans ce dispositif.
+                $discount_label = $opts['discount_label'] ?? (!empty($r['is_early_adopter']) ? 'Remise offre de lancement (premiers clients)' : 'Remise');
+                $lines[] = ['designation' => $discount_label, 'detail' => '', 'qty' => 1, 'unit_price' => -$discount, 'amount' => -$discount];
             }
         }
 

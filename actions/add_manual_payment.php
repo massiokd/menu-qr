@@ -4,6 +4,7 @@ session_start();
 require '../config/db.php';
 require 'email_helper.php';
 require_once '../config/invoice.php';
+require_once '../config/subscription.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
     die("Non autorisé");
@@ -23,22 +24,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // 1. Récupérer les prix officiels pour valider le montant
-    $stmtSettings = $pdo->query("SELECT key, value FROM app_settings");
-    $settings = [];
-    while ($row = $stmtSettings->fetch()) {
-        $settings[$row['key']] = (float)$row['value'];
-    }
-    
-    $prix_officiels = [
-        'monthly'  => $settings['price_monthly'] ?? 900,
-        '3_months' => $settings['price_3_months'] ?? 2400,
-        'yearly'   => $settings['price_yearly'] ?? 8400,
-        'lifetime' => $settings['price_lifetime'] ?? 14900,
-    ];
-
-    // On utilise le prix officiel, pas le montant tapé à la main
-    $montant_valide = (int)round($prix_officiels[$plan]);
+    // 1. Prix catalogue (1200 / 3000 / 10000 / 14900 par défaut) moins remise « premiers clients » le cas échéant.
+    //    On utilise le prix payable officiel, pas le montant tapé à la main.
+    $catalogue = sub_catalogue_prices($pdo);
+    $stmtEarly = $pdo->prepare("SELECT is_early_adopter FROM restaurants WHERE id = ?");
+    $stmtEarly->execute([$resto_id]);
+    $hasEarlyDiscount = (bool)$stmtEarly->fetchColumn();
+    $pricing = sub_plan_pricing($catalogue[$plan], $plan, $hasEarlyDiscount);
+    $montant_valide = (int)round($pricing['payable']);
 
     $pdo->beginTransaction();
     try {

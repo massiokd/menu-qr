@@ -12,9 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
 
     $values = [
-        'price_monthly'       => max(0.0, (float)($_POST['price_monthly'] ?? 900)),
-        'price_3_months'      => max(0.0, (float)($_POST['price_3_months'] ?? 2400)),
-        'price_yearly'        => max(0.0, (float)($_POST['price_yearly'] ?? 8400)),
+        'price_monthly'       => max(0.0, (float)($_POST['price_monthly'] ?? 1200)),
+        'price_3_months'      => max(0.0, (float)($_POST['price_3_months'] ?? 3000)),
+        'price_yearly'        => max(0.0, (float)($_POST['price_yearly'] ?? 10000)),
         'price_lifetime'      => max(0.0, (float)($_POST['price_lifetime'] ?? 14900)),
         'tax_sales_percent'   => max(0.0, min(100.0, (float)($_POST['tax_sales_percent'] ?? 0))),
         'tax_fixed_monthly'   => max(0.0, (float)($_POST['tax_fixed_monthly'] ?? 0)),
