@@ -130,14 +130,15 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     transition: none !important;
 }
 .category-tabs-wrapper::-webkit-scrollbar { display: none; }
-.category-tabs { display: flex; gap: 0.4rem; padding: .4rem 1rem .75rem; width: max-content; align-items: flex-start; }
+.category-tabs { display: flex; gap: 0.55rem; padding: .4rem 1rem .75rem; width: max-content; align-items: flex-start; }
 
 /* LE BOUTON CATÉGORIE (Taille fixe) */
-.tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.3rem !important; border-radius: 1rem !important; width: 72px !important; min-width: 72px !important; max-width: 72px !important; scroll-snap-align: center; transition: background-color 0.2s, color 0.2s, border-color 0.2s !important; }
-.tab-img-wrapper { width: 55px; height: 55px; border-radius: 50%; overflow: hidden; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; flex-shrink: 0; }
+.tab-btn { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 0.4rem 0 !important; background: transparent !important; border: none !important; box-shadow: none !important; gap: 0.35rem !important; border-radius: 1rem !important; width: 84px !important; min-width: 84px !important; max-width: 84px !important; scroll-snap-align: center; transition: background-color 0.2s, color 0.2s, border-color 0.2s !important; }
+.tab-img-wrapper { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: var(--surface-muted); display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid transparent; flex-shrink: 0; }
 .tab-btn.active .tab-img-wrapper { border-color: var(--brand); transform: scale(1.05); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
 .tab-img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
-.tab-name { font-size: 0.72rem; font-weight: 600; color: var(--gray); transition: color 0.2s; text-align: center !important; white-space: normal !important; line-height: 1.15; width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tab-img-wrapper i { font-size: 1.45rem !important; }
+.tab-name { font-size: 0.82rem; font-weight: 600; color: var(--gray); transition: color 0.2s; text-align: center !important; white-space: normal !important; line-height: 1.15; width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tab-btn.active .tab-name { color: var(--brand); font-weight: 800; }
 
 /* CONTENU & TITRES DE CATÉGORIES */
@@ -266,9 +267,9 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 999px;
-    padding: 0.45rem 1rem;
+    padding: 0.55rem 1.15rem;
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: var(--gray);
     white-space: nowrap;
