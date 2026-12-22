@@ -123,7 +123,27 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #1f2937; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
-        @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } }
+        /* ===== BON : petit reçu simple, volontairement différent de la facture ===== */
+        .bon-wrap { width: min(620px, 94vw); margin: 36px auto; }
+        .bon-card { background: #fff; border: 1.5px solid #374151; border-radius: 10px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); padding: 30px 34px 24px; color: #111827; }
+        .bon-brand { text-align: center; font-size: 19px; font-weight: 800; letter-spacing: 0.4px; }
+        .bon-city { text-align: center; color: #6b7280; font-size: 12.5px; margin-top: 2px; }
+        .bon-title { text-align: center; color: #c2410c; font-size: 23px; font-weight: 800; letter-spacing: 3px; margin: 16px 0 2px; }
+        .bon-num { text-align: center; font-size: 14px; font-weight: 700; }
+        .bon-sep { border: 0; border-top: 1px solid #d1d5db; margin: 16px 0; }
+        .bon-row { display: flex; gap: 14px; margin: 9px 0; font-size: 14.5px; line-height: 1.5; }
+        .bon-row .k { flex: 0 0 108px; color: #6b7280; }
+        .bon-row .v { flex: 1; font-weight: 600; overflow-wrap: break-word; }
+        .bon-detail { display: block; font-weight: 400; color: #4b5563; font-size: 13.5px; }
+        .bon-amount { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; margin-top: 18px; padding-top: 14px; border-top: 2px solid #111827; }
+        .bon-amount .k { color: #6b7280; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+        .bon-amount .v { font-size: 24px; font-weight: 800; white-space: nowrap; }
+        .bon-letters { text-align: right; color: #374151; font-size: 13px; font-style: italic; margin-top: 4px; }
+        .bon-bottom { display: flex; justify-content: flex-end; margin-top: 26px; }
+        .bon-stamp { width: 150px; height: 88px; border: 2px dashed #c4cad4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #9aa3b2; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; overflow: hidden; background: #fff; }
+        .bon-stamp img { max-height: 82px; max-width: 144px; width: auto; height: auto; }
+        .bon-note { text-align: center; color: #9aa3b2; font-size: 11px; margin-top: 18px; }
+        @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } .bon-card { padding: 24px 20px 18px; } .bon-row .k { flex-basis: 92px; } .bon-amount .v { font-size: 20px; } }
         @media print {
             @page { size: A4 portrait; margin: 10mm; }
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -154,9 +174,43 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             body.compact .box { padding: 7px 10px; }
             body.compact .legal { font-size: 11px; }
         }
+        @media print {
+            body.bon-page { background: #fff; }
+            .bon-wrap { width: 150mm; margin: 14mm auto 0; }
+            .bon-card { box-shadow: none; border-radius: 0; padding: 8mm 9mm; break-inside: avoid; page-break-inside: avoid; }
+            .bon-title { font-size: 20px; }
+            .bon-amount .v { font-size: 22px; }
+        }
     </style>
 </head>
-<body class="<?= $compact ?>">
+<body class="<?= $isBon ? 'bon-page' : $h($compact) ?>">
+<?php if ($isBon): ?>
+<!-- BON : petit reçu de paiement simple (rendu volontairement distinct de la facture) -->
+<div class="bon-wrap">
+    <div class="bon-card">
+        <div class="bon-brand"><?= $h($seller['trade_name'] ?? 'FenneTech') ?></div>
+        <?php if (!empty($seller['city'])): ?><div class="bon-city"><?= $h($seller['city']) ?></div><?php endif; ?>
+        <div class="bon-title">BON DE PAIEMENT</div>
+        <div class="bon-num">N° <?= $h($inv['number']) ?></div>
+        <hr class="bon-sep">
+        <div class="bon-row"><span class="k">Date :</span><span class="v"><?= $h($datePaid) ?></span></div>
+        <div class="bon-row"><span class="k">Reçu de :</span><span class="v"><?= $h(!empty($buyer['shop']) ? $buyer['shop'] : ($buyer['name'] ?? '')) ?></span></div>
+        <div class="bon-row"><span class="k">Pour :</span><span class="v"><?php foreach ($lines as $l): ?><?= $h($l['designation'] ?? '') ?><?php if (!empty($l['detail'])): ?><span class="bon-detail"><?= $h($l['detail']) ?></span><?php endif; ?><?php endforeach; ?></span></div>
+        <div class="bon-amount"><span class="k">Montant reçu</span><span class="v"><?= $h($money($inv['total_ttc'])) ?></span></div>
+        <div class="bon-letters"><?= $h($inv['total_letters']) ?></div>
+        <div class="bon-bottom">
+            <div class="bon-stamp">
+                <?php if (!empty($seller['stamp_image'])): ?>
+                <img src="<?= $h($seller['stamp_image']) ?>" alt="Cachet FenneTech" onerror="this.style.display='none'">
+                <?php else: ?>
+                Cachet
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="bon-note">Document simple de confirmation de paiement — non modifiable.</div>
+    </div>
+</div>
+<?php else: ?>
 <div class="page">
     <div class="accent"></div>
     <div class="inner">
@@ -288,6 +342,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         <?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
 <div class="actions"><button class="btn" onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>
 </body>
 </html>
