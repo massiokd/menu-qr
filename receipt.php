@@ -125,25 +125,25 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
         /* ===== BON : reçu A4 épuré, volontairement différent de la facture ===== */
         .bon-wrap { max-width: 794px; margin: 20px auto; }
-        .bon-card { background: #fff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); padding: 34px 40px 30px; color: #111827; }
+        .bon-card { background: #fff; border: 1.5px solid #374151; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); padding: 34px 40px 30px; color: #111827; }
         .bon-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
         .bon-logo img { height: 54px; width: auto; display: block; }
         .bon-logo-name { display: none; font-size: 22px; font-weight: 800; }
         .bon-head-title { text-align: right; }
-        .bon-title { color: #c2410c; font-size: 26px; font-weight: 800; letter-spacing: 3px; }
+        .bon-title { color: #9a3412; font-size: 26px; font-weight: 800; letter-spacing: 3px; }
         .bon-num { font-size: 15px; font-weight: 700; margin-top: 4px; }
-        .bon-sep { border: 0; border-top: 1px solid #d1d5db; margin: 18px 0; }
+        .bon-sep { border: 0; border-top: 1px solid #6b7280; margin: 18px 0; }
         .bon-row { display: flex; gap: 14px; margin: 9px 0; font-size: 14.5px; line-height: 1.5; }
-        .bon-row .k { flex: 0 0 108px; color: #6b7280; }
+        .bon-row .k { flex: 0 0 108px; color: #374151; }
         .bon-row .v { flex: 1; font-weight: 600; overflow-wrap: break-word; }
-        .bon-detail { display: block; font-weight: 400; color: #4b5563; font-size: 13.5px; }
+        .bon-detail { display: block; font-weight: 400; color: #1f2937; font-size: 13.5px; }
         .bon-amount { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; margin-top: 18px; padding-top: 14px; border-top: 2px solid #111827; }
-        .bon-amount .k { color: #6b7280; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+        .bon-amount .k { color: #374151; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
         .bon-amount .v { font-size: 24px; font-weight: 800; white-space: nowrap; }
-        .bon-letters { text-align: right; color: #374151; font-size: 13px; font-style: italic; margin-top: 4px; }
+        .bon-letters { text-align: right; color: #1f2937; font-size: 13px; font-style: italic; margin-top: 4px; }
         .bon-bottom { display: flex; justify-content: flex-end; margin-top: 34px; }
         .bon-stamp-block { width: 220px; }
-        .bon-stamp-label { color: #6b7280; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
+        .bon-stamp-label { color: #111827; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
         .bon-stamp-space { height: 96px; margin-top: 4px; }
         .bon-stamp-space img { max-height: 92px; max-width: 214px; width: auto; height: auto; display: block; }
         @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } .bon-wrap { margin: 8px; } .bon-card { padding: 22px 16px; } .bon-logo img { height: 44px; } .bon-title { font-size: 21px; } .bon-row .k { flex-basis: 92px; } .bon-amount .v { font-size: 20px; } }
@@ -180,7 +180,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         @media print {
             body.bon-page { background: #fff; }
             .bon-wrap { width: auto; max-width: 100%; margin: 0; }
-            .bon-card { box-shadow: none; border-radius: 0; padding: 14px 10px 0; break-inside: avoid; page-break-inside: avoid; }
+            .bon-card { box-shadow: none; border-radius: 0; border: 2px solid #111827; padding: 7mm 8mm; break-inside: avoid; page-break-inside: avoid; }
             .bon-logo img { height: 48px; }
             .bon-title { font-size: 24px; }
             .bon-amount .v { font-size: 22px; }
