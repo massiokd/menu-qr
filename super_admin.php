@@ -2,6 +2,7 @@
 session_name('FENNEC_ADMIN');
 session_start();
 require 'config/db.php';
+require_once 'config/invoice.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
     header('Location: login.php');
@@ -465,6 +466,37 @@ $payments = $pdo->query("
     LIMIT 20
 ")->fetchAll();
 $all_restos_for_select = $pdo->query("SELECT id, nom FROM restaurants ORDER BY nom ASC")->fetchAll();
+
+// --- FACTURES MANUELLES (super-admin) : paiements validés proposés + factures déjà émises ---
+$invoice_payments = $pdo->query("
+    SELECT p.id, p.plan, p.montant, p.payment_method, p.reference, p.created_at,
+           r.id AS resto_id, r.nom AS resto_nom, r.telephone AS resto_telephone,
+           r.billing_name, r.billing_address, r.billing_activity, r.billing_nif, r.billing_rc, r.billing_nis,
+           (SELECT u.email FROM users u WHERE u.restaurant_id = r.id AND u.role = 'gerant' ORDER BY u.id LIMIT 1) AS gerant_email,
+           b.period_start AS bon_start, b.period_end AS bon_end
+    FROM payments p
+    JOIN restaurants r ON p.restaurant_id = r.id
+    LEFT JOIN invoices b ON b.payment_id = p.id AND b.doc_type = 'bon'
+    WHERE p.statut = 'valide'
+    ORDER BY p.created_at DESC
+    LIMIT 300
+")->fetchAll();
+
+$factures_list = [];
+try {
+    $factures_list = $pdo->query("
+        SELECT i.*, r.nom AS resto_nom, p.reference AS pay_ref
+        FROM invoices i
+        LEFT JOIN restaurants r ON r.id = i.restaurant_id
+        LEFT JOIN payments p ON p.id = i.payment_id
+        WHERE i.doc_type = 'facture'
+        ORDER BY i.id DESC
+        LIMIT 100
+    ")->fetchAll();
+} catch (Throwable $e) {
+    error_log('Liste des factures super-admin indisponible : ' . $e->getMessage());
+}
+$sign_secret_inv = getenv('RECEIPT_SIGN_SECRET') ?: '';
 // --- LISTE DES APPORTEURS D'AFFAIRES ---
 $referrers_list = $pdo->query("SELECT id, name, default_commission FROM referrers ORDER BY name ASC")->fetchAll();
 
@@ -522,6 +554,7 @@ $suggestions = $stmtSugg->fetchAll();
             <a href="#" onclick="showTab('dashboard'); return false;" id="nav-dashboard" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-600 text-white transition-all"><i class="fa-solid fa-chart-pie w-5"></i> Tableau de Bord</a>
             <a href="#" onclick="showTab('restaurants'); return false;" id="nav-restaurants" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-store w-5"></i> Restaurants</a>
             <a href="#" onclick="showTab('payments'); return false;" id="nav-payments" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-money-bill-wave w-5"></i> Paiements</a>
+            <a href="#" onclick="showTab('factures'); return false;" id="nav-factures" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-file-invoice w-5"></i> Factures</a>
             <a href="#" onclick="showTab('refunds'); return false;" id="nav-refunds" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-rotate-left w-5"></i> Remboursements</a>
             <a href="#" onclick="showTab('suggestions'); return false;" id="nav-suggestions" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-lightbulb w-5"></i> Suggestions</a>
             <a href="#" onclick="showTab('settings'); return false;" id="nav-settings" class="nav-link flex items-center gap-3 px-4 py-3 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><i class="fa-solid fa-gear w-5"></i> Paramètres</a>
@@ -886,10 +919,17 @@ $suggestions = $stmtSugg->fetchAll();
                 <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
                 <input type="text" id="paymentSearchInput" oninput="filterPaymentsTable(this.value)" placeholder="Réf, restaurant, plan, montant..." class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm bg-white focus:border-orange-500 outline-none">
             </div>
-            <button type="button" onclick="openModal('manual-payment-modal')" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Ajouter (Cash)</button>
+            <button type="button" onclick="openModal('manual-payment-modal')" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Ajouter un paiement</button>
             <a href="actions/export_csv.php?type=payments" class="justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold shadow-sm flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-file-excel"></i> Exporter</a>
         </div>
     </div>
+
+    <?php if (isset($_GET['bon_sent'])): ?>
+        <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">Bon renvoyé par e-mail au gérant.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['bon_error'])): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Impossible de générer ou d'envoyer le bon pour ce paiement.</div>
+    <?php endif; ?>
 
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
         <div class="overflow-x-auto w-full rounded-2xl">
@@ -924,6 +964,10 @@ $suggestions = $stmtSugg->fetchAll();
                         <td class="p-4 whitespace-nowrap">
                             <?php if ($isChargily): ?>
                                 <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-xs font-bold">E-Paiement</span>
+                            <?php elseif (($p['payment_method'] ?? '') === 'cheque'): ?>
+                                <span class="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-xs font-bold">Chèque</span>
+                            <?php elseif (($p['payment_method'] ?? '') === 'especes'): ?>
+                                <span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded text-xs font-bold">Espèces</span>
                             <?php else: ?>
                                 <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs font-bold">Manuel</span>
                             <?php endif; ?>
@@ -954,10 +998,81 @@ $suggestions = $stmtSugg->fetchAll();
                                     <a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a>
                                     <button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button>
                                 <?php endif; ?>
+                            <?php elseif ($p['statut'] === 'valide'): ?>
+                                <a href="actions/generate_bon.php?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="bg-orange-100 text-orange-700 px-3 py-1 rounded text-xs font-bold hover:bg-orange-200" title="Voir / générer le bon de paiement"><i class="fa-solid fa-receipt"></i> Bon</a>
+                                <a href="actions/generate_bon.php?id=<?= (int)$p['id'] ?>&amp;send=1" class="bg-orange-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-orange-700 ml-1" title="Renvoyer le bon par e-mail au gérant" onclick="return confirm('Renvoyer le bon par e-mail au gérant ?')"><i class="fa-solid fa-envelope"></i></a>
                             <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB: INVOICES (création manuelle uniquement) -->
+<div id="tab-factures" class="p-4 md:p-8 hidden">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800">Factures</h2>
+            <p class="text-xs text-gray-500 mt-0.5">Factures créées manuellement. Aucune facture n'est plus générée automatiquement : les paiements validés reçoivent un bon (reçu).</p>
+        </div>
+        <button type="button" onclick="openModal('create-invoice-modal')" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Créer une facture</button>
+    </div>
+
+    <?php if (!empty($_GET['invoice_created'])): ?>
+        <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">Facture créée : <?= htmlspecialchars((string)$_GET['invoice_created'], ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+    <?php if (isset($_GET['invoice_mailed'])): ?>
+        <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">Facture envoyée par e-mail au gérant.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['invoice_error'])): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Échec de l'opération sur la facture. Vérifiez les informations saisies (montant, dates, restaurant) et réessayez.</div>
+    <?php endif; ?>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
+        <div class="overflow-x-auto w-full rounded-2xl">
+            <table class="w-full text-left border-collapse min-w-[900px]">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                        <th class="p-4 font-bold rounded-tl-2xl">N° Facture</th>
+                        <th class="p-4 font-bold">Date d'émission</th>
+                        <th class="p-4 font-bold">Restaurant</th>
+                        <th class="p-4 font-bold">Client</th>
+                        <th class="p-4 font-bold">Moyen</th>
+                        <th class="p-4 font-bold">Montant</th>
+                        <th class="p-4 font-bold text-right rounded-tr-2xl">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (empty($factures_list)): ?>
+                    <tr><td colspan="7" class="p-6 text-center text-sm text-gray-500">Aucune facture pour le moment. Cliquez sur « Créer une facture » pour en émettre une manuellement.</td></tr>
+                <?php endif; ?>
+                <?php foreach ($factures_list as $invRow):
+                    $invBuyer = json_decode((string)$invRow['buyer'], true) ?: [];
+                    $viewUrl = $sign_secret_inv !== '' ? invoice_receipt_url_for_invoice($invRow, $sign_secret_inv) : '';
+                ?>
+                    <tr class="border-b border-gray-50 hover:bg-gray-50">
+                        <td class="p-4 text-sm font-bold text-gray-800 whitespace-nowrap"><?= htmlspecialchars($invRow['number'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= !empty($invRow['issued_at']) ? date('d/m/Y', strtotime($invRow['issued_at'])) : '—' ?></td>
+                        <td class="p-4 text-sm text-gray-800"><?= htmlspecialchars($invRow['resto_nom'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
+                        <td class="p-4 text-sm text-gray-600"><?= htmlspecialchars($invBuyer['name'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
+                        <td class="p-4 text-sm text-gray-600 whitespace-nowrap"><?= htmlspecialchars($invRow['payment_label'] !== '' ? $invRow['payment_label'] : ($invRow['payment_method'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td class="p-4 text-sm font-bold text-gray-800 whitespace-nowrap"><?= number_format((float)$invRow['total_ttc'], 0, ',', ' ') ?> DZD</td>
+                        <td class="p-4 text-right whitespace-nowrap">
+                            <?php if ($viewUrl !== ''): ?>
+                                <a href="<?= htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="bg-gray-100 text-gray-700 px-3 py-1 rounded text-xs font-bold hover:bg-gray-200"><i class="fa-solid fa-eye"></i> Voir / Imprimer</a>
+                            <?php else: ?>
+                                <span class="text-xs text-gray-400 italic">Lien indisponible (config)</span>
+                            <?php endif; ?>
+                            <form action="actions/send_invoice_email.php" method="POST" class="inline" onsubmit="return confirm('Envoyer cette facture par e-mail au gérant ?')">
+                                <input type="hidden" name="invoice_id" value="<?= (int)$invRow['id'] ?>">
+                                <button type="submit" class="bg-orange-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-orange-700 ml-1"><i class="fa-solid fa-envelope"></i> Envoyer</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
@@ -1018,7 +1133,7 @@ $suggestions = $stmtSugg->fetchAll();
                 $refLabel  = !empty($ep['reference'])
                     ? $ep['reference']
                     : ('FNT-' . $datePart . '-' . str_pad((string)$ep['id'], 5, '0', STR_PAD_LEFT));
-                $modeTag   = (($ep['payment_method'] ?? '') === 'chargily') ? 'E-Paiement' : 'Manuel';
+                $modeTag   = (($ep['payment_method'] ?? '') === 'chargily') ? 'E-Paiement' : ((($ep['payment_method'] ?? '') === 'cheque') ? 'Chèque' : 'Manuel');
                 $extraId   = !empty($ep['chargily_checkout_id']) ? (' ' . $ep['chargily_checkout_id']) : '';
 
                 $optionText = $refLabel . ' (#' . (int)$ep['id'] . ' · ' . $modeTag . ') — ' . $ep['resto_nom'] . ' · ' . $planLabel . ' (' . number_format((float)$ep['montant'], 0, ',', ' ') . ' DZD, reste ' . number_format($reste, 0, ',', ' ') . ' DZD · ' . $dateLabel . ')';
@@ -1347,7 +1462,7 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
 
     <div id="manual-payment-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
-            <h2 class="text-xl font-bold text-gray-800 mb-4">Ajouter un paiement (Espèces)</h2>
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Ajouter un paiement</h2>
             <form action="actions/add_manual_payment.php" method="POST" class="flex flex-col gap-4">
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" required class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>"><?= htmlspecialchars($ar['nom']) ?></option><?php endforeach; ?></select></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Formule</label><select name="plan" id="manual-plan" onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5">
@@ -1356,8 +1471,89 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
                     <option value="yearly" data-price="<?= $price_yearly ?>">Annuel (<?= $price_yearly ?> DZD)</option>
                     <option value="lifetime" data-price="<?= $price_lifetime ?>">À vie (<?= $price_lifetime ?> DZD)</option>
                 </select></div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Moyen de paiement</label><select name="payment_method" required class="w-full border border-gray-300 rounded-lg p-2.5">
+                    <option value="especes" selected>Espèces</option>
+                    <option value="cheque">Chèque</option>
+                    <option value="ccp_baridimob">CCP / BaridiMob</option>
+                </select></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Montant (DZD)</label><input type="number" name="montant" id="manual-amount" value="<?= $price_monthly ?>" required class="w-full border border-gray-300 rounded-lg p-2.5"></div>
                 <div class="flex gap-2 mt-4"><button type="button" onclick="closeModal('manual-payment-modal')" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Annuler</button><button type="submit" class="flex-1 bg-green-600 text-white py-2.5 rounded-lg font-bold">Valider</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="create-invoice-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+            <h2 class="text-xl font-bold text-gray-800 mb-1">Créer une facture (manuelle)</h2>
+            <p class="text-xs text-gray-500 mb-4">Choisissez un paiement validé pour pré-remplir, ou remplissez tout à la main (facture libre, sans paiement). Les champs client vides reprennent les coordonnées enregistrées de l'établissement. Une fois émise, la facture est figée et numérotée définitivement.</p>
+            <form action="actions/create_invoice.php" method="POST" class="flex flex-col gap-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Paiement existant (optionnel)</label>
+                    <select name="payment_id" id="ci-payment" onchange="fillInvoiceFromPayment(this)" class="w-full border border-gray-300 rounded-lg p-2.5">
+                        <option value="0">— Facture libre (sans paiement dans le système) —</option>
+                        <?php foreach ($invoice_payments as $ip):
+                            $ipRef = !empty($ip['reference']) ? $ip['reference'] : ('FNT-' . (!empty($ip['created_at']) ? date('Ymd', strtotime($ip['created_at'])) : date('Ymd')) . '-' . str_pad((string)$ip['id'], 5, '0', STR_PAD_LEFT));
+                            $ipPlan = $plans_fr[$ip['plan']] ?? $ip['plan'];
+                        ?>
+                        <option value="<?= (int)$ip['id'] ?>"
+                            data-resto="<?= (int)$ip['resto_id'] ?>"
+                            data-plan="<?= htmlspecialchars((string)$ip['plan'], ENT_QUOTES, 'UTF-8') ?>"
+                            data-montant="<?= (float)$ip['montant'] ?>"
+                            data-method="<?= htmlspecialchars((string)($ip['payment_method'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-start="<?= !empty($ip['bon_start']) ? substr((string)$ip['bon_start'], 0, 10) : '' ?>"
+                            data-end="<?= !empty($ip['bon_end']) ? substr((string)$ip['bon_end'], 0, 10) : '' ?>"
+                            data-paid="<?= !empty($ip['created_at']) ? substr((string)$ip['created_at'], 0, 10) : '' ?>"
+                            data-bname="<?= htmlspecialchars((string)($ip['billing_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-baddress="<?= htmlspecialchars((string)($ip['billing_address'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-bactivity="<?= htmlspecialchars((string)($ip['billing_activity'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-bnif="<?= htmlspecialchars((string)($ip['billing_nif'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-brc="<?= htmlspecialchars((string)($ip['billing_rc'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-bnis="<?= htmlspecialchars((string)($ip['billing_nis'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-bemail="<?= htmlspecialchars((string)($ip['gerant_email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-bphone="<?= htmlspecialchars((string)($ip['resto_telephone'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars($ipRef, ENT_QUOTES, 'UTF-8') ?> (#<?= (int)$ip['id'] ?>) — <?= htmlspecialchars($ip['resto_nom'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($ipPlan, ENT_QUOTES, 'UTF-8') ?> · <?= number_format((float)$ip['montant'], 0, ',', ' ') ?> DZD
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant *</label><select name="resto_id" id="ci-resto" required class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Formule *</label><select name="plan" id="ci-plan" class="w-full border border-gray-300 rounded-lg p-2.5">
+                        <option value="monthly">Mensuel (1 mois)</option>
+                        <option value="3_months">Trimestrielle (3 mois)</option>
+                        <option value="yearly">Annuelle (12 mois)</option>
+                        <option value="lifetime">À vie</option>
+                    </select></div>
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Montant (DZD) *</label><input type="number" name="montant" id="ci-montant" step="0.01" min="1" required class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Période du</label><input type="date" name="period_start" id="ci-period-start" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Période au</label><input type="date" name="period_end" id="ci-period-end" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Date de paiement</label><input type="date" name="paid_date" id="ci-paid-date" value="<?= date('Y-m-d') ?>" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Moyen de paiement *</label><select name="payment_method" id="ci-method" required class="w-full border border-gray-300 rounded-lg p-2.5">
+                        <option value="ccp_baridimob" selected>CCP / BaridiMob</option>
+                        <option value="chargily">Carte CIB / Edahabia (Chargily)</option>
+                        <option value="cheque">Chèque</option>
+                        <option value="especes">Espèces</option>
+                    </select></div>
+                    <div><label class="block text-sm font-bold text-gray-700 mb-1">Désignation (optionnel)</label><input type="text" name="designation" maxlength="200" placeholder="Libellé auto si vide" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                </div>
+                <div class="border-t border-gray-100 pt-3">
+                    <h3 class="text-sm font-bold text-gray-800 mb-2">Informations du client <span class="font-normal text-gray-400">(données transmises par le gérant — vides = coordonnées enregistrées)</span></h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Raison sociale / Nom</label><input type="text" name="buyer_name" id="ci-buyer-name" maxlength="160" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Activité</label><input type="text" name="buyer_activity" id="ci-buyer-activity" maxlength="160" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div class="sm:col-span-2"><label class="block text-sm font-bold text-gray-700 mb-1">Adresse</label><input type="text" name="buyer_address" id="ci-buyer-address" maxlength="300" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">E-mail</label><input type="email" name="buyer_email" id="ci-buyer-email" maxlength="150" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">Téléphone</label><input type="text" name="buyer_phone" id="ci-buyer-phone" maxlength="30" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">NIF</label><input type="text" name="buyer_nif" id="ci-buyer-nif" maxlength="40" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">RC / Carte auto-entrepreneur</label><input type="text" name="buyer_rc" id="ci-buyer-rc" maxlength="60" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                        <div><label class="block text-sm font-bold text-gray-700 mb-1">NIS</label><input type="text" name="buyer_nis" id="ci-buyer-nis" maxlength="40" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                    </div>
+                </div>
+                <div class="flex gap-2 mt-2"><button type="button" onclick="closeModal('create-invoice-modal')" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Annuler</button><button type="submit" class="flex-1 bg-green-600 text-white py-2.5 rounded-lg font-bold hover:bg-green-700" onclick="return confirm('Émettre cette facture ? Elle sera figée et numérotée définitivement.')">Émettre la facture</button></div>
             </form>
         </div>
     </div>
@@ -1441,7 +1637,7 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
         }
 
 function showTab(tabName) {
-            ['dashboard', 'restaurants', 'payments', 'refunds', 'settings', 'suggestions'].forEach(tab => {
+            ['dashboard', 'restaurants', 'payments', 'factures', 'refunds', 'settings', 'suggestions'].forEach(tab => {
                 document.getElementById('tab-' + tab).classList.add('hidden');
                 document.getElementById('nav-' + tab).classList.remove('bg-orange-600', 'text-white');
                 document.getElementById('nav-' + tab).classList.add('text-gray-400');
@@ -1454,6 +1650,7 @@ function showTab(tabName) {
                 'dashboard': 'Tableau de Bord',
                 'restaurants': 'Gestion des Restaurants',
                 'payments': 'Historique des Paiements',
+                'factures': 'Factures',
                 'refunds': 'Remboursements',
                 'settings': 'Paramètres',
                 'suggestions': 'Boîte à Idées'
@@ -1577,7 +1774,9 @@ function showTab(tabName) {
             }
 
             const savedTab = sessionStorage.getItem('super_admin_active_tab');
-            <?php if (isset($_GET['search']) || isset($_GET['page'])): ?>
+            <?php if (isset($_GET['tab']) && in_array($_GET['tab'], ['dashboard', 'restaurants', 'payments', 'factures', 'refunds', 'settings', 'suggestions'], true)): ?>
+                showTab('<?= htmlspecialchars($_GET['tab'], ENT_QUOTES, 'UTF-8') ?>');
+            <?php elseif (isset($_GET['search']) || isset($_GET['page'])): ?>
                 showTab('restaurants');
             <?php else: ?>
                 if (savedTab && document.getElementById('tab-' + savedTab)) {
@@ -1640,6 +1839,33 @@ function openEditModal(resto) {
             const select = document.getElementById('manual-plan');
             const price = select.options[select.selectedIndex].getAttribute('data-price');
             document.getElementById('manual-amount').value = price;
+        }
+
+        function fillInvoiceFromPayment(select) {
+            const opt = select.options[select.selectedIndex];
+            if (!opt || !opt.value || opt.value === '0') return;
+            const d = opt.dataset;
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
+            setVal('ci-resto', d.resto || '');
+            setVal('ci-plan', d.plan || 'monthly');
+            setVal('ci-montant', d.montant || '');
+            setVal('ci-period-start', d.start || '');
+            setVal('ci-period-end', d.end || '');
+            setVal('ci-paid-date', d.paid || '');
+            setVal('ci-buyer-name', d.bname || '');
+            setVal('ci-buyer-address', d.baddress || '');
+            setVal('ci-buyer-activity', d.bactivity || '');
+            setVal('ci-buyer-nif', d.bnif || '');
+            setVal('ci-buyer-rc', d.brc || '');
+            setVal('ci-buyer-nis', d.bnis || '');
+            setVal('ci-buyer-email', d.bemail || '');
+            setVal('ci-buyer-phone', d.bphone || '');
+            if (d.method) {
+                const methodSelect = document.getElementById('ci-method');
+                if (methodSelect && Array.from(methodSelect.options).some(o => o.value === d.method)) {
+                    methodSelect.value = d.method;
+                }
+            }
         }
 
         function openAddDaysModal(id, name, currentExpiry) {

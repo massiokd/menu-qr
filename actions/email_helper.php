@@ -180,7 +180,8 @@ function sendExpiredEmail($toEmail, $restoName) {
     return sendEmailBrevo($apiKey, $toEmail, $title, $html);
 }
 
-// 5. Paiement validé + Reçu professionnel avec NIF
+// 5. Paiement validé + BON de paiement (reçu simple, sans moyen de paiement).
+//    Le paramètre $invoiceNumber reçoit désormais le numéro du bon (BON-AAAA-NNNN) quand il est émis.
 function sendPaymentConfirmedEmail(
     $toEmail,
     $restoName,
@@ -195,7 +196,6 @@ function sendPaymentConfirmedEmail(
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
-    $nif = "10515010079718301580";
     $dateStr = $paymentDate ?: date('d/m/Y');
     $refStr = $reference ? esc($reference) : 'N/A';
     $amountStr = ($amount !== null && $amount !== '')
@@ -205,12 +205,17 @@ function sendPaymentConfirmedEmail(
     $safeResto = esc($restoName);
     $safePlan  = esc($plan);
     $safeExp   = esc($expiryDate);
-    $invTitle  = $invoiceNumber ? ('FACTURE N° ' . esc($invoiceNumber)) : 'FACTURE';
+    $isBonLink = is_string($receiptUrl) && strpos($receiptUrl, 'type=bon') !== false;
+    if ($invoiceNumber) {
+        $invTitle = (strpos((string)$invoiceNumber, 'BON-') === 0 ? 'BON DE PAIEMENT N° ' : 'FACTURE N° ') . esc($invoiceNumber);
+    } else {
+        $invTitle = 'BON DE PAIEMENT';
+    }
 
     $receiptBox = "
         <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:18px; margin:20px 0; font-size:14px; color:#1c1917;'>
             <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>{$invTitle}</div>
-            <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech (OUAKED Massinissa, auto-entrepreneur) — NIF : <strong>{$nif}</strong></p>
+            <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech (OUAKED Massinissa, auto-entrepreneur)</p>
             <p style='margin:4px 0;'><strong>Client / Établissement :</strong> {$safeResto}</p>
             <p style='margin:4px 0;'><strong>Date du paiement :</strong> {$dateStr}</p>
             <p style='margin:4px 0;'><strong>Référence :</strong> {$refStr}</p>
@@ -225,6 +230,51 @@ function sendPaymentConfirmedEmail(
         <p>Nous avons le plaisir de vous informer que le paiement pour votre établissement <strong>{$safeResto}</strong> a bien été validé.</p>
         <p>Votre abonnement <strong>{$safePlan}</strong> est maintenant actif jusqu'au <strong>{$safeExp}</strong>.</p>
         {$receiptBox}
+        <p>Merci pour votre confiance.</p>
+    ";
+
+    if (!empty($receiptUrl)) {
+        $btnText = $isBonLink ? "Télécharger / Imprimer le bon" : "Télécharger / Imprimer la facture";
+        $btnLink = $receiptUrl;
+    } else {
+        $btnText = "Accéder à mon menu";
+        $btnLink = "https://menu.fennetech.com/admin/admin.php";
+    }
+
+    $html = getEmailTemplate($title, $content, $btnText, $btnLink);
+    return sendEmailBrevo($apiKey, $toEmail, $title, $html);
+}
+
+// 5bis. Facture créée manuellement par le super-admin, envoyée au gérant à sa demande uniquement.
+function sendInvoiceEmail($toEmail, $restoName, $invoiceNumber, $amount, $paymentDate, $receiptUrl) {
+    $apiKey = getenv('BREVO_API_KEY');
+    if (!$apiKey) return false;
+
+    $seller = [];
+    $sellerFile = __DIR__ . '/../config/seller.php';
+    if (is_file($sellerFile)) {
+        $loaded = require $sellerFile;
+        if (is_array($loaded)) $seller = $loaded;
+    }
+    $nif = (string)($seller['nif'] ?? '');
+
+    $safeResto = esc($restoName);
+    $safeNum   = esc($invoiceNumber);
+    $amountStr = number_format((float)$amount, 0, ',', ' ') . ' DZD';
+    $dateStr   = $paymentDate ?: date('d/m/Y');
+    $nifLine   = $nif !== '' ? (' — NIF : <strong>' . esc($nif) . '</strong>') : '';
+
+    $title = "Votre facture FenneTech N° " . (string)$invoiceNumber;
+    $content = "
+        <p>Bonjour,</p>
+        <p>Vous trouverez ci-dessous votre facture FenneTech pour votre établissement <strong>{$safeResto}</strong>.</p>
+        <div style='background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:18px; margin:20px 0; font-size:14px; color:#1c1917;'>
+            <div style='font-weight:bold; font-size:15px; margin-bottom:10px; color:#c2410c;'>FACTURE N° {$safeNum}</div>
+            <p style='margin:4px 0;'><strong>Émetteur :</strong> FenneTech (OUAKED Massinissa, auto-entrepreneur){$nifLine}</p>
+            <p style='margin:4px 0;'><strong>Client / Établissement :</strong> {$safeResto}</p>
+            <p style='margin:4px 0;'><strong>Date du paiement :</strong> {$dateStr}</p>
+            <p style='margin:8px 0 0 0; font-size:15px;'><strong>Montant :</strong> {$amountStr}</p>
+        </div>
         <p>Merci pour votre confiance.</p>
     ";
 

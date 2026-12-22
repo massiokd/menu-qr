@@ -79,27 +79,78 @@ if (!function_exists('fr_amount_in_words')) {
 // ---------------------------------------------------------------
 if (!function_exists('invoice_plan_label')) {
     function invoice_plan_label($plan) {
-        $labels = ['monthly' => 'Mensuelle (1 mois)', '3_months' => 'Trimestrielle (3 mois)', 'yearly' => 'Annuelle (12 mois)'];
+        $labels = ['monthly' => 'Mensuelle (1 mois)', '3_months' => 'Trimestrielle (3 mois)', 'yearly' => 'Annuelle (12 mois)', 'lifetime' => 'À vie'];
         return $labels[$plan] ?? (string)$plan;
     }
 }
 if (!function_exists('invoice_payment_label')) {
     function invoice_payment_label($method) {
         if ($method === 'chargily') return 'Carte CIB / Edahabia (paiement en ligne Chargily Pay)';
+        if ($method === 'cheque') return 'Chèque';
+        if ($method === 'especes') return 'Espèces';
         return 'Virement CCP / BaridiMob';
     }
 }
 
 // ---------------------------------------------------------------
-// Émission d'une facture (à appeler DANS la transaction qui valide le paiement)
-// Renvoie le numéro de la facture. Idempotent : si elle existe déjà, renvoie son numéro.
+// Liens signés (receipt.php) : nouvelle signature liée au type de document.
+// Les anciens liens « facture » (signature sur le seul payment_id) restent acceptés côté receipt.php.
+// ---------------------------------------------------------------
+if (!function_exists('invoice_link_sig')) {
+    function invoice_link_sig($doc_type, $payment_id, $secret) {
+        return hash_hmac('sha256', (string)$doc_type . ':' . (int)$payment_id, (string)$secret);
+    }
+}
+if (!function_exists('invoice_receipt_url')) {
+    // URL absolue d'accès à un document rattaché à un paiement (bon ou facture liée).
+    function invoice_receipt_url($doc_type, $payment_id, $secret) {
+        $doc_type = in_array($doc_type, ['facture', 'bon'], true) ? $doc_type : 'facture';
+        return 'https://menu.fennetech.com/receipt.php?id=' . (int)$payment_id
+            . '&type=' . $doc_type
+            . '&sig=' . invoice_link_sig($doc_type, $payment_id, $secret);
+    }
+}
+if (!function_exists('invoice_receipt_url_for_invoice')) {
+    // URL d'accès à une ligne invoices : par paiement si elle est rattachée, sinon par id de facture (facture libre).
+    function invoice_receipt_url_for_invoice($inv, $secret) {
+        if (!empty($inv['payment_id'])) {
+            return invoice_receipt_url((string)$inv['doc_type'], (int)$inv['payment_id'], $secret);
+        }
+        $sig = hash_hmac('sha256', 'invoice:' . (int)$inv['id'], (string)$secret);
+        return 'https://menu.fennetech.com/receipt.php?facture_id=' . (int)$inv['id']
+            . '&type=' . (string)$inv['doc_type']
+            . '&sig=' . $sig;
+    }
+}
+if (!function_exists('invoice_find_by_payment')) {
+    function invoice_find_by_payment($pdo, $payment_id, $doc_type) {
+        $stmt = $pdo->prepare("SELECT * FROM invoices WHERE payment_id = ? AND doc_type = ?");
+        $stmt->execute([(int)$payment_id, (string)$doc_type]);
+        $row = $stmt->fetch();
+        return $row !== false ? $row : null;
+    }
+}
+
+// ---------------------------------------------------------------
+// Émission d'un document (facture par défaut, ou bon / reçu de paiement).
+// À appeler DANS la transaction qui valide le paiement (flux automatique : bon uniquement),
+// ou directement par le super-admin (création manuelle de facture).
+// Renvoie le numéro du document. Idempotent par (payment_id, doc_type) : si le document
+// existe déjà pour ce paiement, renvoie son numéro. payment_id null = document libre (jamais idempotent).
+// $opts : 'buyer' => surcharges acheteur [name,address,activity,nif,rc,nis,email,phone,shop],
+//         'paid_at' => date/heure de règlement, 'simple_lines' => ligne unique au montant,
+//         'designation' => libellé de la ligne principale.
 // ---------------------------------------------------------------
 if (!function_exists('invoice_issue')) {
-    function invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $period_end, $montant, $method = '') {
-        $stmt = $pdo->prepare("SELECT number FROM invoices WHERE payment_id = ? AND doc_type = 'facture'");
-        $stmt->execute([(int)$payment_id]);
-        $existing = $stmt->fetchColumn();
-        if ($existing) return $existing;
+    function invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $period_end, $montant, $method = '', $doc_type = 'facture', $opts = []) {
+        $doc_type = in_array($doc_type, ['facture', 'bon', 'avoir'], true) ? $doc_type : 'facture';
+        $payment_id = ($payment_id === null || $payment_id === '') ? null : (int)$payment_id;
+        if ($payment_id !== null) {
+            $stmt = $pdo->prepare("SELECT number FROM invoices WHERE payment_id = ? AND doc_type = ?");
+            $stmt->execute([$payment_id, $doc_type]);
+            $existing = $stmt->fetchColumn();
+            if ($existing) return $existing;
+        }
 
         $seller = require __DIR__ . '/seller.php';
 
@@ -122,6 +173,14 @@ if (!function_exists('invoice_issue')) {
             'rc'       => (string)($r['billing_rc'] ?? ''),
             'nis'      => (string)($r['billing_nis'] ?? ''),
         ];
+        // Surcharges éventuelles (facture manuelle créée par le super-admin avec les informations du gérant)
+        if (!empty($opts['buyer']) && is_array($opts['buyer'])) {
+            foreach ($opts['buyer'] as $bk => $bv) {
+                if (is_string($bv) && trim($bv) !== '' && array_key_exists($bk, $buyer)) {
+                    $buyer[$bk] = trim($bv);
+                }
+            }
+        }
 
         // Prix catalogue (pour afficher une éventuelle remise « premiers clients »)
         $stmt = $pdo->query("SELECT key, value FROM app_settings WHERE key IN ('price_monthly', 'price_3_months', 'price_yearly')");
@@ -131,42 +190,62 @@ if (!function_exists('invoice_issue')) {
         $list_price = (float)($settings[$price_keys[$plan] ?? ''] ?? 0);
 
         $montant = round((float)$montant, 2);
-        if ($list_price < $montant) $list_price = $montant; // jamais de remise négative
+        if (empty($opts['simple_lines'])) {
+            if ($list_price < $montant) $list_price = $montant; // jamais de remise négative
+        }
         $discount = round($list_price - $montant, 2);
 
         $period_txt = '';
         if (!empty($period_start) && !empty($period_end)) {
             $period_txt = 'du ' . date('d/m/Y', strtotime($period_start)) . ' au ' . date('d/m/Y', strtotime($period_end));
         }
-        $lines = [[
-            'designation' => 'Abonnement FenneTech — Menu digital avec QR code — Formule ' . invoice_plan_label($plan),
-            'detail'      => $period_txt,
-            'qty'         => 1,
-            'unit_price'  => $list_price,
-            'amount'      => $list_price,
-        ]];
-        if ($discount > 0) {
-            $lines[] = ['designation' => 'Remise offre de lancement (premiers clients)', 'detail' => '', 'qty' => 1, 'unit_price' => -$discount, 'amount' => -$discount];
+        $main_label = !empty($opts['designation']) && is_string($opts['designation'])
+            ? trim($opts['designation'])
+            : (($doc_type === 'bon' ? 'Reçu de paiement' : 'Abonnement FenneTech') . ' — Menu digital avec QR code — Formule ' . invoice_plan_label($plan));
+        if (!empty($opts['simple_lines'])) {
+            // Bon (reçu simple) et factures manuelles : une seule ligne au montant réellement payé
+            $lines = [[
+                'designation' => $main_label,
+                'detail'      => $period_txt,
+                'qty'         => 1,
+                'unit_price'  => $montant,
+                'amount'      => $montant,
+            ]];
+        } else {
+            $lines = [[
+                'designation' => $main_label,
+                'detail'      => $period_txt,
+                'qty'         => 1,
+                'unit_price'  => $list_price,
+                'amount'      => $list_price,
+            ]];
+            if ($discount > 0) {
+                $lines[] = ['designation' => 'Remise offre de lancement (premiers clients)', 'detail' => '', 'qty' => 1, 'unit_price' => -$discount, 'amount' => -$discount];
+            }
         }
 
         // Numéro continu sans trou : le compteur est verrouillé par cette transaction
+        $prefixes = ['facture' => 'FAC', 'bon' => 'BON', 'avoir' => 'AVOIR'];
         $year = (int)date('Y');
-        $stmt = $pdo->prepare("INSERT INTO invoice_counters (year, doc_type, last_seq) VALUES (?, 'facture', 1)
+        $stmt = $pdo->prepare("INSERT INTO invoice_counters (year, doc_type, last_seq) VALUES (?, ?, 1)
                                ON CONFLICT (year, doc_type) DO UPDATE SET last_seq = invoice_counters.last_seq + 1
                                RETURNING last_seq");
-        $stmt->execute([$year]);
+        $stmt->execute([$year, $doc_type]);
         $seq = (int)$stmt->fetchColumn();
-        $number = sprintf('FAC-%d-%04d', $year, $seq);
+        $number = sprintf('%s-%d-%04d', $prefixes[$doc_type], $year, $seq);
 
         $now = date('Y-m-d H:i:s');
+        $paid_at = !empty($opts['paid_at']) ? $opts['paid_at'] : $now;
+        // Le bon ne doit JAMAIS indiquer le moyen de paiement : on ne stocke même pas son libellé.
+        $payment_label = ($doc_type === 'bon') ? '' : invoice_payment_label($method);
         $stmt = $pdo->prepare("INSERT INTO invoices
             (doc_type, year, seq, number, restaurant_id, payment_id, issued_at, period_start, period_end,
              payment_method, payment_label, paid_at, seller, buyer, lines, total_ttc, total_letters, vat_mention)
-            VALUES ('facture', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?)");
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?)");
         $stmt->execute([
-            $year, $seq, $number, (int)$resto_id, (int)$payment_id, $now,
+            $doc_type, $year, $seq, $number, (int)$resto_id, $payment_id, $now,
             !empty($period_start) ? $period_start : null, !empty($period_end) ? $period_end : null,
-            (string)$method, invoice_payment_label($method), $now,
+            (string)$method, $payment_label, $paid_at,
             json_encode($seller, JSON_UNESCAPED_UNICODE), json_encode($buyer, JSON_UNESCAPED_UNICODE), json_encode($lines, JSON_UNESCAPED_UNICODE),
             $montant, fr_amount_in_words($montant), (string)($seller['vat_mention'] ?? 'TVA non applicable'),
         ]);
@@ -175,14 +254,15 @@ if (!function_exists('invoice_issue')) {
 }
 
 // ---------------------------------------------------------------
-// Lecture d'une facture (avec rattrapage si elle n'a pas pu être émise au moment du paiement)
+// Lecture d'un document (facture ou bon) par paiement, avec rattrapage si le document
+// n'a pas pu être émis au moment du paiement. Le rattrapage « facture » ne sert plus
+// qu'aux anciens liens e-mail ; les nouveaux paiements reçoivent un bon automatiquement.
 // ---------------------------------------------------------------
 if (!function_exists('invoice_get_or_issue')) {
-    function invoice_get_or_issue($pdo, $payment_id) {
-        $find = function () use ($pdo, $payment_id) {
-            $stmt = $pdo->prepare("SELECT * FROM invoices WHERE payment_id = ? AND doc_type = 'facture'");
-            $stmt->execute([(int)$payment_id]);
-            return $stmt->fetch();
+    function invoice_get_or_issue($pdo, $payment_id, $doc_type = 'facture') {
+        $doc_type = in_array($doc_type, ['facture', 'bon', 'avoir'], true) ? $doc_type : 'facture';
+        $find = function () use ($pdo, $payment_id, $doc_type) {
+            return invoice_find_by_payment($pdo, (int)$payment_id, $doc_type);
         };
         $inv = $find();
         if ($inv) return $inv;
@@ -203,12 +283,17 @@ if (!function_exists('invoice_get_or_issue')) {
             $start = $d->format('Y-m-d 00:00:00');
         }
         try {
-            $pdo->beginTransaction();
-            invoice_issue($pdo, $p['id'], $p['restaurant_id'], $p['plan'], $start, $end, $p['montant'], $p['payment_method'] ?? '');
-            $pdo->commit();
+            $own_tx = !$pdo->inTransaction();
+            if ($own_tx) $pdo->beginTransaction();
+            // Si le paiement a déjà un bon, sa période stockée fait foi pour une facture manuelle ultérieure via le formulaire ; ici on réutilise la reconstruction historique.
+            invoice_issue($pdo, $p['id'], $p['restaurant_id'], $p['plan'], $start, $end, $p['montant'], $p['payment_method'] ?? '', $doc_type, ['simple_lines' => ($doc_type === 'bon')]);
+            if ($own_tx) $pdo->commit();
         } catch (Throwable $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            error_log('Facture (rattrapage) non émise : ' . $e->getMessage());
+            // Transaction de l'appelant : à lui de gérer le rollback (SAVEPOINT côté appelant).
+            if (!empty($own_tx) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Document (rattrapage, ' . $doc_type . ') non émis : ' . $e->getMessage());
         }
         return $find();
     }

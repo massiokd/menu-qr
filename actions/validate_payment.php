@@ -80,15 +80,16 @@ if ($payment) {
     $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
     $stmtPay->execute([$cleanRef, $note_admin, $payment_id]);
 
-        // Facture : émise dans la même transaction, mais sans jamais empêcher l'activation de l'abonnement
-            $invoice_number = null;
+        // Bon de paiement (reçu simple, sans moyen de paiement) : émis dans la même transaction,
+        // mais sans jamais empêcher l'activation de l'abonnement. La facture, elle, est créée manuellement par le super-admin.
+            $bon_number = null;
             try {
                 $pdo->exec('SAVEPOINT invoice_sp');
-                $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'ccp_baridimob');
+                $bon_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'ccp_baridimob', 'bon', ['simple_lines' => true]);
                 $pdo->exec('RELEASE SAVEPOINT invoice_sp');
             } catch (Throwable $e) {
                 $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
-                error_log('Facture non émise (paiement #' . $payment_id . ') : ' . $e->getMessage());
+                error_log('Bon non émis (paiement #' . $payment_id . ') : ' . $e->getMessage());
             }
     $pdo->commit();
 
@@ -106,8 +107,7 @@ if (!$secretSign) {
     http_response_code(500);
     exit('Erreur de configuration de sécurité.');
 }
-        $sig = hash_hmac('sha256', (string)$payment_id, $secretSign);
-        $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $payment_id . "&sig=" . $sig;
+        $receiptUrl = invoice_receipt_url('bon', $payment_id, $secretSign);
 
         sendPaymentConfirmedEmail(
             $info['email'],
@@ -118,7 +118,7 @@ if (!$secretSign) {
             $cleanRef,
             date('d/m/Y'),
             $receiptUrl,
-            $invoice_number
+            $bon_number
         );
     }
 }

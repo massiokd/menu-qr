@@ -16,4 +16,5 @@ return [
     'nis'         => '',                      // laisser vide si vous n'en avez pas : la ligne n'est pas affichée
     'ai'          => '',                      // article d'imposition (idem)
     'vat_mention' => 'TVA non applicable',
+    'stamp_image' => '',                      // cachet/image à apposer sur les bons : chemin web, vide = zone « Cachet » vierge réservée
 ];

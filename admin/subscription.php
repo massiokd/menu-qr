@@ -2,6 +2,7 @@
 session_name('FENNEC_GERANT');
 session_start();
 require '../config/db.php';
+require_once __DIR__ . '/../config/invoice.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
     header('Location: ../login.php');
@@ -434,24 +435,24 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
             </div>
 
         <?php
-            // --- Coordonnées de facturation + liste des factures ---
+            // --- Liste des bons (reçus de paiement) : les factures sont créées manuellement par FenneTech sur demande ---
             $my_invoices = [];
             try {
-                $stmtInv = $pdo->prepare("SELECT number, issued_at, total_ttc, payment_id FROM invoices WHERE restaurant_id = ? AND doc_type = 'facture' ORDER BY id DESC LIMIT 12");
+                $stmtInv = $pdo->prepare("SELECT number, issued_at, total_ttc, payment_id FROM invoices WHERE restaurant_id = ? AND doc_type = 'bon' ORDER BY id DESC LIMIT 12");
                 $stmtInv->execute([(int)$resto_id]);
                 $my_invoices = $stmtInv->fetchAll();
             } catch (Throwable $e) {
-                error_log('Liste des factures indisponible : ' . $e->getMessage()); // table pas encore créée : la page reste utilisable
+                error_log('Liste des bons indisponible : ' . $e->getMessage()); // table pas encore créée : la page reste utilisable
             }
             $sign_secret = getenv('RECEIPT_SIGN_SECRET');
         ?>
         <div class="app-card" style="margin-top: 1.25rem;">
             <div class="app-card-header">
-                <h2>Mes factures</h2>
-                <p>Vos factures d'abonnement, à télécharger ou imprimer à tout moment.</p>
+                <h2>Mes bons / reçus</h2>
+                <p>Vos bons de paiement d'abonnement, à télécharger ou imprimer à tout moment. Votre facture vous est transmise par FenneTech sur demande.</p>
             </div>
             <?php if (empty($my_invoices)): ?>
-                <p style="color: var(--text-gray); font-size: 0.9rem; margin: 0;">Aucune facture pour le moment. Elle apparaît ici dès qu'un paiement est validé.</p>
+                <p style="color: var(--text-gray); font-size: 0.9rem; margin: 0;">Aucun bon pour le moment. Il apparaît ici dès qu'un paiement est validé.</p>
             <?php else: ?>
                 <div style="display: flex; flex-direction: column; gap: 0.5rem;">
                     <?php foreach ($my_invoices as $mi): ?>
@@ -461,7 +462,7 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
                                 <span style="color: var(--text-gray); font-size: 0.82rem;"><?= date('d/m/Y', strtotime($mi['issued_at'])) ?> — <?= number_format((float)$mi['total_ttc'], 0, ',', ' ') ?> DZD</span>
                             </div>
                             <?php if ($sign_secret): ?>
-                                <a href="../receipt.php?id=<?= (int)$mi['payment_id'] ?>&sig=<?= hash_hmac('sha256', (string)$mi['payment_id'], $sign_secret) ?>" target="_blank" rel="noopener" style="white-space: nowrap; font-weight: 700; color: var(--brand-color); text-decoration: none;">Ouvrir <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                                <a href="<?= htmlspecialchars(invoice_receipt_url('bon', (int)$mi['payment_id'], $sign_secret), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" style="white-space: nowrap; font-weight: 700; color: var(--brand-color); text-decoration: none;">Ouvrir <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
@@ -469,42 +470,6 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
             <?php endif; ?>
         </div>
 
-        <div class="app-card" style="margin-top: 1.25rem;">
-            <div class="app-card-header">
-                <h2>Coordonnées de facturation</h2>
-                <p>Ces informations (toutes facultatives) figureront sur vos <strong>prochaines</strong> factures. Une facture déjà émise ne peut plus être modifiée.</p>
-            </div>
-            <?php if (($_GET['billing'] ?? '') === 'saved'): ?>
-                <div class="feedback-banner feedback-success" style="margin-bottom: 0.9rem;">Coordonnées enregistrées.</div>
-            <?php endif; ?>
-            <form action="../actions/update_billing.php" method="POST" style="display: flex; flex-direction: column; gap: 0.8rem;">
-                <div>
-                    <label class="field-label">Raison sociale ou nom complet</label>
-                    <input type="text" name="billing_name" class="form-control" maxlength="160" value="<?= htmlspecialchars($resto['billing_name'] ?? '') ?>" placeholder="Ex : SARL Le Comptoir ou nom du propriétaire">
-                </div>
-                <div>
-                    <label class="field-label">Adresse</label>
-                    <input type="text" name="billing_address" class="form-control" maxlength="300" value="<?= htmlspecialchars($resto['billing_address'] ?? ($resto['adresse'] ?? '')) ?>" placeholder="Adresse complète de l'établissement">
-                </div>
-                <div>
-                    <label class="field-label">Activité</label>
-                    <input type="text" name="billing_activity" class="form-control" maxlength="160" value="<?= htmlspecialchars($resto['billing_activity'] ?? '') ?>" placeholder="Ex : Restauration, café, fast-food">
-                </div>
-                <div>
-                    <label class="field-label">NIF</label>
-                    <input type="text" name="billing_nif" class="form-control" maxlength="40" value="<?= htmlspecialchars($resto['billing_nif'] ?? '') ?>">
-                </div>
-                <div>
-                    <label class="field-label">Registre du commerce ou n° de carte auto-entrepreneur</label>
-                    <input type="text" name="billing_rc" class="form-control" maxlength="60" value="<?= htmlspecialchars($resto['billing_rc'] ?? '') ?>">
-                </div>
-                <div>
-                    <label class="field-label">NIS</label>
-                    <input type="text" name="billing_nis" class="form-control" maxlength="40" value="<?= htmlspecialchars($resto['billing_nis'] ?? '') ?>">
-                </div>
-                <button type="submit" style="background: var(--brand-color); color: #fff; border: none; border-radius: 0.8rem; padding: 0.85rem 1.2rem; font-weight: 800; cursor: pointer;">Enregistrer mes coordonnées</button>
-            </form>
-        </div>
         <?php endif; ?>
     </main>
 

@@ -1,27 +1,60 @@
 <?php
-// receipt.php — affiche la FACTURE d'un paiement validé (adresse conservée : les anciens liens e-mail continuent de marcher).
+// receipt.php — affiche un BON (reçu de paiement) ou une FACTURE d'un paiement validé.
+// Adresse conservée : les anciens liens e-mail facture continuent de marcher (signature historique acceptée).
 require 'config/db.php';
 require_once 'config/invoice.php';
 
-$id  = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$type = (string)($_GET['type'] ?? 'facture');
+if (!in_array($type, ['facture', 'bon'], true)) $type = 'facture';
+$id         = isset($_GET['id']) ? (int)$_GET['id'] : 0;                    // mode paiement
+$facture_id = isset($_GET['facture_id']) ? (int)$_GET['facture_id'] : 0;    // mode facture libre (sans paiement)
 $sig = (string)($_GET['sig'] ?? '');
 $secretSign = getenv('RECEIPT_SIGN_SECRET');
 if (!$secretSign) {
     http_response_code(500);
     exit('Configuration de sécurité manquante.');
 }
-$expectedSig = hash_hmac('sha256', (string)$id, $secretSign);
-if ($id <= 0 || !hash_equals($expectedSig, $sig)) {
-    http_response_code(403);
-    exit('Accès à la facture refusé.');
-}
 
 $pdo = getDB();
-$inv = invoice_get_or_issue($pdo, $id);
+$inv = null;
+$legacySig = false;
+if ($facture_id > 0) {
+    // Facture libre : signature sur l'id de la facture, document lu tel quel (jamais d'émission automatique).
+    $expectedSig = hash_hmac('sha256', 'invoice:' . $facture_id, $secretSign);
+    if ($type !== 'facture' || !hash_equals($expectedSig, $sig)) {
+        http_response_code(403);
+        exit('Accès à la facture refusé.');
+    }
+    $stmt = $pdo->prepare("SELECT * FROM invoices WHERE id = ? AND doc_type = 'facture'");
+    $stmt->execute([$facture_id]);
+    $inv = $stmt->fetch() ?: null;
+} else {
+    $expectedSigNew = invoice_link_sig($type, $id, $secretSign);
+    $expectedSigLegacy = hash_hmac('sha256', (string)$id, $secretSign); // anciens liens facture
+    if ($id <= 0 || (!hash_equals($expectedSigNew, $sig) && !hash_equals($expectedSigLegacy, $sig))) {
+        http_response_code(403);
+        exit('Accès au document refusé.');
+    }
+    // La signature historique ne couvrait que les factures : ne pas l'accepter pour un bon.
+    if ($type === 'bon' && hash_equals($expectedSigLegacy, $sig) && !hash_equals($expectedSigNew, $sig)) {
+        http_response_code(403);
+        exit('Accès au document refusé.');
+    }
+    $legacySig = ($type === 'facture' && hash_equals($expectedSigLegacy, $sig) && !hash_equals($expectedSigNew, $sig));
+    $inv = invoice_find_by_payment($pdo, $id, $type);
+    if (!$inv && $type === 'bon') {
+        // Bon rattrapé à la demande (génération manuelle super-admin ou ancien paiement sans bon).
+        $inv = invoice_get_or_issue($pdo, $id, 'bon') ?: null;
+    } elseif (!$inv && $legacySig) {
+        // Anciens liens e-mail : rattrapage facture historique conservé pour ne rien casser.
+        $inv = invoice_get_or_issue($pdo, $id, 'facture') ?: null;
+    }
+}
 if (!$inv) {
     http_response_code(404);
-    exit('Facture introuvable ou paiement non validé.');
+    exit($type === 'bon' ? 'Bon introuvable ou paiement non validé.' : 'Facture introuvable ou pas encore émise.');
 }
+$isBon = ((string)$inv['doc_type'] === 'bon');
 
 $seller = json_decode($inv['seller'], true) ?: [];
 $buyer  = json_decode($inv['buyer'], true) ?: [];
@@ -40,7 +73,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>Facture <?= $h($inv['number']) ?> — FenneTech</title>
+    <title><?= $isBon ? 'Reçu' : 'Facture' ?> <?= $h($inv['number']) ?> — FenneTech</title>
     <link rel="icon" type="image/x-icon" href="/admin/icons/1favicon.ico?v=2">
     <link rel="icon" type="image/png" sizes="32x32" href="/admin/icons/1favicon-32x32.png?v=2">
     <style>
@@ -85,6 +118,8 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .label { color: #1f2937; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; }
         .sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; }
         .sign img { height: 78px; width: auto; display: block; margin: 2px auto; }
+        .stamp-zone { width: 190px; height: 110px; border: 2px dashed #c4cad4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #9aa3b2; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin: 2px auto; overflow: hidden; background: #fff; }
+        .stamp-zone img { max-height: 104px; max-width: 184px; width: auto; height: auto; }
         .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #1f2937; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
@@ -131,10 +166,10 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
                 <div class="brand-name"><?= $h($seller['trade_name'] ?? 'FenneTech') ?></div>
             </div>
             <div class="doc-title">
-                <h1>FACTURE</h1>
+                <h1><?= $isBon ? 'REÇU' : 'FACTURE' ?></h1>
                 <div class="num">N° <?= $h($inv['number']) ?></div>
-                <div class="date">Émise le <?= $h($dateIssue) ?></div>
-                <span class="badge-paid">PAYÉE</span>
+                <div class="date">Émis<?= $isBon ? '' : 'e' ?> le <?= $h($dateIssue) ?></div>
+                <?php if (!$isBon): ?><span class="badge-paid">PAYÉE</span><?php endif; ?>
             </div>
         </div>
 
@@ -142,7 +177,8 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             <div class="box">
                 <h3>Émetteur</h3>
                 <p class="name"><?= $h($seller['name'] ?? '') ?></p>
-                <p class="muted"><?= $h($seller['trade_name'] ?? '') ?> — <?= $h($seller['status'] ?? '') ?></p>
+                <p class="muted"><?= $h($seller['trade_name'] ?? '') ?><?= $isBon ? '' : ' — ' . $h($seller['status'] ?? '') ?></p>
+                <?php if (!$isBon): ?>
                 <p><?= $h($seller['activity'] ?? '') ?></p>
                 <p class="muted"><?= $h($seller['address'] ?? '') ?></p>
                 <p class="muted"><?= $h($seller['phone'] ?? '') ?> · <?= $h($seller['email'] ?? '') ?></p>
@@ -152,9 +188,12 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
                     <?php if (!empty($seller['nis'])): ?><div class="kv"><span>NIS</span><span><?= $h($seller['nis']) ?></span></div><?php endif; ?>
                     <?php if (!empty($seller['ai'])): ?><div class="kv"><span>Article d'imposition</span><span><?= $h($seller['ai']) ?></span></div><?php endif; ?>
                 </div>
+                <?php else: ?>
+                <p class="muted"><?= $h($seller['city'] ?? '') ?></p>
+                <?php endif; ?>
             </div>
             <div class="box">
-                <h3>Facturé à</h3>
+                <h3><?= $isBon ? 'Reçu pour' : 'Facturé à' ?></h3>
                 <p class="name"><?= $h($buyer['name'] ?? '') ?></p>
                 <?php if (!empty($buyer['shop']) && ($buyer['shop'] !== ($buyer['name'] ?? ''))): ?><p class="muted">Établissement : <?= $h($buyer['shop']) ?></p><?php endif; ?>
                 <?php if (!empty($buyer['activity'])): ?><p><?= $h($buyer['activity']) ?></p><?php endif; ?>
@@ -187,6 +226,17 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             </tbody>
         </table>
 
+        <?php if ($isBon): ?>
+        <table class="totals">
+            <tr class="grand"><td>Montant reçu</td><td><?= $h($money($inv['total_ttc'])) ?></td></tr>
+        </table>
+
+        <div class="words">Reçu la somme de : <strong><?= $h($inv['total_letters']) ?></strong>.</div>
+
+        <div class="pay">
+            <div><div class="label">Date du paiement</div><strong><?= $h($datePaid) ?></strong> <span class="muted">— reçu acquitté</span></div>
+        </div>
+        <?php else: ?>
         <table class="totals">
             <tr><td>Total hors taxes</td><td><?= $h($money($inv['total_ttc'])) ?></td></tr>
             <tr><td>TVA</td><td><?= $h($vatShort) ?></td></tr>
@@ -199,22 +249,43 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
             <div><div class="label">Mode de règlement</div><strong><?= $h($inv['payment_label']) ?></strong></div>
             <div><div class="label">Date de règlement</div><strong><?= $h($datePaid) ?></strong> <span class="muted">— facture acquittée</span></div>
         </div>
+        <?php endif; ?>
 
         <div class="sign">
             <div>Fait à <?= $h($seller['city'] ?? '') ?>, le <?= $h($dateIssue) ?></div>
+            <?php if ($isBon): ?>
+            <div style="text-align:center;">
+                <div class="label">Cachet</div>
+                <div class="stamp-zone">
+                    <?php if (!empty($seller['stamp_image'])): ?>
+                    <img src="<?= $h($seller['stamp_image']) ?>" alt="Cachet FenneTech" onerror="this.style.display='none'">
+                    <?php else: ?>
+                    Cachet
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php else: ?>
             <div style="text-align:center;">
                 <div class="label">Le vendeur</div>
                 <img src="/assets/images/signature-print.png" alt="Signature" onerror="this.style.display='none'">
                 <div><strong><?= $h($seller['name'] ?? '') ?></strong></div>
             </div>
+            <?php endif; ?>
         </div>
 
+        <?php if ($isBon): ?>
+        <div class="legal">
+            <?= $h($seller['trade_name'] ?? 'FenneTech') ?> · Reçu de paiement — document simple de confirmation.
+            <br>Une facture peut vous être transmise séparément par FenneTech sur demande. Document émis par le logiciel FenneTech, non modifiable.
+        </div>
+        <?php else: ?>
         <div class="legal">
             <?= $h($inv['vat_mention']) ?> · <?= $h($seller['name'] ?? '') ?> — <?= $h($seller['status'] ?? '') ?>
             <?php if (!empty($seller['ae_number'])): ?> · Immatriculation <?= $h($seller['ae_number']) ?><?php endif; ?>
             <?php if (!empty($seller['nif'])): ?> · NIF <?= $h($seller['nif']) ?><?php endif; ?>
             <br>Document émis par le logiciel FenneTech. Une facture émise ne peut pas être modifiée : toute correction fait l'objet d'un avoir.
         </div>
+        <?php endif; ?>
     </div>
 </div>
 <div class="actions"><button class="btn" onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>

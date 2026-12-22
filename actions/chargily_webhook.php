@@ -187,10 +187,21 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                     : ('FNT-' . $datePart . '-' . str_pad((string)$payment_id, 5, '0', STR_PAD_LEFT));
 
                 if ($current_plan === 'lifetime') {
-                    // Compte déjà à vie (achat redondant ou promotion entre-temps) : ne jamais dégrader la formule
+                    // Compte déjà à vie (achat redondant ou promotion entre-temps) : ne jamais dégrader la formule.
+                    // Le paiement est encaissé : on émet quand même le bon de paiement (sans période).
                     $note = "Paiement électronique CIB/Edahabia reçu (Chargily ID: " . $checkoutId . ") sur un compte déjà à vie : aucun changement de formule.";
                     $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?")
                         ->execute([$cleanRef, $note, $payment_id]);
+
+                    $bon_number = null;
+                    try {
+                        $pdo->exec('SAVEPOINT invoice_sp');
+                        $bon_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, null, null, (float)$payment['montant'], 'chargily', 'bon', ['simple_lines' => true]);
+                        $pdo->exec('RELEASE SAVEPOINT invoice_sp');
+                    } catch (Throwable $e) {
+                        $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
+                        error_log('Bon non émis (paiement #' . $payment_id . ', déjà lifetime) : ' . $e->getMessage());
+                    }
                     $pdo->commit();
 
                     $done = [
@@ -198,7 +209,7 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                         'payment_id' => $payment_id,
                         'cleanRef'   => $cleanRef,
                         'montant'    => $payment['montant'] ?? null,
-                        'invoice_number' => null,
+                        'invoice_number' => $bon_number,
                     ];
                 } else {
                     // Calcul unique des dates : les achats s'additionnent (la nouvelle période suit l'abonnement en cours)
@@ -217,15 +228,16 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                     $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
                     $stmtPay->execute([$cleanRef, $note, $payment_id]);
 
-                    // Facture : émise dans la même transaction, mais sans jamais empêcher l'activation de l'abonnement
+                    // Bon de paiement (reçu simple, sans moyen de paiement) : émis dans la même transaction,
+                    // mais sans jamais empêcher l'activation de l'abonnement. La facture est créée manuellement par le super-admin.
                     $invoice_number = null;
                     try {
                         $pdo->exec('SAVEPOINT invoice_sp');
-                        $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'chargily');
+                        $invoice_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, $period_start, $expires_at, (float)$payment['montant'], 'chargily', 'bon', ['simple_lines' => true]);
                         $pdo->exec('RELEASE SAVEPOINT invoice_sp');
                     } catch (Throwable $e) {
                         $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
-                        error_log('Facture non émise (paiement #' . $payment_id . ') : ' . $e->getMessage());
+                        error_log('Bon non émis (paiement #' . $payment_id . ') : ' . $e->getMessage());
                     }
 
                     $pdo->commit();
@@ -259,10 +271,9 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
                 $plan_noms = ['trial' => 'Essai gratuit', 'monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
                 $plan_affichage = $plan_noms[$info['plan']] ?? $info['plan'];
 
-                // Lien de reçu seulement si le secret de signature est configuré ; sinon l'e-mail part sans ce lien
+                // Lien du bon seulement si le secret de signature est configuré ; sinon l'e-mail part sans ce lien
                 if ($secretSign !== '') {
-                    $sig = hash_hmac('sha256', (string)$done['payment_id'], $secretSign);
-                    $receiptUrl = "https://menu.fennetech.com/receipt.php?id=" . $done['payment_id'] . "&sig=" . $sig;
+                    $receiptUrl = invoice_receipt_url('bon', $done['payment_id'], $secretSign);
                 } else {
                     error_log('Chargily webhook : RECEIPT_SIGN_SECRET absent, e-mail envoyé sans lien de reçu (paiement #' . $done['payment_id'] . ')');
                     $receiptUrl = '';

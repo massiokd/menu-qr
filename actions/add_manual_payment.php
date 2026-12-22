@@ -3,6 +3,7 @@ session_name('FENNEC_ADMIN');
 session_start();
 require '../config/db.php';
 require 'email_helper.php';
+require_once '../config/invoice.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
     die("Non autorisé");
@@ -15,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $montant_brut = (float)($_POST['montant'] ?? 0); // Montant entré par l'admin
 
     $allowed_plans = ['monthly', '3_months', 'yearly', 'lifetime'];
+    $payment_method = (string)($_POST['payment_method'] ?? 'especes');
+    if (!in_array($payment_method, ['especes', 'cheque', 'ccp_baridimob'], true)) $payment_method = 'especes';
     if ($resto_id <= 0 || !in_array($plan, $allowed_plans, true)) {
         header('Location: ../super_admin.php?error=invalid_input');
         exit;
@@ -50,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $baseDate = new DateTime($current_expiry);
         }
 
+        $period_start = $baseDate->format('Y-m-d H:i:s');
         $expires_at = null;
         if ($plan === 'monthly') {
             $baseDate->modify('+1 month');
@@ -65,15 +69,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // 3. Générer une référence unique pour la comptabilité (ex: MAN-20261206-A1B2)
         $reference_unique = 'MAN-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
 
-        // 4. Enregistrer le paiement
-        $stmt = $pdo->prepare("INSERT INTO payments (restaurant_id, plan, montant, statut, reference, admin_note) VALUES (?, ?, ?, 'valide', ?, ?)");
+        // 4. Enregistrer le paiement (moyen choisi par l'admin : espèces, chèque ou CCP/BaridiMob)
+        $method_labels = ['especes' => 'espèces', 'cheque' => 'chèque', 'ccp_baridimob' => 'CCP/BaridiMob'];
+        $stmt = $pdo->prepare("INSERT INTO payments (restaurant_id, plan, montant, statut, reference, admin_note, payment_method) VALUES (?, ?, ?, 'valide', ?, ?, ?) RETURNING id");
         $stmt->execute([
-            $resto_id, 
-            $plan, 
-            $montant_valide, 
-            $reference_unique, 
-            "Encaissé en espèces par l'admin (ID: " . $_SESSION['user_id'] . ")"
+            $resto_id,
+            $plan,
+            $montant_valide,
+            $reference_unique,
+            "Encaissé par " . ($method_labels[$payment_method] ?? 'espèces') . " par l'admin (ID: " . $_SESSION['user_id'] . ")",
+            $payment_method
         ]);
+        $payment_id = (int)$stmt->fetchColumn();
+
+        // 4bis. Bon de paiement (reçu simple, sans moyen de paiement affiché), sans jamais bloquer le paiement
+        $bon_number = null;
+        try {
+            $pdo->exec('SAVEPOINT invoice_sp');
+            $bon_number = invoice_issue($pdo, $payment_id, $resto_id, $plan, ($plan === 'lifetime' ? null : $period_start), $expires_at, (float)$montant_valide, $payment_method, 'bon', ['simple_lines' => true]);
+            $pdo->exec('RELEASE SAVEPOINT invoice_sp');
+        } catch (Throwable $e) {
+            $pdo->exec('ROLLBACK TO SAVEPOINT invoice_sp');
+            error_log('Bon non émis (paiement manuel #' . $payment_id . ') : ' . $e->getMessage());
+        }
 
         // 5. Mettre à jour le restaurant
         $stmtResto = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
@@ -90,7 +108,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($user) {
             $expiry_fr = ($plan === 'lifetime' || $expires_at === null) ? 'À vie' : $baseDate->format('d/m/Y');
             $plans_fr = ['monthly' => 'Mensuel', '3_months' => '3 Mois', 'yearly' => 'Annuel', 'lifetime' => 'À vie'];
-            sendPaymentConfirmedEmail($user['email'], $user['resto_nom'], $plans_fr[$plan] ?? $plan, $expiry_fr);
+            $secretSign = getenv('RECEIPT_SIGN_SECRET') ?: '';
+            $receiptUrl = $secretSign !== '' ? invoice_receipt_url('bon', $payment_id, $secretSign) : '';
+            sendPaymentConfirmedEmail($user['email'], $user['resto_nom'], $plans_fr[$plan] ?? $plan, $expiry_fr, $montant_valide, $reference_unique, date('d/m/Y'), $receiptUrl, $bon_number);
         }
 
     } catch (Exception $e) {
