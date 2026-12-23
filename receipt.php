@@ -54,6 +54,22 @@ if (!$inv) {
     http_response_code(404);
     exit($type === 'bon' ? 'Bon introuvable ou paiement non validé.' : 'Facture introuvable ou pas encore émise.');
 }
+
+// Image composite « cachet + signature » : servie uniquement sur un accès déjà authentifié
+// par la signature HMAC ci-dessus (aucun fichier image en accès web direct dans config/).
+$docImg = (string)($_GET['img'] ?? '');
+if ($docImg !== '') {
+    $imgFiles = ['stamp' => __DIR__ . '/config/stamp-signature.png'];
+    if (!isset($imgFiles[$docImg]) || !is_file($imgFiles[$docImg])) {
+        http_response_code(404);
+        exit('Image introuvable.');
+    }
+    header('Content-Type: image/png');
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    readfile($imgFiles[$docImg]);
+    exit;
+}
 $isBon = ((string)$inv['doc_type'] === 'bon');
 
 $seller = json_decode($inv['seller'], true) ?: [];
@@ -61,6 +77,10 @@ $buyer  = json_decode($inv['buyer'], true) ?: [];
 $lines  = json_decode($inv['lines'], true) ?: [];
 
 $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
+$imgParams = ['type' => $type, 'sig' => $sig, 'img' => 'stamp'];
+if ($facture_id > 0) { $imgParams['facture_id'] = $facture_id; } else { $imgParams['id'] = $id; }
+$stampImgUrl = 'receipt.php?' . http_build_query($imgParams);
+$hasStamp = is_file(__DIR__ . '/config/stamp-signature.png');
 $money = function ($v) { return number_format((float)$v, 2, ',', ' ') . ' DZD'; };
 $vatShort = ucfirst(preg_replace('/^TVA\s+/iu', '', (string)$inv['vat_mention']));
 $dateIssue = date('d/m/Y', strtotime($inv['issued_at']));
@@ -120,6 +140,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .sign img { height: 78px; width: auto; display: block; margin: 2px auto; }
         .stamp-zone { width: 190px; height: 110px; border: 2px dashed #c4cad4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #9aa3b2; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin: 2px auto; overflow: hidden; background: #fff; }
         .stamp-zone img { max-height: 104px; max-width: 184px; width: auto; height: auto; }
+        .sign img.stamp-sign { height: 104px; width: auto; max-width: 230px; object-fit: contain; }
         .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #1f2937; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
@@ -145,7 +166,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .bon-stamp-block { width: 220px; }
         .bon-stamp-label { color: #111827; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
         .bon-stamp-space { height: 96px; margin-top: 4px; }
-        .bon-stamp-space img { max-height: 92px; max-width: 214px; width: auto; height: auto; display: block; }
+        .bon-stamp-space img { max-height: 92px; max-width: 214px; width: auto; height: auto; display: block; margin: 2px auto; object-fit: contain; }
         @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } .bon-wrap { margin: 8px; } .bon-card { padding: 22px 16px; } .bon-logo img { height: 44px; } .bon-title { font-size: 21px; } .bon-row .k { flex-basis: 92px; } .bon-amount .v { font-size: 20px; } }
         @media print {
             @page { size: A4 portrait; margin: 10mm; }
@@ -211,10 +232,10 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         <div class="bon-letters"><?= $h($inv['total_letters']) ?></div>
         <div class="bon-bottom">
             <div class="bon-stamp-block">
-                <div class="bon-stamp-label">Cachet</div>
+                <div class="bon-stamp-label">Cachet et signature</div>
                 <div class="bon-stamp-space">
-                    <?php if (!empty($seller['stamp_image'])): ?>
-                    <img src="<?= $h($seller['stamp_image']) ?>" alt="Cachet FenneTech" onerror="this.style.display='none'">
+                    <?php if ($hasStamp): ?>
+                    <img src="<?= $h($stampImgUrl) ?>" alt="Cachet et signature FenneTech" onerror="this.style.display='none'">
                     <?php endif; ?>
                 </div>
             </div>
@@ -318,24 +339,13 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
 
         <div class="sign">
             <div>Fait à <?= $h($seller['city'] ?? '') ?>, le <?= $h($dateIssue) ?></div>
-            <?php if ($isBon): ?>
             <div style="text-align:center;">
-                <div class="label">Cachet</div>
-                <div class="stamp-zone">
-                    <?php if (!empty($seller['stamp_image'])): ?>
-                    <img src="<?= $h($seller['stamp_image']) ?>" alt="Cachet FenneTech" onerror="this.style.display='none'">
-                    <?php else: ?>
-                    Cachet
-                    <?php endif; ?>
-                </div>
-            </div>
-            <?php else: ?>
-            <div style="text-align:center;">
-                <div class="label">Le vendeur</div>
-                <img src="/assets/images/signature-print.png" alt="Signature" onerror="this.style.display='none'">
+                <div class="label">Le vendeur — cachet et signature</div>
+                <?php if ($hasStamp): ?>
+                <img class="stamp-sign" src="<?= $h($stampImgUrl) ?>" alt="Cachet et signature" onerror="this.style.display='none'">
+                <?php endif; ?>
                 <div><strong><?= $h($seller['name'] ?? '') ?></strong></div>
             </div>
-            <?php endif; ?>
         </div>
 
         <?php if ($isBon): ?>
