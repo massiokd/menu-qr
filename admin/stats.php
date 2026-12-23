@@ -30,6 +30,29 @@ $stmtWeek = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id =
 $stmtWeek->execute([$resto_id]);
 $scans_week = $stmtWeek->fetchColumn();
 
+// 3bis. Scans des 7 jours précédents (tendance) + répartition par heure (30 derniers jours)
+$stmtPrevWeek = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 13)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC') AND scanned_at < (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 6)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC')");
+$stmtPrevWeek->execute([$resto_id]);
+$scans_prev_week = (int)$stmtPrevWeek->fetchColumn();
+$trend_pct = null;
+if ($scans_prev_week > 0) {
+    $trend_pct = (int)round((($scans_week - $scans_prev_week) / $scans_prev_week) * 100);
+}
+
+$stmtHours = $pdo->prepare("SELECT EXTRACT(HOUR FROM (scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Algiers'))::int AS h, COUNT(*) AS c FROM menu_scans WHERE restaurant_id = ? AND scanned_at >= (((NOW() AT TIME ZONE 'Africa/Algiers')::date - 29)::timestamp AT TIME ZONE 'Africa/Algiers' AT TIME ZONE 'UTC') GROUP BY 1 ORDER BY 1");
+$stmtHours->execute([$resto_id]);
+$hourLabels = [];
+$hourData = array_fill(0, 24, 0);
+foreach ($stmtHours->fetchAll() as $hr) {
+    $hourData[(int)$hr['h']] = (int)$hr['c'];
+}
+for ($hh = 0; $hh < 24; $hh++) { $hourLabels[] = ($hh < 10 ? '0' : '') . $hh . 'h'; }
+$peak_hour = null;
+$peak_count = 0;
+foreach ($hourData as $hh => $cc) {
+    if ($cc > $peak_count) { $peak_count = $cc; $peak_hour = $hh; }
+}
+
 // 4. Données du graphique (OPTIMISÉ : 1 seule requête groupée)
 $stmtChart = $pdo->prepare("
     SELECT (scanned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Algiers')::date as scan_date, COUNT(*) as count 
@@ -111,6 +134,11 @@ for ($i = 6; $i >= 0; $i--) {
             <div class="kpi-card">
                 <p class="kpi-label">7 jours</p>
                 <p class="kpi-value kpi-blue"><?= number_format($scans_week, 0, ',', ' ') ?></p>
+                <?php if ($trend_pct !== null): ?>
+                <p style="font-size:0.78rem;font-weight:700;margin-top:0.25rem;color:<?= $trend_pct >= 0 ? '#16a34a' : '#dc2626' ?>;"><?= $trend_pct >= 0 ? '▲ +' : '▼ ' ?><?= $trend_pct ?> % <span style="color:var(--text-gray);font-weight:600;">vs sem. précédente</span></p>
+                <?php elseif ($scans_week > 0): ?>
+                <p style="font-size:0.78rem;font-weight:700;margin-top:0.25rem;color:var(--text-gray);">Premiers scans cette semaine</p>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -126,6 +154,16 @@ for ($i = 6; $i >= 0; $i--) {
                     <span>Chargement...</span>
                 </div>
                 <canvas id="scansChart"></canvas>
+            </div>
+        </div>
+
+        <div class="app-card" style="margin-top:1rem;">
+            <div class="app-card-header">
+                <h2>Heures de pointe</h2>
+                <p>Répartition des scans par heure (30 derniers jours)<?php if ($peak_hour !== null && $peak_count > 0): ?> — pic à <strong><?= ($peak_hour < 10 ? '0' : '') . $peak_hour ?>h</strong> (<?= number_format($peak_count, 0, ',', ' ') ?> scans)<?php endif; ?>.</p>
+            </div>
+            <div class="chart-box">
+                <canvas id="hoursChart"></canvas>
             </div>
         </div>
     </main>
@@ -181,12 +219,45 @@ for ($i = 6; $i >= 0; $i--) {
                         }
                     }
                 });
+
+                const hoursElement = document.getElementById('hoursChart');
+                if (hoursElement) {
+                    if (window.myHoursChart) {
+                        window.myHoursChart.destroy();
+                    }
+                    window.myHoursChart = new Chart(hoursElement.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: <?= json_encode($hourLabels) ?>,
+                            datasets: [{
+                                label: 'Scans',
+                                data: <?= json_encode(array_values($hourData)) ?>,
+                                backgroundColor: 'rgba(194, 65, 12, 0.75)',
+                                hoverBackgroundColor: '#c2410c',
+                                borderRadius: 4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } },
+                                x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } }
+                            }
+                        }
+                    });
+                }
             }
             // Nettoyage avant de quitter la page pour libérer la mémoire
             document.addEventListener("turbo:before-cache", function () {
                 if (window.myScansChart) {
                     window.myScansChart.destroy();
                     window.myScansChart = null;
+                }
+                if (window.myHoursChart) {
+                    window.myHoursChart.destroy();
+                    window.myHoursChart = null;
                 }
             });
             

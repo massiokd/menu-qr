@@ -78,7 +78,7 @@ if (isset($_GET['cat_id']) && !empty($_GET['cat_id'])) {
 }
 
 $base_url = "https://menu.fennetech.com";
-$menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '');
+$menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '') . "&preview=1";
 ?>
 <!DOCTYPE html>
 <html lang="fr">

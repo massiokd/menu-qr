@@ -36,6 +36,19 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
         ob_start();
         imagewebp($image, null, 75);
         $compressedData = ob_get_clean();
+        // Vignette 400px (cartes du menu public) generee depuis la meme image
+        $thumbData = null;
+        if (imagesx($image) > 400) {
+            $thumbH = floor(imagesy($image) * (400 / imagesx($image)));
+            $thumbImg = imagecreatetruecolor(400, $thumbH);
+            imagealphablending($thumbImg, false);
+            imagesavealpha($thumbImg, true);
+            imagecopyresampled($thumbImg, $image, 0, 0, 0, 0, 400, $thumbH, imagesx($image), imagesy($image));
+            ob_start();
+            imagewebp($thumbImg, null, 75);
+            $thumbData = ob_get_clean();
+            imagedestroy($thumbImg);
+        }
         imagedestroy($image);
         $originalExtension = 'webp';
     } else {
@@ -53,6 +66,10 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
         $targetFile = $uploadDir . $fileName;
         if (file_put_contents($targetFile, $compressedData)) {
             @chmod($targetFile, 0644);
+            if (!empty($thumbData)) {
+                $thumbFile = $uploadDir . preg_replace('/\.[^.]+$/', '_400.' . $originalExtension, $fileName);
+                if (@file_put_contents($thumbFile, $thumbData)) @chmod($thumbFile, 0644);
+            }
             // On renvoie un chemin relatif (l'URL sera construite par le navigateur)
             return '/uploads/' . $fileName; 
         }
@@ -97,6 +114,8 @@ function deleteFromSupabase($fileUrl) {
         if (empty($fileUrl) || strpos($fileUrl, '/uploads/') === false) return false;
         $fileName = basename(parse_url($fileUrl, PHP_URL_PATH));
         $filePath = __DIR__ . '/../uploads/' . $fileName;
+        $thumbPath = __DIR__ . '/../uploads/' . preg_replace('/\.[^.]+$/', '_400.' . strtolower(pathinfo($fileName, PATHINFO_EXTENSION)), $fileName);
+        if (is_file($thumbPath)) @unlink($thumbPath);
         if (file_exists($filePath)) return unlink($filePath);
         return false;
     }

@@ -33,6 +33,28 @@ $stmtCountItems = $pdo->prepare("SELECT COUNT(*) FROM items i JOIN categories c 
 $stmtCountItems->execute([$resto_id]);
 $total_menu_items = $stmtCountItems->fetchColumn();
 
+$stmtCountPhotos = $pdo->prepare("SELECT COUNT(*) FROM items i JOIN categories c ON i.category_id = c.id WHERE c.restaurant_id = ? AND i.image_url IS NOT NULL AND i.image_url <> ''");
+$stmtCountPhotos->execute([$resto_id]);
+$total_menu_photos = (int)$stmtCountPhotos->fetchColumn();
+
+$hoursData = json_decode($resto['opening_hours'] ?? '{}', true) ?: [];
+$hasHours = false;
+foreach ($hoursData as $dh) { if (!empty($dh['open']) && !empty($dh['close'])) { $hasHours = true; break; } }
+
+$stmtQr = $pdo->prepare("SELECT value FROM app_settings WHERE key = ?");
+$stmtQr->execute(['qr_downloaded_' . $resto_id]);
+$qrDownloaded = (bool)$stmtQr->fetchColumn();
+
+$setupSteps = [
+    ['label' => 'Ajouter votre logo', 'href' => 'settings.php?tab=profil', 'done' => !empty($resto['logo_url'])],
+    ['label' => 'Ajouter un numéro de téléphone', 'href' => 'settings.php?tab=profil', 'done' => !empty(trim((string)($resto['telephone'] ?? '')))],
+    ['label' => 'Définir vos horaires d\'ouverture', 'href' => 'settings.php?tab=profil', 'done' => $hasHours],
+    ['label' => 'Ajouter au moins 5 plats', 'href' => 'admin.php', 'done' => $total_menu_items >= 5],
+    ['label' => 'Ajouter des photos de plats', 'href' => 'admin.php', 'done' => $total_menu_photos > 0],
+    ['label' => 'Télécharger ou imprimer le QR Code', 'href' => 'settings.php?tab=qrcode', 'done' => $qrDownloaded],
+];
+$setupDoneCount = count(array_filter($setupSteps, fn($s) => $s['done']));
+
 $plans_fr = [
     'trial' => 'Essai',
     'monthly' => 'Mensuel',
@@ -42,7 +64,7 @@ $plans_fr = [
 ];
 
 $base_url = "https://menu.fennetech.com";
-$menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
+$menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '') . "&preview=1";
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -197,7 +219,6 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
         });
     </script>
 </head>
-</head>
 <body data-turbo="true">
 
     <header class="admin-header">
@@ -249,6 +270,22 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '');
                 </div>
             </div>
         </section>
+
+        <?php if ($setupDoneCount < count($setupSteps)): ?>
+        <section class="app-card" style="margin-top: 1rem;">
+            <div class="onboarding-card" style="border:none;box-shadow:none;padding:0;margin:0;background:transparent;">
+                <h3><i class="fa-solid fa-rocket" style="color:var(--brand-color);"></i> Bien démarrer <span style="font-size:0.8rem;color:var(--text-gray);font-weight:600;">(<?= $setupDoneCount ?>/<?= count($setupSteps) ?>)</span></h3>
+                <ul class="onboarding-list">
+                    <?php foreach ($setupSteps as $step): ?>
+                    <li class="<?= $step['done'] ? 'done' : '' ?>">
+                        <i class="fa-solid <?= $step['done'] ? 'fa-check-circle' : 'fa-circle' ?>"></i>
+                        <?php if ($step['done']): ?><?= htmlspecialchars($step['label']) ?><?php else: ?><a href="<?= htmlspecialchars($step['href']) ?>"><?= htmlspecialchars($step['label']) ?></a><?php endif; ?>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </section>
+        <?php endif; ?>
 
         <section class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;" aria-label="Résumé rapide">
             <div class="kpi-card" style="padding: 1rem 0.5rem;">

@@ -36,7 +36,7 @@ RUN docker-php-ext-install pdo_pgsql curl gd mbstring
 RUN echo "upload_max_filesize = 20M\npost_max_size = 20M\nmemory_limit = 256M" > /usr/local/etc/php/conf.d/uploads.ini
 
 # 4. Activer mod_rewrite + en-têtes de sécurité
-RUN a2enmod rewrite headers
+RUN a2enmod rewrite headers deflate
 
 # 4b. PHP en mode production (erreurs dans les logs, jamais affichées aux visiteurs) + OPcache (pages plus rapides)
 RUN docker-php-ext-install opcache \

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fennetech-menu-v4';
+const CACHE_NAME = 'fennetech-menu-v5';
 const ASSETS_TO_CACHE = [
   'admin.php',
   'stats.php',
@@ -43,9 +43,25 @@ self.addEventListener('fetch', (event) => {
   // On ne met pas en cache les requêtes vers Supabase ou les actions PHP
   if (event.request.url.includes('/actions/') || event.request.url.includes('supabase')) return;
 
+  const url = new URL(event.request.url);
+  const isPage = event.request.mode === 'navigate' || url.pathname.endsWith('.php');
+  if (isPage) {
+    // Pages HTML : réseau d'abord (jamais de menu/prix perime depuis le cache), cache en secours hors-ligne
+    event.respondWith(
+      fetch(event.request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Assets statiques (CSS, JS, images, polices) : cache d'abord
   event.respondWith(
     caches.match(event.request).then((response) => {
-      // Si c'est dans le cache, on renvoie le cache, sinon on va sur internet
       return response || fetch(event.request);
     })
   );

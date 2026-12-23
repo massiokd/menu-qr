@@ -63,7 +63,7 @@ $cache_key = 'menu_' . $slug;
 $cached_data = getCache($cache_key, 1800);
 
 // Cache d'un ancien format ou incomplet : on le jette et on reconstruit
-if ($cached_data !== false && !isset($cached_data['resto'], $cached_data['categories'], $cached_data['all_items'], $cached_data['items_by_category'], $cached_data['supplements_by_item'], $cached_data['predefined_map'])) {
+if ($cached_data !== false && !isset($cached_data['resto'], $cached_data['categories'], $cached_data['all_items'], $cached_data['items_by_category'], $cached_data['supplements_by_item'], $cached_data['predefined_map'], $cached_data['lang_flags'])) {
     $cached_data = false;
 }
 
@@ -153,21 +153,24 @@ if ($cached_data === false) {
         }
     }
 
-    // --- DÉTECTION DES TRADUCTIONS ---
-    $has_translations = false;
-    if (!empty($resto['nom_ar']) || !empty($resto['nom_en']) || !empty($resto['slogan_ar']) || !empty($resto['slogan_en'])) $has_translations = true;
+    // --- DÉTECTION DES TRADUCTIONS (par langue, pour la détection automatique) ---
+    $has_ar = !empty($resto['nom_ar']) || !empty($resto['slogan_ar']);
+    $has_en = !empty($resto['nom_en']) || !empty($resto['slogan_en']);
     foreach ($categories as $cat) {
-        if ($cat['id'] !== 'tout' && $cat['id'] !== 'promo') {
-            if (!empty($cat['nom_ar']) || !empty($cat['nom_en'])) { $has_translations = true; break; }
-        }
+        if ($cat['id'] === 'tout' || $cat['id'] === 'promo') continue;
+        if (!empty($cat['nom_ar'])) $has_ar = true;
+        if (!empty($cat['nom_en'])) $has_en = true;
+        if ($has_ar && $has_en) break;
     }
-    if (!$has_translations) {
+    if (!$has_ar || !$has_en) {
         foreach ($all_items as $item) {
-            if (!empty($item['nom_ar']) || !empty($item['nom_en']) || !empty($item['description_ar']) || !empty($item['description_en'])) {
-                $has_translations = true; break;
-            }
+            if (!$has_ar && (!empty($item['nom_ar']) || !empty($item['description_ar']))) $has_ar = true;
+            if (!$has_en && (!empty($item['nom_en']) || !empty($item['description_en']))) $has_en = true;
+            if ($has_ar && $has_en) break;
         }
     }
+    $has_translations = $has_ar || $has_en;
+    $lang_flags = ['ar' => $has_ar, 'en' => $has_en];
 
     // --- GESTION DES CATÉGORIES VIRTUELLES ---
     $tout_cat = ['id' => 'tout', 'nom' => 'Tous', 'nom_ar' => 'الكل', 'nom_en' => 'All', 'image_url' => null];
@@ -193,6 +196,7 @@ if ($cached_data === false) {
         'items_by_category' => $items_by_category,
         'supplements_by_item' => $supplements_by_item,
         'has_translations' => $has_translations,
+        'lang_flags' => $lang_flags,
         'predefined_map' => $predefined_map,
         'first_category_id' => $first_category_id
     ];
@@ -215,6 +219,7 @@ if ($cached_data === false) {
     $items_by_category = $cached_data['items_by_category'];
     $supplements_by_item = $cached_data['supplements_by_item'];
     $has_translations = $cached_data['has_translations'];
+    $lang_flags = $cached_data['lang_flags'] ?? ['ar' => $has_translations, 'en' => $has_translations];
     $predefined_map = $cached_data['predefined_map'];
     $first_category_id = $cached_data['first_category_id'];
 }
@@ -272,17 +277,24 @@ $has_hours = !empty($hours);
 $is_open = false;
 
 if ($has_hours && isset($hours[$current_day_en])) {
-    $open_time = $hours[$current_day_en]['open'];
-    $close_time = $hours[$current_day_en]['close'];
-    if ($current_time >= $open_time && $current_time <= $close_time) { $is_open = true; }
-    elseif ($close_time < $open_time) { if ($current_time >= $open_time || $current_time <= $close_time) { $is_open = true; } }
+    $open_time = $hours[$current_day_en]['open'] ?? '';
+    $close_time = $hours[$current_day_en]['close'] ?? '';
+    if ($open_time !== '' && $close_time !== '') {
+        if ($current_time >= $open_time && $current_time <= $close_time) { $is_open = true; }
+        elseif ($close_time < $open_time) { if ($current_time >= $open_time || $current_time <= $close_time) { $is_open = true; } }
+    }
 }
 
 $telephones = array_filter([$resto['telephone'], $resto['telephone_2'], $resto['telephone_3']]);
 
 // --- LOGIQUE MULTILINGUE ---
-$lang = $_GET['lang'] ?? 'fr'; 
-if (!in_array($lang, ['fr', 'ar', 'en'])) { $lang = 'fr'; }
+// Priorité : ?lang= explicite, puis cookie du dernier choix, puis langue du navigateur.
+$lang = 'fr';
+foreach ([$_GET['lang'] ?? '', $_COOKIE['fennetech_lang'] ?? '', $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''] as $langCandidate) {
+    $langCandidate = strtolower(substr((string)$langCandidate, 0, 2));
+    if ($langCandidate === 'fr') { $lang = 'fr'; break; }
+    if (in_array($langCandidate, ['ar', 'en'], true) && !empty($lang_flags[$langCandidate])) { $lang = $langCandidate; break; }
+}
 $dir = ($lang === 'ar') ? 'rtl' : 'ltr';
 
 function __t($obj, $field, $lang) {
@@ -294,11 +306,89 @@ function __t($obj, $field, $lang) {
 $slogan_text = trim(__t($resto, 'slogan', $lang));
 
 $ui_texts = [
-    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !', 'supps_hint' => 'Suppléments disponibles', 'wifi' => 'Wi-Fi', 'wifi_network' => 'Réseau', 'wifi_password' => 'Mot de passe', 'wifi_copy' => 'Copier', 'wifi_copied' => 'Copié ✓', 'wifi_close' => 'Fermer', 'review' => 'Avis Google'],
-    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!', 'supps_hint' => 'إضافات متاحة', 'wifi' => 'واي فاي', 'wifi_network' => 'اسم الشبكة', 'wifi_password' => 'كلمة المرور', 'wifi_copy' => 'نسخ', 'wifi_copied' => 'تم النسخ ✓', 'wifi_close' => 'إغلاق', 'review' => 'قيّمنا'],
-    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!', 'supps_hint' => 'Extras available', 'wifi' => 'Wi-Fi', 'wifi_network' => 'Network', 'wifi_password' => 'Password', 'wifi_copy' => 'Copy', 'wifi_copied' => 'Copied ✓', 'wifi_close' => 'Close', 'review' => 'Google review']
+    'fr' => ['open' => 'Ouvert', 'closed' => 'Fermé', 'search' => 'Rechercher un plat...', 'phone' => 'Téléphone', 'route' => 'Itinéraire', 'currency' => 'DZD', 'out_of_stock' => 'Épuisé', 'no_result' => 'Aucun plat trouvé.', 'see_all' => 'Voir tout', 'empty_title' => 'Carte en cours de mise à jour', 'empty_desc' => 'Notre équipe prépare de délicieux plats. Revenez très bientôt !', 'share_text' => 'Découvrez notre menu !', 'supps_hint' => 'Suppléments disponibles', 'wifi' => 'Wi-Fi', 'wifi_network' => 'Réseau', 'wifi_password' => 'Mot de passe', 'wifi_copy' => 'Copier', 'wifi_copied' => 'Copié ✓', 'wifi_close' => 'Fermer', 'review' => 'Avis Google', 'hours' => 'Horaires', 'closes_at' => 'Ferme à', 'opens_at' => 'Ouvre à', 'tomorrow' => 'demain'],
+    'ar' => ['open' => 'مفتوح', 'closed' => 'مغلق', 'search' => 'البحث...', 'phone' => 'الهاتف', 'route' => 'الاتجاهات', 'currency' => 'دج', 'out_of_stock' => 'نفد', 'no_result' => 'لا توجد أطباق.', 'see_all' => 'عرض الكل', 'empty_title' => 'القائمة قيد التحديث', 'empty_desc' => 'فريقنا يحضر أطباقاً لذيذة. عد قريباً!', 'share_text' => 'اكتشف قائمتنا!', 'supps_hint' => 'إضافات متاحة', 'wifi' => 'واي فاي', 'wifi_network' => 'اسم الشبكة', 'wifi_password' => 'كلمة المرور', 'wifi_copy' => 'نسخ', 'wifi_copied' => 'تم النسخ ✓', 'wifi_close' => 'إغلاق', 'review' => 'قيّمنا', 'hours' => 'الأوقات', 'closes_at' => 'يغلق عند', 'opens_at' => 'يفتح عند', 'tomorrow' => 'غدًا'],
+    'en' => ['open' => 'Open', 'closed' => 'Closed', 'search' => 'Search...', 'phone' => 'Phone', 'route' => 'Directions', 'currency' => 'DZD', 'out_of_stock' => 'Out of stock', 'no_result' => 'No dishes found.', 'see_all' => 'See all', 'empty_title' => 'Menu being updated', 'empty_desc' => 'Our team is preparing delicious dishes. Come back soon!', 'share_text' => 'Discover our menu!', 'supps_hint' => 'Extras available', 'wifi' => 'Wi-Fi', 'wifi_network' => 'Network', 'wifi_password' => 'Password', 'wifi_copy' => 'Copy', 'wifi_copied' => 'Copied ✓', 'wifi_close' => 'Close', 'review' => 'Google review', 'hours' => 'Hours', 'closes_at' => 'Closes at', 'opens_at' => 'Opens at', 'tomorrow' => 'tomorrow']
 ];
 $t = $ui_texts[$lang];
+
+// Détail du badge horaires : « Ferme à 22:00 » si ouvert, sinon prochaine ouverture
+$dayNamesByLang = [
+    'fr' => ['mon' => 'Lundi', 'tue' => 'Mardi', 'wed' => 'Mercredi', 'thu' => 'Jeudi', 'fri' => 'Vendredi', 'sat' => 'Samedi', 'sun' => 'Dimanche'],
+    'ar' => ['mon' => 'الاثنين', 'tue' => 'الثلاثاء', 'wed' => 'الأربعاء', 'thu' => 'الخميس', 'fri' => 'الجمعة', 'sat' => 'السبت', 'sun' => 'الأحد'],
+    'en' => ['mon' => 'Monday', 'tue' => 'Tuesday', 'wed' => 'Wednesday', 'thu' => 'Thursday', 'fri' => 'Friday', 'sat' => 'Saturday', 'sun' => 'Sunday'],
+];
+$dayNames = $dayNamesByLang[$lang] ?? $dayNamesByLang['fr'];
+$statusDetail = '';
+$weekRows = [];
+if ($has_hours) {
+    $dayKeys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    foreach ($dayKeys as $dk) {
+        $dh = $hours[$dk] ?? [];
+        $dOpen = $dh['open'] ?? '';
+        $dClose = $dh['close'] ?? '';
+        $weekRows[] = ['label' => $dayNames[$dk], 'text' => ($dOpen !== '' && $dClose !== '') ? ($dOpen . ' – ' . $dClose) : $t['closed'], 'today' => ($dk === $current_day_en)];
+    }
+    $todayH = $hours[$current_day_en] ?? [];
+    $todayClose = $todayH['close'] ?? '';
+    if ($is_open && $todayClose !== '') {
+        $statusDetail = $t['closes_at'] . ' ' . substr($todayClose, 0, 5);
+    } elseif (!$is_open) {
+        $todayIdx = array_search($current_day_en, $dayKeys, true);
+        if ($todayIdx !== false) {
+            for ($offset = 0; $offset < 8; $offset++) {
+                $dk = $dayKeys[($todayIdx + $offset) % 7];
+                $dOpen = $hours[$dk]['open'] ?? '';
+                if ($dOpen === '') continue;
+                if ($offset === 0) {
+                    if ($current_time < $dOpen) { $statusDetail = $t['opens_at'] . ' ' . substr($dOpen, 0, 5); }
+                } elseif ($offset === 1) {
+                    $statusDetail = $t['opens_at'] . ' ' . $t['tomorrow'] . ' ' . substr($dOpen, 0, 5);
+                } else {
+                    $statusDetail = $t['opens_at'] . ' ' . $dayNames[$dk] . ' ' . substr($dOpen, 0, 5);
+                }
+                if ($statusDetail !== '') break;
+            }
+        }
+    }
+}
+
+// URL absolue pour les images de partage (Open Graph)
+$absUrl = function ($u) {
+    $u = trim((string)$u);
+    if ($u === '') return '';
+    if (preg_match('#^https?://#i', $u)) return $u;
+    return 'https://menu.fennetech.com' . (strpos($u, '/') === 0 ? $u : '/' . $u);
+};
+$ogTitle = trim((string)(__t($resto, 'nom', $lang) ?: ($resto['nom'] ?? '')));
+$ogDesc = $slogan_text !== '' ? $slogan_text : $ogTitle;
+if (mb_strlen($ogDesc) > 200) $ogDesc = mb_substr($ogDesc, 0, 197) . '…';
+$ogImage = $absUrl($resto['logo_url'] ?? '');
+if ($ogImage === '') {
+    foreach ($categories as $ogCat) {
+        if (!empty($ogCat['resolved_image'])) { $ogImage = $absUrl($ogCat['resolved_image']); break; }
+    }
+}
+if ($ogImage === '') $ogImage = 'https://menu.fennetech.com/assets/images/FenneTechLogo.png';
+$ogUrl = 'https://menu.fennetech.com/menu.php?slug=' . urlencode($slug);
+
+// Vignette 400px locale si elle existe (générée à l'upload), sinon URL d'origine
+$thumbUrl = function ($u) {
+    $u = (string)$u;
+    if ($u === '' || strpos($u, '/uploads/') === false) return $u;
+    $path = parse_url($u, PHP_URL_PATH);
+    $thumbPath = preg_replace('/\.[^.]+$/', '_400.' . strtolower(pathinfo($path, PATHINFO_EXTENSION)), $path);
+    return is_file(__DIR__ . $thumbPath) ? $thumbPath : $u;
+};
+
+// Police unique selon le choix du restaurateur (une seule famille chargée)
+$fontQueryByFamily = [
+    'Plus Jakarta Sans' => 'family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600',
+    'Poppins' => 'family=Poppins:wght@400;500;600;700',
+    'Montserrat' => 'family=Montserrat:wght@400;500;600;700',
+    'Lora' => 'family=Lora:ital,wght@0,400;0,600;1,400',
+];
+$fontQuery = $fontQueryByFamily[$resto['font_family'] ?? ''] ?? $fontQueryByFamily['Plus Jakarta Sans'];
 ?>
 <!DOCTYPE html>
 <html lang="<?= $lang ?>" dir="<?= $dir ?>">
@@ -306,6 +396,20 @@ $t = $ui_texts[$lang];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?= htmlspecialchars(__t($resto, 'nom', $lang)) ?> - Menu</title>
+    <meta name="description" content="<?= htmlspecialchars($ogDesc, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="theme-color" content="#c2410c">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<?= htmlspecialchars($ogTitle, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($ogDesc, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($ogImage, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($ogUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= htmlspecialchars($ogTitle, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:description" content="<?= htmlspecialchars($ogDesc, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:image" content="<?= htmlspecialchars($ogImage, ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?<?= htmlspecialchars($fontQuery, ENT_QUOTES, 'UTF-8') ?>&display=swap" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="/admin/icons/1favicon.ico?v=2">
     <link rel="icon" type="image/png" sizes="32x32" href="/admin/icons/1favicon-32x32.png?v=2">
     <link rel="icon" type="image/png" sizes="16x16" href="/admin/icons/1favicon-16x16.png?v=2">
@@ -389,10 +493,18 @@ $t = $ui_texts[$lang];
         <div class="header-badges">
             <?php if ($has_hours): ?>
                 <?php if ($is_open): ?>
-                    <span class="status-badge open"><span class="dot"></span> <?= $t['open'] ?></span>
+                    <span class="status-badge open"><span class="dot"></span> <?= $t['open'] ?><?= $statusDetail !== '' ? ' · ' . htmlspecialchars($statusDetail) : '' ?></span>
                 <?php else: ?>
-                    <span class="status-badge closed"><span class="dot"></span> <?= $t['closed'] ?></span>
+                    <span class="status-badge closed"><span class="dot"></span> <?= $t['closed'] ?><?= $statusDetail !== '' ? ' · ' . htmlspecialchars($statusDetail) : '' ?></span>
                 <?php endif; ?>
+                <details class="hours-details">
+                    <summary><?= $t['hours'] ?></summary>
+                    <ul>
+                        <?php foreach ($weekRows as $row): ?>
+                        <li class="<?= $row['today'] ? 'today' : '' ?>"><span><?= htmlspecialchars($row['label']) ?></span><strong><?= htmlspecialchars($row['text']) ?></strong></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
             <?php endif; ?>
         </div>
 
@@ -489,7 +601,7 @@ $t = $ui_texts[$lang];
                 <button class="tab-btn <?= $first_category_id == $cat['id'] ? 'active' : '' ?>" data-id="<?= $cat['id'] ?>" onclick="switchTab('<?= $cat['id'] ?>')">
                     <?php if (!empty($cat['resolved_image'])): ?>
                         <div class="tab-img-wrapper">
-                            <img src="<?= htmlspecialchars($cat['resolved_image']) ?>" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
+                            <img src="<?= htmlspecialchars($thumbUrl($cat['resolved_image'])) ?>" alt="<?= htmlspecialchars(__t($cat, 'nom', $lang)) ?>" loading="lazy">
                         </div>
                     <?php else: ?>
                         <div class="tab-img-wrapper" style="background:var(--brand-light); color:var(--brand);">
@@ -594,7 +706,7 @@ $t = $ui_texts[$lang];
                                 
                                 <?php if($display_img): ?>
                                     <div class="item-image-container">
-                                        <img src="<?= htmlspecialchars($display_img) ?>?width=400&quality=75" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
+                                        <img src="<?= htmlspecialchars(strpos((string)$display_img, '/uploads/') !== false ? $thumbUrl($display_img) : $display_img . '?width=400&quality=75') ?>" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
                                     </div>
                                 <?php endif; ?>
 
@@ -779,7 +891,7 @@ function openItemModal(el) {
     modalImg.removeAttribute('src');
     
     if (img && img !== '') {
-        const newSrc = img.startsWith('/assets/') ? img : (img + '?width=800');
+        const newSrc = (img.startsWith('/assets/') || img.includes('/uploads/')) ? img : (img + '?width=800');
         
         // 2) On précharge la nouvelle image en coulisses
         const preloader = new Image();
@@ -1037,5 +1149,14 @@ window.addEventListener('load', () => {
     </div>
 </div>
 <?php endif; ?>
+<script>
+// Mémorise la langue choisie (?lang=) pour les prochaines visites
+try {
+    const chosenLang = new URLSearchParams(location.search).get('lang');
+    if (chosenLang && ['fr', 'ar', 'en'].includes(chosenLang)) {
+        document.cookie = 'fennetech_lang=' + encodeURIComponent(chosenLang) + '; path=/; max-age=31536000; samesite=lax';
+    }
+} catch (e) {}
+</script>
 </body>
 </html>

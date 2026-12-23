@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap');
+/* Polices chargees par menu.php (une seule famille selon le choix du restaurateur) */
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -45,6 +45,14 @@ body[data-theme="hiver"] { --brand: #3b82f6; --brand-light: #dbeafe; --bg: #eff6
 .status-badge.open { background: rgba(16, 185, 129, 0.15); color: #10b981; }
 .status-badge.closed { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
 .status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.hours-details { width: 100%; margin-top: 2px; }
+.hours-details summary { cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--gray); list-style: none; }
+.hours-details summary::-webkit-details-marker { display: none; }
+.hours-details ul { list-style: none; margin: 8px auto 0; padding: 10px 14px; max-width: 280px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+.hours-details li { display: flex; justify-content: space-between; gap: 16px; font-size: 0.82rem; color: var(--gray); padding: 3px 0; }
+.hours-details li strong { color: var(--text); font-weight: 600; }
+.hours-details li.today { color: var(--brand); font-weight: 700; }
+.hours-details li.today strong { color: var(--brand); }
 .category-tags { font-size: 0.85rem; color: var(--gray); font-weight: 600; }
 
 /* Icônes Contact */

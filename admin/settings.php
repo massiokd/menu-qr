@@ -55,6 +55,29 @@ $fonts = [
 ];
 
 $initiales = strtoupper(substr($resto['nom'], 0, 2));
+
+// Progression des traductions (etablissement + categories + plats), par langue
+$stmtTrCat = $pdo->prepare("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE nom_ar IS NOT NULL AND nom_ar <> '') AS ar_done, COUNT(*) FILTER (WHERE nom_en IS NOT NULL AND nom_en <> '') AS en_done FROM categories WHERE restaurant_id = ?");
+$stmtTrCat->execute([$resto_id]);
+$trCat = $stmtTrCat->fetch();
+$stmtTrItems = $pdo->prepare("SELECT COUNT(*) AS total, (COUNT(*) FILTER (WHERE i.nom_ar IS NOT NULL AND i.nom_ar <> '') + COUNT(*) FILTER (WHERE i.description_ar IS NOT NULL AND i.description_ar <> '')) AS ar_done, (COUNT(*) FILTER (WHERE i.nom_en IS NOT NULL AND i.nom_en <> '') + COUNT(*) FILTER (WHERE i.description_en IS NOT NULL AND i.description_en <> '')) AS en_done FROM items i JOIN categories c ON c.id = i.category_id WHERE c.restaurant_id = ?");
+$stmtTrItems->execute([$resto_id]);
+$trItems = $stmtTrItems->fetch();
+$trRestoAr = (trim((string)($resto['nom_ar'] ?? '')) !== '' ? 1 : 0) + (trim((string)($resto['slogan_ar'] ?? '')) !== '' ? 1 : 0);
+$trRestoEn = (trim((string)($resto['nom_en'] ?? '')) !== '' ? 1 : 0) + (trim((string)($resto['slogan_en'] ?? '')) !== '' ? 1 : 0);
+$trTotals = [
+    'ar' => ['done' => $trRestoAr + (int)($trCat['ar_done'] ?? 0) + (int)($trItems['ar_done'] ?? 0),
+             'total' => 2 + (int)($trCat['total'] ?? 0) + ((int)($trItems['total'] ?? 0) * 2),
+             'resto' => $trRestoAr, 'cat' => (int)($trCat['ar_done'] ?? 0), 'catTotal' => (int)($trCat['total'] ?? 0),
+             'items' => (int)($trItems['ar_done'] ?? 0), 'itemsTotal' => (int)($trItems['total'] ?? 0) * 2],
+    'en' => ['done' => $trRestoEn + (int)($trCat['en_done'] ?? 0) + (int)($trItems['en_done'] ?? 0),
+             'total' => 2 + (int)($trCat['total'] ?? 0) + ((int)($trItems['total'] ?? 0) * 2),
+             'resto' => $trRestoEn, 'cat' => (int)($trCat['en_done'] ?? 0), 'catTotal' => (int)($trCat['total'] ?? 0),
+             'items' => (int)($trItems['en_done'] ?? 0), 'itemsTotal' => (int)($trItems['total'] ?? 0) * 2],
+];
+foreach ($trTotals as $trLang => $trVals) {
+    $trTotals[$trLang]['pct'] = $trVals['total'] > 0 ? (int)round(($trVals['done'] / $trVals['total']) * 100) : 0;
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -222,6 +245,20 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                 <div class="app-card-header">
                     <h2>Profil de l'établissement</h2>
                     <p>Modifiez vos informations en ouvrant les sections.</p>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;margin-bottom:1rem;">
+                    <?php foreach (['ar' => 'Arabe', 'en' => 'Anglais'] as $trLang => $trLangLabel): $trv = $trTotals[$trLang]; ?>
+                    <div style="background:var(--surface-muted);border:1px solid var(--border-light);border-radius:0.75rem;padding:0.85rem 1rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+                            <strong style="font-size:0.9rem;">Traduction <?= $trLangLabel ?></strong>
+                            <span style="font-size:0.85rem;font-weight:800;color:var(--brand-color);"><?= $trv['pct'] ?> %</span>
+                        </div>
+                        <div style="height:8px;background:var(--border-light);border-radius:999px;overflow:hidden;margin:0.5rem 0;">
+                            <div style="width:<?= $trv['pct'] ?>%;height:100%;background:var(--brand-color);"></div>
+                        </div>
+                        <p style="font-size:0.78rem;color:var(--text-gray);line-height:1.5;margin:0;">Établissement : <?= $trv['resto'] ?>/2 · Catégories : <?= $trv['cat'] ?>/<?= $trv['catTotal'] ?> · Plats (nom + description) : <?= $trv['items'] ?>/<?= $trv['itemsTotal'] ?>. Les textes non traduits s'affichent en français sur le menu.</p>
+                    </div>
+                    <?php endforeach; ?>
                 </div>
                 <form action="../actions/update_profile.php" method="POST" class="stack-form">
                     
@@ -415,7 +452,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     </div>
                 </div>
                 <div class="qr-actions-row" style="flex-wrap: wrap;">
-                    <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" class="btn-outline-card">Voir le menu</a>
+                    <a href="<?= htmlspecialchars($menu_url . '&preview=1') ?>" target="_blank" class="btn-outline-card">Voir le menu</a>
                     <button type="button" id="download-png-btn" class="btn-primary">Télécharger PNG</button>
                     <button type="button" id="download-pdf-btn" class="btn-primary">Télécharger PDF</button>
                 </div>
@@ -439,9 +476,13 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     const canvas = qrContainer.querySelector('canvas');
                     if (canvas) { canvas.style.width = '240px'; canvas.style.height = '240px'; }
                     const safeName = '<?= preg_replace('/[^a-zA-Z0-9]/', '_', $resto['nom']) ?>';
+                    const trackQrDownload = function () {
+                        try { navigator.sendBeacon('../actions/track_qr_download.php'); } catch (e) {}
+                    };
 
                     // Enregistre un fichier (sur iPhone : feuille de partage « Enregistrer l'image »)
                     function saveBlob(blob, filename) {
+                        trackQrDownload();
                         const file = new File([blob], filename, { type: blob.type });
                         if (/iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
                             navigator.share({ files: [file] }).catch(function () {});
@@ -476,6 +517,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     if (qrOnlyBtn) {
                         qrOnlyBtn.onclick = function (e) {
                             e.preventDefault();
+                            trackQrDownload();
                             qrCode.download({ name: 'QR_seul_' + safeName, extension: 'png' });
                         };
                     }
@@ -483,6 +525,7 @@ $initiales = strtoupper(substr($resto['nom'], 0, 2));
                     const dlBtn = document.getElementById("download-pdf-btn");
                     if (dlBtn) {
                         dlBtn.onclick = function () {
+                            trackQrDownload();
                             const element = document.getElementById("qr-export-zone");
                             setTimeout(() => {
                                 html2pdf().set({
