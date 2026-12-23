@@ -58,9 +58,14 @@ function getEmailTemplate($title, $content, $btnText = '', $btnLink = '') {
         $safeBtnText = esc($btnText);
         $safeBtnLink = esc($btnLink);
         $buttonHtml = "
-        <div style='text-align: center; margin: 30px 0;'>
-          <a href='{$safeBtnLink}' style='background-color: #c2410c; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 15px; display: inline-block;'>{$safeBtnText}</a>
-        </div>";
+        <table role='presentation' align='center' cellpadding='0' cellspacing='0' border='0' style='margin: 30px auto;'>
+          <tr>
+            <td bgcolor='#c2410c' style='background-color: #c2410c; border-radius: 8px; padding: 14px 28px;'>
+              <a href='{$safeBtnLink}' style='color: #ffffff; text-decoration: none; font-weight: bold; font-size: 15px; display: inline-block;'>{$safeBtnText}</a>
+            </td>
+          </tr>
+        </table>
+        <p style='text-align: center; font-size: 13px; color: #9ca3af; margin: 0 0 24px 0;'>Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href='{$safeBtnLink}' style='color: #c2410c; word-break: break-all;'>{$safeBtnLink}</a></p>";
     }
 
     return "

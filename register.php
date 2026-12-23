@@ -11,66 +11,116 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom_resto = trim($_POST['nom_resto'] ?? '');
     $telephone = trim($_POST['telephone'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
+    $confirm_email = strtolower(trim($_POST['confirm_email'] ?? ''));
     $password = $_POST['password'] ?? '';
     $confirm_password = $_POST['confirm_password'] ?? '';
-    
-    // On génère le slug à partir du nom (ex: "Le Comptoir" -> "le-comptoir")
-    $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $nom_resto)));
-    $slug = trim($slug, '-');
-    if ($slug === '') {
+
+    // Slug de base dérivé du nom (ex: "Le Comptoir" -> "le-comptoir").
+    // Le NOM n'a pas à être unique : plusieurs établissements peuvent s'appeler pareil.
+    // Seul le slug (URL publique du menu) doit l'être : on lui ajoutera -2, -3… si besoin.
+    $slugBase = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $nom_resto)));
+    $slugBase = trim($slugBase, '-');
+    if ($slugBase === '') {
         // Nom en arabe (ou sans lettres latines) : on génère un identifiant unique
-        $slug = 'resto-' . bin2hex(random_bytes(3));
+        $slugBase = 'resto-' . bin2hex(random_bytes(3));
     }
 
-    if (empty($nom_resto) || empty($telephone) || empty($email) || empty($password)) {
+    if (empty($nom_resto) || empty($telephone) || empty($email) || empty($confirm_email) || empty($password)) {
         $error = "Tous les champs sont obligatoires.";
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "L'adresse email semble invalide. Vérifiez-la bien, le mail de confirmation partira dessus.";
+    } elseif ($email !== $confirm_email) {
+        $error = "Les deux adresses email ne correspondent pas. Vérifiez‑les bien : c'est dessus que partira le mail d'activation.";
     } elseif (strlen($password) < 8) {
         $error = "Le mot de passe doit contenir au moins 8 caractères.";
     } elseif ($password !== $confirm_password) {
         $error = "Les deux mots de passe ne correspondent pas.";
     } else {
         $pdo = getDB();
-        
-        // Vérifier si l'email ou le slug existe déjà
-        $stmtCheck = $pdo->prepare("SELECT id FROM users WHERE email = ? UNION SELECT id FROM restaurants WHERE slug = ?");
-        $stmtCheck->execute([$email, $slug]);
+
+        // Seul l'EMAIL doit être unique (le nom, lui, peut être repris par un autre établissement).
+        $stmtCheck = $pdo->prepare("SELECT id, email_verified FROM users WHERE email = ?");
+        $stmtCheck->execute([$email]);
+        $existingUser = $stmtCheck->fetch();
+
         $ip = client_ip();
         $reg_limited = rate_limit_count('register:' . $ip, 3600) >= 5;
         if (!$reg_limited) { rate_limit_hit('register:' . $ip, 3600); }
 
         if ($reg_limited) {
             $error = "Trop d'inscriptions depuis votre connexion. Réessayez plus tard.";
-        } elseif ($stmtCheck->fetch()) {
-            $error = "Cet email est déjà utilisé, ou un restaurant avec ce nom existe déjà.";
+        } elseif ($existingUser && $existingUser['email_verified']) {
+            $error = "Cet email est déjà utilisé. Connectez-vous, ou utilisez un autre email.";
+        } elseif ($existingUser) {
+            // Compte créé mais jamais activé (ex : faute de frappe dans l'email) :
+            // pas de doublon, on oriente vers la correction / le renvoi du mail.
+            $error = "Un compte non activé existe déjà pour cet email. Si l'adresse est fausse ou le mail perdu, <a href=\"resend_verification.php\" style=\"font-weight:700;text-decoration:underline;\">corrigez l'email ou renvoyez le lien d'activation</a>.";
         } else {
-            try {
+            $expirySupported = email_token_expiry_supported($pdo);
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $expires_at = date('Y-m-d 23:59:59', strtotime('+14 days'));
+
+            // Slug unique : base, puis -2, -3… si déjà pris (homonymes, casse, ponctuation…)
+            $makeSlug = function ($n) use ($slugBase) {
+                if ($n <= 1) return substr($slugBase, 0, 150);
+                $suffix = '-' . $n;
+                return rtrim(substr($slugBase, 0, 150 - strlen($suffix)), '-') . $suffix;
+            };
+            $stmtSlug = $pdo->prepare("SELECT 1 FROM restaurants WHERE slug = ?");
+            $slugNum = 1;
+            $slug = $makeSlug(1);
+            while (true) {
+                $stmtSlug->execute([$slug]);
+                if (!$stmtSlug->fetchColumn()) break;
+                $slugNum++;
+                $slug = $makeSlug($slugNum);
+                if ($slugNum > 999) break;
+            }
+
+            // Transaction + envoi du mail ; si un homonyme s'inscrit en même temps et prend
+            // le slug entre le contrôle et l'insert (violation 23505), on réessaie avec le suivant.
+            for ($attempt = 1; $attempt <= 5 && $error === '' && $success === ''; $attempt++) {
                 $pdo->beginTransaction();
-                
-                // 1. Créer le restaurant (Essai 14 jours)
-                $expires_at = date('Y-m-d 23:59:59', strtotime('+14 days'));
-                $stmtResto = $pdo->prepare("INSERT INTO restaurants (nom, slug, email, telephone, plan, expires_at, is_active, subscription_status) VALUES (?, ?, ?, ?, 'trial', ?, true, 'active')");
-                $stmtResto->execute([$nom_resto, $slug, $email, $telephone, $expires_at]);
-                $resto_id = $pdo->lastInsertId();
+                try {
+                    // 1. Créer le restaurant (Essai 14 jours) — INACTIF tant que l'email n'est pas vérifié
+                    $stmtResto = $pdo->prepare("INSERT INTO restaurants (nom, slug, email, telephone, plan, expires_at, is_active, subscription_status) VALUES (?, ?, ?, ?, 'trial', ?, false, 'active')");
+                    $stmtResto->execute([$nom_resto, $slug, $email, $telephone, $expires_at]);
+                    $resto_id = $pdo->lastInsertId();
 
-                // 2. Créer l'utilisateur (inactif jusqu'à la vérification)
-                $hash = password_hash($password, PASSWORD_DEFAULT);
-                $token = bin2hex(random_bytes(32));
-                
-                $stmtUser = $pdo->prepare("INSERT INTO users (restaurant_id, email, password_hash, role, is_active, email_verified, email_token) VALUES (?, ?, ?, 'gerant', false, false, ?)");
-                $stmtUser->execute([$resto_id, $email, $hash, hash('sha256', $token)]);
+                    // 2. Créer l'utilisateur (inactif jusqu'à la vérification)
+                    $token = bin2hex(random_bytes(32));
+                    if ($expirySupported) {
+                        $stmtUser = $pdo->prepare("INSERT INTO users (restaurant_id, email, password_hash, role, is_active, email_verified, email_token, email_token_expires) VALUES (?, ?, ?, 'gerant', false, false, ?, ?)");
+                        $stmtUser->execute([$resto_id, $email, $hash, hash('sha256', $token), date('Y-m-d H:i:s', strtotime('+48 hours'))]);
+                    } else {
+                        $stmtUser = $pdo->prepare("INSERT INTO users (restaurant_id, email, password_hash, role, is_active, email_verified, email_token) VALUES (?, ?, ?, 'gerant', false, false, ?)");
+                        $stmtUser->execute([$resto_id, $email, $hash, hash('sha256', $token)]);
+                    }
 
-                // 3. Envoyer l'email de vérification
-                $verifyLink = "https://menu.fennetech.com/verify.php?token=" . $token;
-                if (sendVerificationEmail($email, $nom_resto, $verifyLink)) {
-                    $pdo->commit();
-                    $success = "Votre compte a été créé ! Vérifiez votre boîte mail pour l'activer.";
-                } else {
-                    $pdo->rollBack();
-                    $error = "Erreur lors de l'envoi de l'email. Veuillez réessayer.";
+                    // 3. Envoyer l'email de vérification (commit seulement si Brevo accepte)
+                    $verifyLink = "https://menu.fennetech.com/verify.php?token=" . $token;
+                    if (sendVerificationEmail($email, $nom_resto, $verifyLink)) {
+                        $pdo->commit();
+                        $success = "Votre compte a été créé ! Un email d'activation a été envoyé à <strong>" . htmlspecialchars($email, ENT_QUOTES, 'UTF-8') . "</strong>. Vérifiez votre boîte mail (et vos spams) pour l'activer."
+                            . "<br>Le lien de votre menu sera : <strong>menu.php?slug=" . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . "</strong>"
+                            . "<br>Adresse fausse ou mail non reçu ? <a href=\"resend_verification.php\" style=\"font-weight:700;text-decoration:underline;\">Corrigez l'email ou renvoyez le lien</a>.";
+                    } else {
+                        $pdo->rollBack();
+                        $error = "Erreur lors de l'envoi de l'email. Veuillez réessayer.";
+                    }
+                } catch (PDOException $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    $isSlugConflict = ($e->getCode() === '23505' && strpos($e->getMessage(), 'restaurants_slug') !== false);
+                    if ($isSlugConflict && $attempt < 5) {
+                        $slugNum++;
+                        $slug = $makeSlug($slugNum);
+                        continue;
+                    }
+                    $error = "Une erreur est survenue lors de la création du compte.";
+                } catch (Exception $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    $error = "Une erreur est survenue lors de la création du compte.";
                 }
-            } catch (Exception $e) {
-                $pdo->rollBack();
-                $error = "Une erreur est survenue lors de la création du compte.";
             }
         }
     }
@@ -113,21 +163,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="POST">
                 <div class="form-group">
                     <label>Nom du restaurant</label>
-                    <input type="text" name="nom_resto" placeholder="Ex: Pizzeria Chez Paul" required>
+                    <input type="text" name="nom_resto" placeholder="Ex: Pizzeria Chez Paul" required value="<?= htmlspecialchars($_POST['nom_resto'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-group">
                     <label>Numéro de téléphone</label>
-                    <input type="tel" name="telephone" placeholder="Ex: 0550 12 34 56" required>
+                    <input type="tel" name="telephone" placeholder="Ex: 0550 12 34 56" required value="<?= htmlspecialchars($_POST['telephone'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-group">
                     <label>Email</label>
-                    <input type="email" name="email" placeholder="votre@email.com" required>
+                    <input type="email" name="email" placeholder="votre@email.com" required value="<?= htmlspecialchars($_POST['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+                <div class="form-group">
+                    <label>Confirmer l'email</label>
+                    <input type="email" name="confirm_email" placeholder="Répétez votre email" required value="<?= htmlspecialchars($_POST['confirm_email'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <p style="font-size:0.78rem;color:#6b7280;margin-top:0.35rem;">Le mail d'activation partira sur cette adresse : vérifiez-la bien.</p>
                 </div>
                 
                 <div class="form-group">
                     <label>Mot de passe</label>
                     <div class="password-wrapper">
-                        <input type="password" name="password" id="reg-pass" placeholder="Min. 6 caractères" required>
+                        <input type="password" name="password" id="reg-pass" placeholder="Min. 8 caractères" required>
                         <button type="button" class="toggle-password" onclick="togglePassword('reg-pass', this)">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         </button>

@@ -352,7 +352,7 @@ $net_profit = round($net_profit - $total_refunded_global, 2);
 $stmtEligiblePay = $pdo->query("
     SELECT p.id, p.plan, p.montant, COALESCE(p.refunded_amount, 0) AS refunded_amount,
            p.statut, p.created_at, p.reference, p.payment_method, p.chargily_checkout_id,
-           r.nom AS resto_nom, r.is_test
+           r.id AS resto_id, r.nom AS resto_nom, r.is_test
     FROM payments p
     JOIN restaurants r ON p.restaurant_id = r.id
     WHERE p.statut = 'valide'
@@ -530,7 +530,7 @@ $stmtPaymentsHist = $pdo->prepare("
 $stmtPaymentsHist->execute($payHistParams);
 $payments = $stmtPaymentsHist->fetchAll();
 $all_restos_for_select = $pdo->query("
-    SELECT id, nom, expires_at, telephone, is_early_adopter,
+    SELECT id, nom, slug, expires_at, telephone, is_early_adopter,
            billing_name, billing_address, billing_activity, billing_nif, billing_rc, billing_nis,
            (SELECT u.email FROM users u WHERE u.restaurant_id = restaurants.id AND u.role = 'gerant' ORDER BY u.id LIMIT 1) AS gerant_email
     FROM restaurants ORDER BY nom ASC
@@ -1365,8 +1365,8 @@ $suggestions = $stmtSugg->fetchAll();
                             <select id="refund-resto-select" onchange="filterRefundPayments()" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:border-rose-500 outline-none">
                                 <option value="">— Tous les restaurants —</option>
                                 <?php foreach ($all_restos_for_select as $ar): ?>
-                                    <option value="<?= htmlspecialchars(mb_strtolower($ar['nom'], 'UTF-8')) ?>">
-                                        <?= htmlspecialchars($ar['nom']) ?>
+                                    <option value="<?= (int)$ar['id'] ?>" data-name="<?= htmlspecialchars(mb_strtolower($ar['nom'], 'UTF-8')) ?>">
+                                        <?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?><?= !empty($ar['slug']) ? ' (/' . htmlspecialchars($ar['slug'], ENT_QUOTES, 'UTF-8') . ')' : '' ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -1398,7 +1398,8 @@ $suggestions = $stmtSugg->fetchAll();
                 $searchBlob = mb_strtolower($refLabel . ' #' . (int)$ep['id'] . ' ' . $modeTag . $extraId . ' ' . $ep['resto_nom'] . ' ' . $planLabel . ' ' . $ep['plan'] . ' ' . $ep['montant'] . ' ' . $dateLabel, 'UTF-8');
             ?>
                 <option value="<?= (int)$ep['id'] ?>"
-                        data-resto="<?= htmlspecialchars(mb_strtolower($ep['resto_nom'], 'UTF-8')) ?>"
+                        data-resto="<?= (int)$ep['resto_id'] ?>"
+                        data-resto-name="<?= htmlspecialchars(mb_strtolower($ep['resto_nom'], 'UTF-8')) ?>"
                         data-search="<?= htmlspecialchars($searchBlob) ?>"
                         data-reste="<?= htmlspecialchars((string)$reste) ?>">
                     <?= htmlspecialchars($optionText) ?>
@@ -1722,7 +1723,7 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Ajouter un paiement</h2>
             <form action="actions/add_manual_payment.php" method="POST" class="flex flex-col gap-4">
-                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" id="manual-resto" required onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>" data-early="<?= !empty($ar['is_early_adopter']) ? '1' : '0' ?>"><?= htmlspecialchars($ar['nom']) ?></option><?php endforeach; ?></select></div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" id="manual-resto" required onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>" data-early="<?= !empty($ar['is_early_adopter']) ? '1' : '0' ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?><?= !empty($ar['gerant_email']) ? ' — ' . htmlspecialchars($ar['gerant_email'], ENT_QUOTES, 'UTF-8') : (!empty($ar['slug']) ? ' (/' . htmlspecialchars($ar['slug'], ENT_QUOTES, 'UTF-8') . ')' : '') ?></option><?php endforeach; ?></select></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Formule</label><select name="plan" id="manual-plan" onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5">
                     <option value="monthly" data-price="<?= $price_monthly ?>">Mensuel (<?= $price_monthly ?> DZD)</option>
                     <option value="3_months" data-price="<?= $price_3_months ?>">3 Mois (<?= $price_3_months ?> DZD)</option>
@@ -1778,7 +1779,7 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant *</label><select name="resto_id" id="ci-resto" required onchange="invoiceLibreChanged()" class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>" data-early="<?= !empty($ar['is_early_adopter']) ? '1' : '0' ?>" data-expires="<?= !empty($ar['expires_at']) ? substr((string)$ar['expires_at'], 0, 10) : '' ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant *</label><select name="resto_id" id="ci-resto" required onchange="invoiceLibreChanged()" class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>" data-early="<?= !empty($ar['is_early_adopter']) ? '1' : '0' ?>" data-expires="<?= !empty($ar['expires_at']) ? substr((string)$ar['expires_at'], 0, 10) : '' ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?><?= !empty($ar['gerant_email']) ? ' — ' . htmlspecialchars($ar['gerant_email'], ENT_QUOTES, 'UTF-8') : (!empty($ar['slug']) ? ' (/' . htmlspecialchars($ar['slug'], ENT_QUOTES, 'UTF-8') . ')' : '') ?></option><?php endforeach; ?></select></div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div><label class="block text-sm font-bold text-gray-700 mb-1">Formule *</label><select name="plan" id="ci-plan" onchange="invoiceLibreChanged()" class="w-full border border-gray-300 rounded-lg p-2.5">
                         <option value="monthly" data-price="<?= $price_monthly ?>" data-months="1">Mensuel (1 mois)</option>
@@ -1843,7 +1844,7 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
                             data-brc="<?= htmlspecialchars((string)($ar['billing_rc'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                             data-bnis="<?= htmlspecialchars((string)($ar['billing_nis'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                             data-bemail="<?= htmlspecialchars((string)($ar['gerant_email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                            data-bphone="<?= htmlspecialchars((string)($ar['telephone'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?></option>
+                            data-bphone="<?= htmlspecialchars((string)($ar['telephone'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?><?= !empty($ar['gerant_email']) ? ' — ' . htmlspecialchars($ar['gerant_email'], ENT_QUOTES, 'UTF-8') : (!empty($ar['slug']) ? ' (/' . htmlspecialchars($ar['slug'], ENT_QUOTES, 'UTF-8') . ')' : '') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -2437,7 +2438,7 @@ function filterRefundPayments() {
                     opt.hidden = false;
                     return;
                 }
-                const rName = (opt.value || '').toLowerCase();
+                const rName = (opt.getAttribute('data-name') || opt.textContent || '').toLowerCase();
                 const matches = restoQuery === '' || rName.includes(restoQuery);
                 opt.hidden = !matches;
                 if (matches) {
@@ -2459,7 +2460,7 @@ function filterRefundPayments() {
                 }
             }
 
-            const selectedResto = (restoSelect.value || '').toLowerCase();
+            const selectedResto = restoSelect.value || '';
             let matchingPaymentsCount = 0;
 
             // 2. Filtrer les paiements selon le restaurant sélectionné/recherché + mot-clé paiement
@@ -2468,12 +2469,13 @@ function filterRefundPayments() {
                     opt.hidden = false;
                     return;
                 }
-                const optResto = (opt.getAttribute('data-resto') || '').toLowerCase();
+                const optResto = opt.getAttribute('data-resto') || '';
+                const optRestoName = (opt.getAttribute('data-resto-name') || '').toLowerCase();
                 const optSearch = (opt.getAttribute('data-search') || '').toLowerCase();
 
                 const matchesResto = selectedResto !== ''
                     ? optResto === selectedResto
-                    : (restoQuery === '' || optResto.includes(restoQuery));
+                    : (restoQuery === '' || optRestoName.includes(restoQuery));
 
                 const matchesPay = paySearch === '' || optSearch.includes(paySearch);
                 const isVisible = matchesResto && matchesPay;

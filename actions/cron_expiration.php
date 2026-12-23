@@ -20,6 +20,29 @@ if ($claim->rowCount() === 0) {
     die("Déjà exécuté aujourd'hui.");
 }
 
+// --- 0. NETTOYER LES COMPTES JAMAIS ACTIVÉS (email jamais confirmé) ---
+// Après 30 jours sans activation, l'établissement (essai jamais démarré) est supprimé :
+// CASCADE libère le slug et l'email. Jamais s'il a un paiement, une facture,
+// ou un autre utilisateur gérant vérifié sur le même restaurant.
+$cleanup_count = 0;
+$cleanup_cutoff = date('Y-m-d H:i:s', strtotime('-30 days'));
+$stmtCleanup = $pdo->prepare("
+    SELECT r.id
+    FROM restaurants r
+    JOIN users u ON u.restaurant_id = r.id AND u.role = 'gerant' AND u.email_verified = false
+    WHERE u.created_at < ?
+      AND NOT EXISTS (SELECT 1 FROM users uv WHERE uv.restaurant_id = r.id AND uv.role = 'gerant' AND uv.email_verified = true)
+      AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.restaurant_id = r.id)
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.restaurant_id = r.id)
+");
+$stmtCleanup->execute([$cleanup_cutoff]);
+foreach ($stmtCleanup->fetchAll() as $stale) {
+    clearMenuCacheByRestaurant($pdo, (int)$stale['id']);
+    $stmtDel = $pdo->prepare("DELETE FROM restaurants WHERE id = ?");
+    $stmtDel->execute([(int)$stale['id']]);
+    if ($stmtDel->rowCount() > 0) $cleanup_count++;
+}
+
 // --- 1. VÉRIFIER LES EXPIRATIONS DANS 3 JOURS ---
 $date_3_jours = date('Y-m-d', strtotime('+3 days'));
 $stmt = $pdo->prepare("
@@ -57,5 +80,5 @@ foreach ($expired as $user) {
     sendExpiredEmail($user['email'], $user['resto_nom']);
 }
 
-echo "Vérification terminée. " . count($expiring_soon) . " avertissements envoyés, " . count($expired) . " expirations notifiées.";
+echo "Vérification terminée. " . count($expiring_soon) . " avertissements envoyés, " . count($expired) . " expirations notifiées, " . $cleanup_count . " comptes non activés supprimés.";
 ?>

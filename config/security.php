@@ -79,6 +79,25 @@ if (!defined('FENNEC_SECURITY_LOADED')) {
     }
 
     // ---------------------------------------------------------------
+    // Expiration des tokens de vérification d'email (colonne ajoutée par
+    // sql/email_token_expiry.sql). Le code fonctionne aussi avant l'application
+    // de la migration : les requêtes s'adaptent selon la présence de la colonne.
+    // ---------------------------------------------------------------
+    if (!function_exists('email_token_expiry_supported')) {
+        function email_token_expiry_supported($pdo) {
+            static $supported = null;
+            if ($supported !== null) return $supported;
+            try {
+                $stmt = $pdo->query("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'email_token_expires' LIMIT 1");
+                $supported = (bool)$stmt->fetchColumn();
+            } catch (Throwable $e) {
+                $supported = false;
+            }
+            return $supported;
+        }
+    }
+
+    // ---------------------------------------------------------------
     // Liens externes : seuls http:// et https:// sont acceptés (jamais javascript:)
     // ---------------------------------------------------------------
     if (!function_exists('safe_url')) {

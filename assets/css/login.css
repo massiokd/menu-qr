@@ -19,4 +19,5 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background-color:var(--bg);backg
 .toggle-password{position:absolute;right:4px;top:50%;transform:translateY(-50%);cursor:pointer;color:#9ca3af;background:none;border:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;transition:color .2s}
 .toggle-password:hover{color:var(--brand)}
 .login-card a{color:var(--brand);font-weight:600}
+.login-card a.btn-submit{color:#fff;text-decoration:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

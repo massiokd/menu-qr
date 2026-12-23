@@ -7,21 +7,37 @@ $isSuccess = false;
 
 if (!empty($token)) {
     $pdo = getDB();
-    
-    // On cherche un utilisateur avec ce token
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email_token IN (?, ?) AND email_verified = false");
+
+    // On cherche un utilisateur avec ce token (hashé, ou ancien format brut accepté)
+    // + expiration si la colonne existe (les anciens tokens sans date restent acceptés)
+    $expirySupported = email_token_expiry_supported($pdo);
+    $expiryClause = $expirySupported ? " AND (email_token_expires IS NULL OR email_token_expires > (NOW() AT TIME ZONE 'Africa/Algiers'))" : "";
+    $stmt = $pdo->prepare("SELECT id, restaurant_id FROM users WHERE email_token IN (?, ?) AND email_verified = false" . $expiryClause);
     $stmt->execute([$token, hash('sha256', (string)$token)]);
     $user = $stmt->fetch();
 
     if ($user) {
-        // On active le compte
-        $stmtUpdate = $pdo->prepare("UPDATE users SET email_verified = true, is_active = true, email_token = NULL WHERE id = ?");
-        $stmtUpdate->execute([$user['id']]);
-        
-        $message = "Votre compte a été activé avec succès ! Vous pouvez maintenant vous connecter.";
-        $isSuccess = true;
+        // On active le compte (utilisateur + établissement, créés inactifs à l'inscription)
+        $pdo->beginTransaction();
+        try {
+            $setToken = $expirySupported
+                ? "email_verified = true, is_active = true, email_token = NULL, email_token_expires = NULL"
+                : "email_verified = true, is_active = true, email_token = NULL";
+            $stmtUpdate = $pdo->prepare("UPDATE users SET " . $setToken . " WHERE id = ? AND email_verified = false");
+            $stmtUpdate->execute([$user['id']]);
+            if (!empty($user['restaurant_id'])) {
+                $stmtResto = $pdo->prepare("UPDATE restaurants SET is_active = true WHERE id = ?");
+                $stmtResto->execute([$user['restaurant_id']]);
+            }
+            $pdo->commit();
+            $message = "Votre compte a été activé avec succès ! Vous pouvez maintenant vous connecter.";
+            $isSuccess = true;
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $message = "Une erreur est survenue lors de l'activation. Réessayez ou contactez le support.";
+        }
     } else {
-        $message = "Ce lien d'activation est invalide ou a déjà été utilisé.";
+        $message = "Ce lien d'activation est invalide, expiré ou a déjà été utilisé. Si votre compte n'est pas encore activé, vous pouvez demander un nouveau lien sur la page de connexion.";
     }
 } else {
     $message = "Lien d'activation manquant.";

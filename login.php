@@ -15,6 +15,7 @@ session_set_cookie_params([
 
 $error = '';
 $showSecondCodeForm = false;
+$showResendLink = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
@@ -100,7 +101,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = strtolower(trim($_POST['email'] ?? ''));
         $password = $_POST['password'] ?? '';
 
-        $stmt = $pdo->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND is_active = true LIMIT 1");
+        // Comptes inactifs inclus : on doit pouvoir dire « pas encore activé » après mot de passe correct
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
         $acct_key = 'acct:' . $ip . ':' . sha1($email);
@@ -112,12 +114,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($lockoutTs !== false && $lockoutTs > time()) {
                 $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
             } elseif (password_verify($password, $user['password_hash'])) {
-                // Le super admin garde son compteur jusqu'à la validation du 2e code (sinon contournement possible)
-                if ($user['role'] !== 'super_admin') {
-                    $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
-                    $stmtReset->execute([$user['id']]);
-                }
-                if ($user['role'] === 'super_admin') {
+                // Compte gérant jamais activé (email non confirmé) : pas de session, on propose la correction/renvoi.
+                // N'affiché qu'après mot de passe correct, pour ne rien révéler à un tiers.
+                if ($user['role'] === 'gerant' && empty($user['email_verified'])) {
+                    $error = "Ce compte n'est pas encore activé. Vérifiez votre boîte mail, ou corrigez l'adresse si elle était fausse.";
+                    $showResendLink = true;
+                } elseif (empty($user['is_active'])) {
+                    // Compte désactivé (hors cas « jamais activé » ci-dessus) : erreur générique, comme avant
+                    $error = "Email ou mot de passe incorrect.";
+                } elseif ($user['role'] === 'super_admin') {
+                    // Le super admin garde son compteur jusqu'à la validation du 2e code (sinon contournement possible)
                     session_name('FENNEC_ADMIN');
                     session_start();
                     session_regenerate_id(true);
@@ -127,6 +133,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $showSecondCodeForm = true;
                 } else {
+                    $stmtReset = $pdo->prepare("UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE id = ?");
+                    $stmtReset->execute([$user['id']]);
+
                     session_name('FENNEC_GERANT');
                     session_start();
                     session_regenerate_id(true);
@@ -210,6 +219,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <?php if ($error): ?>
             <div class="error-msg"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php if ($showResendLink): ?>
+                <p style="text-align:center;font-size:0.85rem;margin-top:-0.35rem;margin-bottom:1rem;"><a href="resend_verification.php" style="color:var(--brand);font-weight:700;">Corriger mon email / renvoyer l'activation</a></p>
+            <?php endif; ?>
         <?php endif; ?>
 
         <?php if ($showSecondCodeForm): ?>
@@ -247,6 +259,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 <div style="text-align: center; margin-top: 1rem;">
                     <a href="forgot_password.php" style="color: var(--text-gray); font-size: 0.85rem; text-decoration: none;">Mot de passe oublié ?</a>
+                    <span style="color: var(--text-gray); font-size: 0.85rem;"> · </span>
+                    <a href="resend_verification.php" style="color: var(--text-gray); font-size: 0.85rem; text-decoration: none;">Email d'activation non reçu ?</a>
                 </div>
                 <button type="submit" class="btn-submit">Se connecter</button>
             </form>
