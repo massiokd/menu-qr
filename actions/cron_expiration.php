@@ -22,24 +22,35 @@ if ($claim->rowCount() === 0) {
 
 // --- 0. NETTOYER LES COMPTES JAMAIS ACTIVÉS (email jamais confirmé) ---
 // Après 30 jours sans activation, l'établissement (essai jamais démarré) est supprimé :
-// CASCADE libère le slug et l'email. Jamais s'il a un paiement, une facture,
-// ou un autre utilisateur gérant vérifié sur le même restaurant.
+// CASCADE libère le slug et l'email. Garde-fous : restaurant ET gérant inactifs
+// (un compte legacy actif mais non vérifié n'est JAMAIS supprimé), aucun paiement,
+// aucune facture, aucun gérant vérifié sur le même restaurant. Le DELETE re-teste
+// toutes les gardes (pas seulement le SELECT) pour éviter toute course.
 $cleanup_count = 0;
 $cleanup_cutoff = date('Y-m-d H:i:s', strtotime('-30 days'));
 $stmtCleanup = $pdo->prepare("
     SELECT r.id
     FROM restaurants r
-    JOIN users u ON u.restaurant_id = r.id AND u.role = 'gerant' AND u.email_verified = false
-    WHERE u.created_at < ?
+    JOIN users u ON u.restaurant_id = r.id AND u.role = 'gerant' AND u.email_verified = false AND u.is_active = false
+    WHERE r.is_active = false
+      AND u.created_at < ?
       AND NOT EXISTS (SELECT 1 FROM users uv WHERE uv.restaurant_id = r.id AND uv.role = 'gerant' AND uv.email_verified = true)
       AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.restaurant_id = r.id)
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.restaurant_id = r.id)
 ");
 $stmtCleanup->execute([$cleanup_cutoff]);
+$stmtDel = $pdo->prepare("
+    DELETE FROM restaurants r
+    WHERE r.id = ?
+      AND r.is_active = false
+      AND EXISTS (SELECT 1 FROM users u WHERE u.restaurant_id = r.id AND u.role = 'gerant' AND u.email_verified = false AND u.is_active = false AND u.created_at < ?)
+      AND NOT EXISTS (SELECT 1 FROM users uv WHERE uv.restaurant_id = r.id AND uv.role = 'gerant' AND uv.email_verified = true)
+      AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.restaurant_id = r.id)
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.restaurant_id = r.id)
+");
 foreach ($stmtCleanup->fetchAll() as $stale) {
     clearMenuCacheByRestaurant($pdo, (int)$stale['id']);
-    $stmtDel = $pdo->prepare("DELETE FROM restaurants WHERE id = ?");
-    $stmtDel->execute([(int)$stale['id']]);
+    $stmtDel->execute([(int)$stale['id'], $cleanup_cutoff]);
     if ($stmtDel->rowCount() > 0) $cleanup_count++;
 }
 

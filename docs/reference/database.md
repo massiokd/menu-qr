@@ -44,7 +44,7 @@ predefined_categories, predefined_supplements, app_settings, invoice_counters : 
 - `register.php` : seul `users.email` est unique. Compte vérifié → erreur « déjà utilisé » ; compte **non vérifié** → renvoi vers `resend_verification.php` (pas de doublon). Slug généré unique par suffixe `-2`, `-3`… (retry sur violation 23505).
 - `resend_verification.php` : renvoi du lien et **correction de l'adresse** (faute de frappe) pour un compte non activé, après vérification du mot de passe. Met à jour `users.email` + `restaurants.email` en transaction, régénère le token (48 h), repart l'essai à 14 jours. Le compte reste inactif jusqu'au clic sur le lien envoyé à la nouvelle adresse.
 - `verify.php` : active `users` **et** `restaurants` (`is_active=true`), invalide le token. Avant ce clic, le menu public du resto est invisible.
-- Cron (`actions/cron_expiration.php`, quotidien) : supprime les établissements dont le gérant est non vérifié depuis 30 jours, sans paiement/facture ni gérant vérifié (CASCADE, cache menu invalidé).
+- Cron (`actions/cron_expiration.php`, quotidien) : supprime les établissements jamais activés depuis 30 jours — restaurant **et** gérant inactifs uniquement (les comptes legacy actifs non vérifiés sont épargnés), sans paiement/facture ni gérant vérifié ; DELETE gardé atomique (CASCADE, cache menu invalidé).
 
 ## Fonctions et triggers
 

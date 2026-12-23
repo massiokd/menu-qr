@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($emailSaisi === '' && $nomResto === '') {
         $message = "Indiquez l'email utilisé à l'inscription, ou le nom exact de l'établissement.";
         $messageType = "error";
-    } elseif (($newEmail !== '' && !filter_var($newEmail, FILTER_VALIDATE_EMAIL)) || ($confirmNewEmail !== '' && $newEmail !== $confirmNewEmail)) {
-        $message = "Le nouvel email est invalide, ou les deux saisies ne correspondent pas.";
+    } elseif (($newEmail === '') !== ($confirmNewEmail === '') || ($newEmail !== '' && (!filter_var($newEmail, FILTER_VALIDATE_EMAIL) || $newEmail !== $confirmNewEmail))) {
+        $message = "Le nouvel email est invalide, ou les deux saisies ne correspondent pas (remplissez les deux ou aucun).";
         $messageType = "error";
     } elseif ($ipLimited || $acctLimited) {
         $message = "Trop de tentatives depuis votre connexion. Réessayez plus tard.";
@@ -42,21 +42,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         if (!$ipLimited) rate_limit_hit('resend_verify:' . $ip, 3600);
 
-        // Retrouve le compte non activé visé
+        // Retrouve le compte non activé visé : email d'abord (même politique de
+        // verrouillage qu'au login), repli par nom ensuite si l'email ne donne rien.
         $account = null;
+        $locked = false;
+        $triedIds = [];
+
         if ($emailSaisi !== '') {
-            $stmt = $pdo->prepare("SELECT u.id, u.email, u.password_hash, u.restaurant_id, r.nom AS resto_nom FROM users u JOIN restaurants r ON r.id = u.restaurant_id WHERE u.email = ? AND u.role = 'gerant' AND u.email_verified = false LIMIT 1");
+            $stmt = $pdo->prepare("SELECT u.id, u.email, u.password_hash, u.restaurant_id, u.failed_attempts, u.lockout_until, r.nom AS resto_nom FROM users u JOIN restaurants r ON r.id = u.restaurant_id WHERE LOWER(u.email) = ? AND u.role = 'gerant' AND u.email_verified = false AND u.is_active = false LIMIT 1");
             $stmt->execute([$emailSaisi]);
             $candidate = $stmt->fetch();
-            if ($candidate && password_verify($password, $candidate['password_hash'])) {
-                $account = $candidate;
+            if ($candidate) {
+                $triedIds[] = (int)$candidate['id'];
+                $lockoutTs = !empty($candidate['lockout_until']) ? strtotime((string)$candidate['lockout_until']) : false;
+                if ($lockoutTs !== false && $lockoutTs > time()) {
+                    $locked = true;
+                } elseif (password_verify($password, $candidate['password_hash'])) {
+                    $account = $candidate;
+                } else {
+                    $attempts = (int)($candidate['failed_attempts'] ?? 0) + 1;
+                    if ($attempts >= 20) {
+                        $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?")
+                            ->execute([$attempts, date('Y-m-d H:i:s', strtotime('+15 minutes')), $candidate['id']]);
+                    } else {
+                        $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?")->execute([$attempts, $candidate['id']]);
+                    }
+                }
             }
-        } else {
-            // Repli par nom exact : plusieurs établissements peuvent porter le même nom,
-            // on teste le mot de passe sur les candidats non activés (plafonné à 20).
-            $stmt = $pdo->prepare("SELECT u.id, u.email, u.password_hash, u.restaurant_id, r.nom AS resto_nom FROM users u JOIN restaurants r ON r.id = u.restaurant_id WHERE r.nom = ? AND u.role = 'gerant' AND u.email_verified = false ORDER BY u.id ASC LIMIT 20");
+        }
+
+        if (!$account && !$locked && $nomResto !== '') {
+            // Repli par nom : plusieurs établissements peuvent porter le même nom,
+            // on teste le mot de passe sur les candidats non activés (plafonné à 5,
+            // comptes verrouillés exclus, candidat déjà testé par email exclu).
+            $stmt = $pdo->prepare("SELECT u.id, u.email, u.password_hash, u.restaurant_id, u.lockout_until, r.nom AS resto_nom FROM users u JOIN restaurants r ON r.id = u.restaurant_id WHERE LOWER(r.nom) = LOWER(?) AND u.role = 'gerant' AND u.email_verified = false AND u.is_active = false ORDER BY u.id ASC LIMIT 5");
             $stmt->execute([$nomResto]);
             foreach ($stmt->fetchAll() as $candidate) {
+                if (in_array((int)$candidate['id'], $triedIds, true)) continue;
+                $lockoutTs = !empty($candidate['lockout_until']) ? strtotime((string)$candidate['lockout_until']) : false;
+                if ($lockoutTs !== false && $lockoutTs > time()) continue;
                 if (password_verify($password, $candidate['password_hash'])) {
                     $account = $candidate;
                     break;
@@ -64,12 +88,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        if (!$account) {
+        if ($locked) {
+            rate_limit_hit('resend_acct:' . $ip . ':' . sha1($idKey), 900);
+            $message = "Trop de tentatives sur ce compte. Réessayez plus tard.";
+            $messageType = "error";
+        } elseif (!$account) {
             rate_limit_hit('resend_acct:' . $ip . ':' . sha1($idKey), 900);
             // Message neutre : ne confirme ni l'existence du compte, ni le bon mot de passe
             $message = "Si un compte non activé correspond à ces informations, un email de vérification vient d'être envoyé à l'adresse du compte.";
             $messageType = "success";
         } else {
+            rate_limit_hit('resend_acct:' . $ip . ':' . sha1($idKey), 900);
             $targetEmail = $newEmail !== '' ? $newEmail : $account['email'];
 
             if ($targetEmail !== $account['email']) {
@@ -94,13 +123,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $pdo->prepare("UPDATE restaurants SET email = ? WHERE id = ?")->execute([$targetEmail, $account['restaurant_id']]);
                     }
                     $setToken = $expirySupported
-                        ? "email_token = ?, email_token_expires = ?, is_active = false, email_verified = false"
-                        : "email_token = ?, is_active = false, email_verified = false";
+                        ? "email_token = ?, email_token_expires = ?, is_active = false, email_verified = false, failed_attempts = 0, lockout_until = NULL"
+                        : "email_token = ?, is_active = false, email_verified = false, failed_attempts = 0, lockout_until = NULL";
                     $stmtToken = $pdo->prepare("UPDATE users SET " . $setToken . " WHERE id = ? AND email_verified = false");
                     if ($expirySupported) {
                         $stmtToken->execute([hash('sha256', $token), date('Y-m-d H:i:s', strtotime('+48 hours')), $account['id']]);
                     } else {
                         $stmtToken->execute([hash('sha256', $token), $account['id']]);
+                    }
+                    if ($stmtToken->rowCount() === 0) {
+                        // Le compte vient d'être vérifié entre-temps : tout annuler plutôt
+                        // que d'envoyer un lien jamais stocké (et désactiver un resto actif)
+                        throw new Exception('token_update_race');
                     }
                     // Le compte n'a jamais été activé : l'essai repart de 14 jours à partir de maintenant
                     $pdo->prepare("UPDATE restaurants SET expires_at = ?, is_active = false WHERE id = ?")

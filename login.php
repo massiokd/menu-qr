@@ -116,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif (password_verify($password, $user['password_hash'])) {
                 // Compte gérant jamais activé (email non confirmé) : pas de session, on propose la correction/renvoi.
                 // N'affiché qu'après mot de passe correct, pour ne rien révéler à un tiers.
-                if ($user['role'] === 'gerant' && empty($user['email_verified'])) {
+                if ($user['role'] === 'gerant' && empty($user['email_verified']) && empty($user['is_active'])) {
                     $error = "Ce compte n'est pas encore activé. Vérifiez votre boîte mail, ou corrigez l'adresse si elle était fausse.";
                     $showResendLink = true;
                 } elseif (empty($user['is_active'])) {
