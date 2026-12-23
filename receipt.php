@@ -140,7 +140,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .sign img { height: 78px; width: auto; display: block; margin: 2px auto; }
         .stamp-zone { width: 190px; height: 110px; border: 2px dashed #c4cad4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #9aa3b2; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin: 2px auto; overflow: hidden; background: #fff; }
         .stamp-zone img { max-height: 104px; max-width: 184px; width: auto; height: auto; }
-        .sign img.stamp-sign { width: 260px; height: auto; max-width: 260px; object-fit: contain; }
+        .sign img.stamp-sign { width: 200px; height: auto; max-width: 200px; object-fit: contain; }
         .legal { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12.5px; color: #1f2937; text-align: center; line-height: 1.6; }
         .actions { text-align: center; margin: 18px 0 30px; }
         .btn { background: #c2410c; color: #fff; border: 0; border-radius: 10px; padding: 13px 26px; font-weight: 700; font-size: 14px; cursor: pointer; }
@@ -163,10 +163,10 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .bon-amount .v { font-size: 24px; font-weight: 800; white-space: nowrap; }
         .bon-letters { text-align: right; color: #1f2937; font-size: 13px; font-style: italic; margin-top: 4px; }
         .bon-bottom { display: flex; justify-content: flex-end; margin-top: 34px; }
-        .bon-stamp-block { width: 300px; }
+        .bon-stamp-block { width: 240px; }
         .bon-stamp-label { color: #111827; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
         .bon-stamp-space { height: auto; margin-top: 4px; }
-        .bon-stamp-space img { width: 100%; max-width: 300px; height: auto; display: block; margin: 2px auto; object-fit: contain; }
+        .bon-stamp-space img { width: 100%; max-width: 240px; height: auto; display: block; margin: 2px auto; object-fit: contain; }
         @media screen and (max-width: 640px) { .inner { padding: 22px 16px; } .page { margin: 8px; } .two, .top { flex-direction: column; align-items: stretch; } .doc-title { text-align: left; } .totals { width: 100%; } table.items { table-layout: auto; } .bon-wrap { margin: 8px; } .bon-card { padding: 22px 16px; } .bon-logo img { height: 44px; } .bon-title { font-size: 21px; } .bon-row .k { flex-basis: 92px; } .bon-amount .v { font-size: 20px; } }
         @media print {
             @page { size: A4 portrait; margin: 10mm; }
