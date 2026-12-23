@@ -46,7 +46,7 @@ if (isset($_SESSION['manual_payment_tokens'][$form_token])) {
 
 // Date réelle d'encaissement (défaut : aujourd'hui, jamais dans le futur)
 $paid_date = trim((string)($_POST['payment_date'] ?? ''));
-$paidDateObj = DateTime::createFromFormat('Y-m-d', $paid_date);
+$paidDateObj = DateTime::createFromFormat('!Y-m-d', $paid_date); // '!' = minuit pour l'heure (sinon l'heure actuelle, qui passait le contrôle anti-futur)
 if (!$paidDateObj || $paidDateObj->format('Y-m-d') !== $paid_date) {
     $paidDateObj = new DateTime('today');
 }
