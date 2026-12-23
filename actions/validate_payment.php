@@ -23,7 +23,7 @@ $payment = $stmt->fetch();
 if ($payment) {
     $resto_id = (int)$payment['restaurant_id'];
 
-    $stmtRestoFlags = $pdo->prepare("SELECT expires_at, is_early_adopter FROM restaurants WHERE id = ?");
+    $stmtRestoFlags = $pdo->prepare("SELECT plan, expires_at, is_early_adopter FROM restaurants WHERE id = ?");
     $stmtRestoFlags->execute([$resto_id]);
     $restoRow = $stmtRestoFlags->fetch();
     $current_expiry = $restoRow['expires_at'] ?? null;
@@ -64,19 +64,25 @@ if ($payment) {
 
     // Calcul unique des dates (identique au paiement par carte) : la période commence aujourd'hui,
     // ou le lendemain de la fin de l'abonnement en cours si les achats s'additionnent.
-    $period = sub_period($current_expiry, $plan);
+    // Compte déjà à vie : ne jamais dégrader la formule (même garde que le webhook Chargily).
+    $alreadyLifetime = (($restoRow['plan'] ?? '') === 'lifetime');
+    $period = $alreadyLifetime ? null : sub_period($current_expiry, $plan);
     $period_start = $period ? $period['start'] : null;
     $expires_at = $period ? $period['end'] : null; // plan « à vie » : pas de date de fin
 
-    $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
-    $stmtUpdate->execute([$plan, $expires_at, $resto_id]);
+    if (!$alreadyLifetime) {
+        $stmtUpdate = $pdo->prepare("UPDATE restaurants SET plan = ?, expires_at = ?, is_active = true, subscription_status = 'active' WHERE id = ?");
+        $stmtUpdate->execute([$plan, $expires_at, $resto_id]);
+    }
 
     $datePart = !empty($payment['created_at']) ? date('Ymd', strtotime($payment['created_at'])) : date('Ymd');
     $cleanRef = !empty($payment['reference'])
         ? $payment['reference']
         : ('FNT-' . $datePart . '-' . str_pad((string)$payment_id, 5, '0', STR_PAD_LEFT));
 
-    $note_admin = "Votre paiement a été vérifié et validé avec succès. Merci !";
+    $note_admin = $alreadyLifetime
+        ? "Paiement vérifié sur un compte déjà à vie : aucun changement de formule. Merci !"
+        : "Votre paiement a été vérifié et validé avec succès. Merci !";
     $stmtPay = $pdo->prepare("UPDATE payments SET statut = 'valide', reference = ?, admin_note = ? WHERE id = ?");
     $stmtPay->execute([$cleanRef, $note_admin, $payment_id]);
 

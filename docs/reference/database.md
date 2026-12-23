@@ -46,6 +46,13 @@ predefined_categories, predefined_supplements, app_settings, invoice_counters : 
 - `verify.php` : active `users` **et** `restaurants` (`is_active=true`), invalide le token. Avant ce clic, le menu public du resto est invisible.
 - Cron (`actions/cron_expiration.php`, quotidien) : supprime les établissements jamais activés depuis 30 jours — restaurant **et** gérant inactifs uniquement (les comptes legacy actifs non vérifiés sont épargnés), sans paiement/facture ni gérant vérifié ; DELETE gardé atomique (CASCADE, cache menu invalidé).
 
+## Paiement manuel (super-admin)
+
+- `actions/add_manual_payment.php` : encaissement espèces/chèque/CCP enregistré `valide`, prolongation via `sub_period()` (même calcul que Chargily/CCP), ligne restaurant verrouillée (`FOR UPDATE`).
+- Montant **réellement encaissé** enregistré ; écart vs tarif attendu (catalogue `app_settings` moins remise premiers clients 25/20/16 %) exige un motif tracé dans `admin_note`.
+- Bon (`invoices.bon`) **obligatoire** dans le flux manuel : échec d'émission = rollback complet. Les demandes `en_attente` non-Chargily du même resto sont closes (`refuse`, note de remplacement). Jeton de formulaire anti-double-soumission (session).
+- Resto déjà `plan=lifetime` : paiement + bon enregistrés, **aucun changement de formule** (miroir du webhook et de `validate_payment.php`).
+
 ## Fonctions et triggers
 
 - `set_updated_at()` : `NEW.updated_at = NOW()` — triggers sur `categories`, `items`, `restaurants` uniquement.

@@ -530,8 +530,9 @@ $stmtPaymentsHist = $pdo->prepare("
 $stmtPaymentsHist->execute($payHistParams);
 $payments = $stmtPaymentsHist->fetchAll();
 $all_restos_for_select = $pdo->query("
-    SELECT id, nom, slug, expires_at, telephone, is_early_adopter,
+    SELECT id, nom, slug, plan, subscription_status, expires_at, telephone, is_early_adopter,
            billing_name, billing_address, billing_activity, billing_nif, billing_rc, billing_nis,
+           (SELECT COUNT(*) FROM payments p WHERE p.restaurant_id = restaurants.id AND p.statut = 'en_attente' AND COALESCE(p.payment_method, '') <> 'chargily') AS pending_count,
            (SELECT u.email FROM users u WHERE u.restaurant_id = restaurants.id AND u.role = 'gerant' ORDER BY u.id LIMIT 1) AS gerant_email
     FROM restaurants ORDER BY nom ASC
 ")->fetchAll();
@@ -1015,7 +1016,7 @@ $suggestions = $stmtSugg->fetchAll();
             <p class="text-xs text-gray-500 mt-0.5"><?= count($payments) ?> paiement(s) affiché(s) sur <?= $payHistTotal ?> pour ces filtres (100 maximum affichés)</p>
         </div>
         <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-            <button type="button" onclick="openModal('manual-payment-modal')" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Ajouter un paiement</button>
+            <button type="button" onclick="openModal('manual-payment-modal');updateManualAmount()" class="justify-center bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg font-bold shadow-md flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Ajouter un paiement</button>
             <a href="actions/export_csv.php?type=payments" class="justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-bold shadow-sm flex items-center gap-2 text-sm whitespace-nowrap"><i class="fa-solid fa-file-excel"></i> Exporter</a>
         </div>
     </div>
@@ -1090,6 +1091,29 @@ $suggestions = $stmtSugg->fetchAll();
     <?php endif; ?>
     <?php if (isset($_GET['bon_error'])): ?>
         <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Impossible de générer ou d'envoyer le bon pour ce paiement.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['success']) && $_GET['success'] === 'manual_payment' && !empty($_GET['pid'])): ?>
+        <?php
+        $stmtMp = $pdo->prepare("SELECT p.montant, p.plan, p.reference, r.nom, r.plan AS resto_plan, r.expires_at, i.number AS bon_number FROM payments p JOIN restaurants r ON r.id = p.restaurant_id LEFT JOIN invoices i ON i.payment_id = p.id AND i.doc_type = 'bon' WHERE p.id = ?");
+        $stmtMp->execute([(int)$_GET['pid']]);
+        $mp = $stmtMp->fetch();
+        if ($mp):
+            $mpExpiry = (!empty($mp['resto_plan']) && $mp['resto_plan'] === 'lifetime') ? 'À vie' : (!empty($mp['expires_at']) ? 'expire le ' . date('d/m/Y', strtotime($mp['expires_at'])) : 'À vie');
+        ?>
+        <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">
+            Paiement ajouté : <?= htmlspecialchars((string)$mp['nom'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars($plans_fr[$mp['plan']] ?? (string)$mp['plan'], ENT_QUOTES, 'UTF-8') ?> · <?= number_format((float)$mp['montant'], 0, ',', ' ') ?> DZD · réf. <?= htmlspecialchars((string)$mp['reference'], ENT_QUOTES, 'UTF-8') ?> · abonnement <?= htmlspecialchars($mpExpiry, ENT_QUOTES, 'UTF-8') ?>
+            <?php if (!empty($mp['bon_number'])): ?>· Bon n° <?= htmlspecialchars((string)$mp['bon_number'], ENT_QUOTES, 'UTF-8') ?> <a href="actions/generate_bon.php?id=<?= (int)$_GET['pid'] ?>" target="_blank" rel="noopener" class="underline font-bold">Voir le bon</a> · <a href="actions/generate_bon.php?id=<?= (int)$_GET['pid'] ?>&amp;send=1" class="underline font-bold" onclick="return confirm('Renvoyer le bon par e-mail au gérant ?')">Renvoyer par e-mail</a><?php endif; ?>
+        </div>
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'manual_payment_failed'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Échec de l'ajout du paiement : aucun encaissement n'a été enregistré. Vérifiez la configuration (bon de paiement) et réessayez.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'montant_ecart_sans_motif'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Montant différent du tarif attendu : le motif de l'écart est obligatoire. Aucun encaissement n'a été enregistré.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'invalid_input'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Données invalides pour l'ajout du paiement. Aucun encaissement n'a été enregistré.</div>
     <?php endif; ?>
 
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
@@ -1722,21 +1746,29 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
     <div id="manual-payment-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Ajouter un paiement</h2>
-            <form action="actions/add_manual_payment.php" method="POST" class="flex flex-col gap-4">
-                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" id="manual-resto" required onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>" data-early="<?= !empty($ar['is_early_adopter']) ? '1' : '0' ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?><?= !empty($ar['gerant_email']) ? ' — ' . htmlspecialchars($ar['gerant_email'], ENT_QUOTES, 'UTF-8') : (!empty($ar['slug']) ? ' (/' . htmlspecialchars($ar['slug'], ENT_QUOTES, 'UTF-8') . ')' : '') ?></option><?php endforeach; ?></select></div>
+            <form action="actions/add_manual_payment.php" method="POST" class="flex flex-col gap-4" onsubmit="return confirmManualPayment()">
+                <input type="hidden" name="form_token" value="<?= bin2hex(random_bytes(16)) ?>">
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Restaurant</label><select name="resto_id" id="manual-resto" required onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5"><?php foreach ($all_restos_for_select as $ar): ?><option value="<?= (int)$ar['id'] ?>" data-early="<?= !empty($ar['is_early_adopter']) ? '1' : '0' ?>" data-plan="<?= htmlspecialchars((string)($ar['plan'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-expires="<?= !empty($ar['expires_at']) ? substr((string)$ar['expires_at'], 0, 10) : '' ?>" data-pending="<?= (int)($ar['pending_count'] ?? 0) ?>"><?= htmlspecialchars($ar['nom'], ENT_QUOTES, 'UTF-8') ?><?= !empty($ar['gerant_email']) ? ' — ' . htmlspecialchars($ar['gerant_email'], ENT_QUOTES, 'UTF-8') : (!empty($ar['slug']) ? ' (/' . htmlspecialchars($ar['slug'], ENT_QUOTES, 'UTF-8') . ')' : '') ?></option><?php endforeach; ?></select>
+                <div id="manual-resto-info" class="text-xs text-gray-500 mt-1"></div></div>
                 <div><label class="block text-sm font-bold text-gray-700 mb-1">Formule</label><select name="plan" id="manual-plan" onchange="updateManualAmount()" class="w-full border border-gray-300 rounded-lg p-2.5">
-                    <option value="monthly" data-price="<?= $price_monthly ?>">Mensuel (<?= $price_monthly ?> DZD)</option>
-                    <option value="3_months" data-price="<?= $price_3_months ?>">3 Mois (<?= $price_3_months ?> DZD)</option>
-                    <option value="yearly" data-price="<?= $price_yearly ?>">Annuel (<?= $price_yearly ?> DZD)</option>
-                    <option value="lifetime" data-price="<?= $price_lifetime ?>">À vie (<?= $price_lifetime ?> DZD)</option>
+                    <option value="monthly" data-price="<?= $price_monthly ?>" data-months="1">Mensuel (<?= $price_monthly ?> DZD)</option>
+                    <option value="3_months" data-price="<?= $price_3_months ?>" data-months="3">3 Mois (<?= $price_3_months ?> DZD)</option>
+                    <option value="yearly" data-price="<?= $price_yearly ?>" data-months="12">Annuel (<?= $price_yearly ?> DZD)</option>
+                    <option value="lifetime" data-price="<?= $price_lifetime ?>" data-months="0">À vie (<?= $price_lifetime ?> DZD)</option>
                 </select></div>
-                <div><label class="block text-sm font-bold text-gray-700 mb-1">Moyen de paiement</label><select name="payment_method" required class="w-full border border-gray-300 rounded-lg p-2.5">
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Moyen de paiement</label><select name="payment_method" id="manual-method" required class="w-full border border-gray-300 rounded-lg p-2.5">
                     <option value="especes" selected>Espèces</option>
                     <option value="cheque">Chèque</option>
                     <option value="ccp_baridimob">CCP / BaridiMob</option>
                 </select></div>
-                <div><label class="block text-sm font-bold text-gray-700 mb-1">Montant (DZD)</label><input type="number" name="montant" id="manual-amount" value="<?= $price_monthly ?>" required class="w-full border border-gray-300 rounded-lg p-2.5"></div>
-                <div class="flex gap-2 mt-4"><button type="button" onclick="closeModal('manual-payment-modal')" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Annuler</button><button type="submit" class="flex-1 bg-green-600 text-white py-2.5 rounded-lg font-bold">Valider</button></div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Montant encaissé (DZD)</label><input type="number" name="montant" id="manual-montant" value="<?= $price_monthly ?>" min="1" step="1" required class="w-full border border-gray-300 rounded-lg p-2.5">
+                <div id="manual-pricing" class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 mt-1"></div></div>
+                <div><label class="block text-sm font-bold text-gray-700 mb-1">Motif si montant différent du tarif attendu</label><input type="text" name="motif_ecart" id="manual-motif" maxlength="500" placeholder="Ex : remise négociée, paiement partiel…" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                <div class="flex gap-3">
+                    <div class="flex-1"><label class="block text-sm font-bold text-gray-700 mb-1">Date d'encaissement</label><input type="date" name="payment_date" id="manual-date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                    <div class="flex-1"><label class="block text-sm font-bold text-gray-700 mb-1">Référence libre (chèque, virement…)</label><input type="text" name="reference_libre" maxlength="100" placeholder="Optionnel" class="w-full border border-gray-300 rounded-lg p-2.5"></div>
+                </div>
+                <div class="flex gap-2 mt-4"><button type="button" onclick="closeModal('manual-payment-modal')" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Annuler</button><button type="submit" id="manual-submit" class="flex-1 bg-green-600 text-white py-2.5 rounded-lg font-bold">Valider</button></div>
             </form>
         </div>
     </div>
@@ -2166,12 +2198,67 @@ function openEditModal(resto) {
         const PLAN_DISCOUNTS = { monthly: 0.25, '3_months': 0.20, yearly: 0.16, lifetime: 0 };
 
         function updateManualAmount() {
-            const select = document.getElementById('manual-plan');
+            const pr = updatePricing('manual', true);
+            updateManualInfo(pr);
+        }
+
+        function fmtDateFr(s) { return s ? s.split('-').reverse().join('/') : ''; }
+
+        function updateManualInfo(pr) {
+            const box = document.getElementById('manual-resto-info');
             const resto = document.getElementById('manual-resto');
-            const price = parseFloat(select.options[select.selectedIndex].getAttribute('data-price')) || 0;
-            const early = resto && resto.options[resto.selectedIndex].getAttribute('data-early') === '1';
-            const rate = early ? (PLAN_DISCOUNTS[select.value] || 0) : 0;
-            document.getElementById('manual-amount').value = Math.round(price * (1 - rate));
+            if (!box || !resto) return;
+            const ro = resto.options[resto.selectedIndex];
+            if (!ro) { box.textContent = ''; return; }
+            const planNames = { trial: 'Essai gratuit', monthly: 'Mensuel', '3_months': '3 Mois', yearly: 'Annuel', lifetime: 'À vie' };
+            const exp = (ro.getAttribute('data-expires') || '').slice(0, 10);
+            let txt = "Abonnement actuel : " + (planNames[ro.getAttribute('data-plan')] || '—');
+            if (exp) txt += ' — expire le ' + fmtDateFr(exp);
+            const pending = parseInt(ro.getAttribute('data-pending') || '0', 10);
+            if (pending > 0) txt += ' — ⚠️ ' + pending + ' paiement(s) en attente (seront clos si vous encaissez manuellement)';
+            if (ro.getAttribute('data-plan') === 'lifetime') {
+                txt += ' — déjà à vie : aucun changement de formule';
+            } else if (pr && pr.months) {
+                const today = todayStr();
+                let start = today;
+                if (exp && exp > today) start = addDaysStr(exp, 1);
+                txt += ' — nouvelle période : ' + fmtDateFr(start) + ' → ' + fmtDateFr(addDaysStr(addMonthsClamped(start, pr.months), -1));
+            }
+            box.textContent = txt;
+        }
+
+        function confirmManualPayment() {
+            const pr = pricingFor('manual');
+            const el = document.getElementById('manual-montant');
+            const val = el ? parseFloat(el.value) : NaN;
+            if (!pr || isNaN(val) || val <= 0) { alert('Montant invalide.'); return false; }
+            const motifEl = document.getElementById('manual-motif');
+            const motif = motifEl ? motifEl.value.trim() : '';
+            const ecart = Math.abs(val - pr.payable) > 0.01;
+            if (ecart && !motif) {
+                alert("Le montant (" + fmtAmount(val) + " DZD) diffère du tarif attendu (" + fmtAmount(pr.payable) + " DZD). Précisez le motif de l'écart dans le champ prévu.");
+                if (motifEl) motifEl.focus();
+                return false;
+            }
+            const resto = document.getElementById('manual-resto');
+            const planSel = document.getElementById('manual-plan');
+            const methSel = document.getElementById('manual-method');
+            const ro = resto && resto.selectedIndex >= 0 ? resto.options[resto.selectedIndex] : null;
+            const po = planSel && planSel.selectedIndex >= 0 ? planSel.options[planSel.selectedIndex] : null;
+            let msg = "Enregistrer ce paiement ?\n\nRestaurant : " + (ro ? ro.textContent.trim() : '—')
+                + "\nFormule : " + (po ? po.textContent.trim() : planSel.value)
+                + "\nMoyen : " + (methSel ? methSel.options[methSel.selectedIndex].textContent.trim() : '')
+                + "\nMontant encaissé : " + fmtAmount(val) + " DZD"
+                + "\nTarif attendu : " + fmtAmount(pr.payable) + " DZD (catalogue " + fmtAmount(pr.catalogue) + (pr.discount > 0 ? ", remise premiers clients incluse" : ", sans remise") + ")";
+            if (ecart) msg += "\nMotif de l'écart : " + motif;
+            if (ro && ro.getAttribute('data-plan') === 'lifetime') msg += "\n\nAttention : établissement déjà à vie — aucun changement de formule.";
+            const pending = ro ? parseInt(ro.getAttribute('data-pending') || '0', 10) : 0;
+            if (pending > 0) msg += "\n\n" + pending + " paiement(s) en attente seront clos (remplacés par cet encaissement).";
+            msg += "\n\nUn bon de paiement sera généré et l'abonnement prolongé (ou inchangé si déjà à vie).";
+            if (!confirm(msg)) return false;
+            const btn = document.getElementById('manual-submit');
+            if (btn) { btn.disabled = true; btn.textContent = 'Enregistrement…'; }
+            return true;
         }
 
         function fmtDateParts(y, m, d) { return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
