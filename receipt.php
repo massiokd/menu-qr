@@ -163,7 +163,7 @@ $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on r
         .bon-amount .v { font-size: 24px; font-weight: 800; white-space: nowrap; }
         .bon-letters { text-align: right; color: #1f2937; font-size: 13px; font-style: italic; margin-top: 4px; }
         .bon-bottom { display: flex; justify-content: flex-end; margin-top: 34px; }
-        .bon-stamp-block { width: 240px; }
+        .bon-stamp-block { width: 240px; text-align: center; }
         .bon-stamp-label { color: #111827; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
         .bon-stamp-space { height: auto; margin-top: 4px; }
         .bon-stamp-space img { width: 100%; max-width: 240px; height: auto; display: block; margin: 2px auto; object-fit: contain; }
