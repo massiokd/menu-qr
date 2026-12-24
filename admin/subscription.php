@@ -412,13 +412,14 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
                             <div class="field-group">
                                 <label class="field-label">Preuve de paiement <span class="req-star">*</span></label>
                                 <p class="field-subhint">Capture d'écran BaridiMob ou photo du reçu guichet CCP</p>
-                                <div class="upload-dropzone-v2" onclick="document.getElementById('receipt-upload').click()">
-                                    <div class="upload-icon-circle">
+                                <div class="upload-dropzone-v2" id="receipt-dropzone" onclick="document.getElementById('receipt-upload').click()">
+                                    <img id="receipt-preview" class="upload-preview-img" alt="Aperçu du justificatif" style="display:none;">
+                                    <div class="upload-icon-circle" id="upload-icon">
                                         <i class="fa-solid fa-image"></i>
                                         <i class="fa-solid fa-plus upload-plus-badge"></i>
                                     </div>
                                     <p class="upload-main-text" id="file-name-display">Ajouter une capture ou photo</p>
-                                    <p class="upload-sub-text">Appuyez ici pour sélectionner l'image</p>
+                                    <p class="upload-sub-text" id="file-sub-display">Appuyez ici pour sélectionner l'image</p>
                                     <input type="file" id="receipt-upload" name="receipt" accept="image/*" required style="display:none;" onchange="handleReceiptChange(this)">
                                 </div>
                             </div>
@@ -535,9 +536,28 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
 
         function handleReceiptChange(input) {
             const display = document.getElementById('file-name-display');
-            if (input.files && input.files[0] && display) {
-                display.textContent = input.files[0].name;
+            const sub = document.getElementById('file-sub-display');
+            const preview = document.getElementById('receipt-preview');
+            const icon = document.getElementById('upload-icon');
+            const dropzone = document.getElementById('receipt-dropzone');
+            const file = input.files && input.files[0];
+            if (!file) return;
+            if (!file.type || !file.type.startsWith('image/')) {
+                if (display) display.textContent = file.name || 'Fichier sélectionné';
+                return;
             }
+
+            if (preview) {
+                if (preview.dataset.url) URL.revokeObjectURL(preview.dataset.url);
+                const url = URL.createObjectURL(file);
+                preview.src = url;
+                preview.dataset.url = url;
+                preview.style.display = 'block';
+            }
+            if (icon) icon.style.display = 'none';
+            if (display) display.textContent = file.name;
+            if (sub) sub.textContent = 'Appuyez pour changer la photo';
+            if (dropzone) dropzone.classList.add('has-file');
         }
 
         function copyText(textToCopy, btnElement) {

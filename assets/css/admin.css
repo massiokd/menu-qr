@@ -1230,6 +1230,20 @@ html[data-theme="dark"] .ccp-amount-pill {
     font-size: 0.75rem;
     color: var(--text-gray);
 }
+.upload-preview-img {
+    display: none;
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    border-radius: 0.75rem;
+    margin-bottom: 0.35rem;
+}
+.upload-dropzone-v2.has-file {
+    border-style: solid;
+    border-color: #16a34a;
+    background: rgba(22, 163, 74, 0.06);
+    padding: 0.85rem;
+}
 
 .btn-send-proof {
     width: 100%;
