@@ -152,14 +152,13 @@ $insta_dm_url = fennec_instagram_url();
                     <div class="menu-filters" role="group" aria-label="Filtrer les plats">
                         <button type="button" class="menu-filter-chip active" data-filter="tous" onclick="setItemFilter('tous')">Tous</button>
                         <button type="button" class="menu-filter-chip" data-filter="disponibles" onclick="setItemFilter('disponibles')">Disponibles</button>
-                        <button type="button" class="menu-filter-chip" data-filter="epuises" onclick="setItemFilter('epuises')">Épuisés</button>
+                        <button type="button" class="menu-filter-chip" data-filter="epuises" onclick="setItemFilter('epuises')">Épuisés <span class="filter-count" id="outOfStockCount" style="display: <?= $items_out_of_stock > 0 ? 'inline-flex' : 'none' ?>;"><span id="outOfStockCountValue"><?= (int)$items_out_of_stock ?></span></span></button>
                         <button type="button" class="menu-filter-chip" data-filter="promos" onclick="setItemFilter('promos')">Promos</button>
                         <button type="button" class="menu-filter-chip" data-filter="sans-photo" onclick="setItemFilter('sans-photo')">Sans photo</button>
                     </div>
-                    <span class="out-of-stock-count" id="outOfStockCount" style="display: <?= $items_out_of_stock > 0 ? 'inline-flex' : 'none' ?>;">
-                        <i class="fa-solid fa-circle-exclamation"></i>
-                        <span><span id="outOfStockCountValue"><?= (int)$items_out_of_stock ?></span> plat(s) épuisé(s)</span>
-                    </span>
+                    <button type="button" class="menu-select-btn" id="selectionModeBtn" onclick="toggleSelectionMode()">
+                        <i class="fa-solid fa-check-square"></i> Sélectionner
+                    </button>
                 </div>
 
                 <div class="admin-tabs-wrapper" id="adminTabsWrapper">
@@ -190,9 +189,6 @@ $insta_dm_url = fennec_instagram_url();
                     <a href="reorder.php" class="toolbar-btn toolbar-btn-secondary">
                         <i class="fa-solid fa-arrows-up-down"></i> Réorganiser
                     </a>
-                    <button type="button" class="toolbar-btn toolbar-btn-secondary" id="selectionModeBtn" onclick="toggleSelectionMode()">
-                        <i class="fa-solid fa-check-square"></i> Sélectionner
-                    </button>
                 </div>
             </div>
 
@@ -253,7 +249,6 @@ $insta_dm_url = fennec_instagram_url();
         onclick="triggerDeleteCategory(this)" title="Supprimer la catégorie">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
-                                <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-compact"><i class="fa-solid fa-plus"></i> Plat</a>
                             </div>
                         </div>
 
@@ -276,7 +271,7 @@ $insta_dm_url = fennec_instagram_url();
                                      data-promo="<?= $has_promo ? '1' : '0' ?>"
                                      data-has-photo="<?= !empty($item['image_url']) ? '1' : '0' ?>">
 
-                                    <label class="item-select-check">
+                                    <label class="item-select-check" title="Sélectionner ce plat">
                                         <input type="checkbox" class="item-select-input" data-id="<?= $item['id'] ?>" onchange="updateSelectionBar()">
                                     </label>
 
@@ -290,28 +285,32 @@ $insta_dm_url = fennec_instagram_url();
 
                                     <div class="item-info" onclick="openItemEdit(event)" title="Modifier le plat">
                                         <h3 class="item-name item-search-name"><?= htmlspecialchars($item['nom']) ?></h3>
-                                        <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : 'Épuisé' ?></div>
-                                        <?php if ($has_promo): ?>
-                                            <span class="promo-badge" style="display:inline-block; margin-top:0.2rem; padding:0.15rem 0.45rem; border-radius:999px; background:#fee2e2; color:#b91c1c; font-size:0.68rem; font-weight:700;">Promo (<?= (int)$item['ancien_prix'] ?> DA)</span>
-                                        <?php endif; ?>
-                                        <?php if ($supp_count > 0): ?>
-                                            <span class="supp-count-badge"><?= $supp_count ?> supplément<?= $supp_count > 1 ? 's' : '' ?></span>
-                                        <?php endif; ?>
+                                        <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : 'Épuisé' ?> <span class="item-edit-hint"><i class="fa-solid fa-pen"></i> Modifier</span></div>
+                                        <div class="item-badges">
+                                            <?php if ($has_promo): ?>
+                                                <span class="promo-badge">Promo (<?= (int)$item['ancien_prix'] ?> DA)</span>
+                                            <?php endif; ?>
+                                            <?php if ($supp_count > 0): ?>
+                                                <span class="supp-count-badge"><?= $supp_count ?> supplément<?= $supp_count > 1 ? 's' : '' ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
 
-                                    <div class="item-price-wrap">
-                                        <input type="number" class="price-input-compact" value="<?= (int)$item['prix'] ?>" data-old-price="<?= (int)$item['prix'] ?>"
-                                               onchange="autoSavePrice(<?= $item['id'] ?>, this)" onblur="autoSavePrice(<?= $item['id'] ?>, this)" step="50" inputmode="numeric">
-                                        <span class="currency">DA</span>
-                                    </div>
+                                    <div class="item-controls">
+                                        <div class="item-price-wrap">
+                                            <input type="number" class="price-input-compact" value="<?= (int)$item['prix'] ?>" data-old-price="<?= (int)$item['prix'] ?>"
+                                                   onchange="autoSavePrice(<?= $item['id'] ?>, this)" onblur="autoSavePrice(<?= $item['id'] ?>, this)" step="50" inputmode="numeric">
+                                            <span class="currency">DA</span>
+                                        </div>
 
-                                    <label class="switch">
-                                        <input type="checkbox" <?= $item['disponible'] ? 'checked' : '' ?> onchange="toggleDispoSwitch(<?= $item['id'] ?>, this)">
-                                        <span class="slider"></span>
-                                    </label>
+                                        <label class="switch">
+                                            <input type="checkbox" <?= $item['disponible'] ? 'checked' : '' ?> onchange="toggleDispoSwitch(<?= $item['id'] ?>, this)">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
 
                                     <div class="item-actions-menu">
-                                        <button type="button" class="btn-kebab" onclick="toggleKebab(event, this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                        <button type="button" class="btn-kebab" onclick="toggleKebab(event, this)" aria-label="Actions du plat"><i class="fa-solid fa-ellipsis-vertical"></i></button>
                                         <div class="kebab-dropdown">
                                             <a href="item_form.php?id=<?= $item['id'] ?>" data-turbo-frame="item-form-frame"><i class="fa-solid fa-pen"></i> Modifier</a>
                                             <?php if (!empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']): ?>
@@ -325,14 +324,16 @@ $insta_dm_url = fennec_instagram_url();
                             <?php endforeach; ?>
                         </div>
 
-                        <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
-                            <i class="fa-solid fa-plus"></i> Ajouter dans <?= htmlspecialchars($cat['nom']) ?>
-                        </a>
+                        <div class="add-zone">
+                            <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
+                                <i class="fa-solid fa-plus"></i> Ajouter dans <?= htmlspecialchars($cat['nom']) ?>
+                            </a>
+                            <button type="button" class="quick-add-toggle" onclick="toggleQuickAdd(this)">
+                                <i class="fa-solid fa-bolt"></i> Ajout rapide
+                            </button>
+                        </div>
 
                         <div class="quick-add-wrap">
-                            <button type="button" class="quick-add-toggle" onclick="toggleQuickAdd(this)">
-                                <i class="fa-solid fa-bolt"></i> Ajout rapide (nom + prix)
-                            </button>
                             <form class="quick-add-form" style="display:none;" onsubmit="submitQuickAdd(event, <?= $cat['id'] ?>)">
                                 <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
                                 <label class="quick-add-field quick-add-field-name">
@@ -345,9 +346,9 @@ $insta_dm_url = fennec_instagram_url();
                                 </label>
                                 <div class="quick-add-actions">
                                     <button type="submit" class="quick-add-submit"><i class="fa-solid fa-plus"></i> Ajouter</button>
-                                    <button type="button" class="quick-add-done" onclick="toggleQuickAdd(this.closest('.quick-add-wrap').querySelector('.quick-add-toggle'), true)">Terminé</button>
+                                    <button type="button" class="quick-add-done" onclick="toggleQuickAdd(this.closest('.category-block').querySelector('.quick-add-toggle'), true)">Terminé</button>
                                 </div>
-                                <p class="quick-add-hint">Le plat est ajouté tout de suite. Vous pourrez ajouter la photo et la description plus tard en touchant le plat.</p>
+                                <p class="quick-add-hint">Ajout rapide : nom + prix. La photo et la description se font après, en touchant le plat.</p>
                             </form>
                         </div>
                     </div>
@@ -1230,7 +1231,7 @@ $insta_dm_url = fennec_instagram_url();
         if (btn) {
             btn.classList.toggle('active', turningOn);
             btn.innerHTML = turningOn
-                ? '<i class="fa-solid fa-xmark"></i> Quitter la sélection'
+                ? '<i class="fa-solid fa-xmark"></i> Quitter'
                 : '<i class="fa-solid fa-check-square"></i> Sélectionner';
         }
         if (!turningOn) {
@@ -1335,16 +1336,17 @@ $insta_dm_url = fennec_instagram_url();
     // 10c. AJOUT RAPIDE
     function toggleQuickAdd(btn, forceClose) {
         if (!btn) return;
-        const wrap = btn.closest('.quick-add-wrap');
+        const block = btn.closest('.category-block');
+        const wrap = block ? block.querySelector('.quick-add-wrap') : btn.closest('.quick-add-wrap');
         const form = wrap ? wrap.querySelector('.quick-add-form') : null;
+        const toggleBtn = block ? block.querySelector('.quick-add-toggle') : btn;
         if (!form) return;
         const willOpen = forceClose ? false : (form.style.display === 'none' || form.style.display === '');
-        form.style.display = willOpen ? 'block' : 'none';
-        btn.style.display = willOpen ? 'none' : '';
+        form.style.display = willOpen ? 'flex' : 'none';
+        if (toggleBtn) toggleBtn.style.display = willOpen ? 'none' : '';
         if (willOpen) {
             const firstInput = form.querySelector('input[name="nom"]');
             if (firstInput) setTimeout(() => firstInput.focus(), 50);
-            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
     }
 
