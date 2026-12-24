@@ -181,13 +181,13 @@ $insta_dm_url = fennec_instagram_url();
 
                 <div class="catalog-toolbar">
                     <button type="button" class="toolbar-btn toolbar-btn-primary" onclick="openAddCategoryModal()">
-                        <i class="fa-solid fa-plus"></i> Catégorie
+                        <i class="fa-solid fa-plus"></i> <span class="btn-label">Catégorie</span>
                     </button>
                     <a href="reorder.php" class="toolbar-btn toolbar-btn-secondary">
-                        <i class="fa-solid fa-arrows-up-down"></i> Réorganiser
+                        <i class="fa-solid fa-arrows-up-down"></i> <span class="btn-label">Ordre</span>
                     </a>
                     <button type="button" class="toolbar-btn toolbar-btn-secondary" id="selectionModeBtn" onclick="toggleSelectionMode()">
-                        <i class="fa-solid fa-check-square"></i> Sélectionner
+                        <i class="fa-solid fa-check-square"></i> <span class="btn-label" id="selectionModeLabel">Sélect.</span>
                     </button>
                 </div>
             </div>
@@ -1242,8 +1242,8 @@ $insta_dm_url = fennec_instagram_url();
         if (btn) {
             btn.classList.toggle('active', turningOn);
             btn.innerHTML = turningOn
-                ? '<i class="fa-solid fa-xmark"></i> Quitter'
-                : '<i class="fa-solid fa-check-square"></i> Sélectionner';
+                ? '<i class="fa-solid fa-xmark"></i> <span class="btn-label">Quitter</span>'
+                : '<i class="fa-solid fa-check-square"></i> <span class="btn-label">Sélect.</span>';
         }
         if (!turningOn) {
             document.querySelectorAll('.item-select-input:checked').forEach(cb => { cb.checked = false; });
