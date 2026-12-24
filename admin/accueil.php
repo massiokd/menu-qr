@@ -68,6 +68,11 @@ $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '') . "&
 $wa_menu_creation_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". Je souhaite que vous saisissiez mon menu à ma place. Je vous envoie les photos / le texte de mon menu ci-dessous. Mon menu : " . $base_url . "/menu.php?slug=" . ($resto['slug'] ?? ''));
 $wa_help_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". J'ai besoin d'aide concernant mon menu FenneTech (mon lien : " . $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '') . ") : ");
 $insta_dm_url = fennec_instagram_url();
+$resto_initials = mb_strtoupper(mb_substr(trim((string)($resto['nom'] ?? '')), 0, 2, 'UTF-8'), 'UTF-8') ?: 'F';
+$abo_expired = ($days_left !== null && $days_left <= 0);
+$abo_urgent = ($days_left !== null && !$abo_expired && $days_left <= 7);
+$abo_progress = $days_left !== null ? max(0, min(100, (int)round(($days_left / 30) * 100))) : 0;
+$setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($setupSteps)) * 100) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -207,6 +212,54 @@ $insta_dm_url = fennec_instagram_url();
             border-radius: 999px;
             transition: width 0.5s ease, background 0.3s ease;
         }
+        .home-avatar {
+            width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--brand-light); color: var(--brand-color);
+            font-weight: 800; font-size: 1.05rem;
+            border: 1px solid var(--border-light); overflow: hidden;
+        }
+        .home-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .home-soon-trigger {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            margin-top: 0.75rem; padding: 0.25rem 0.1rem;
+            background: none; border: none; cursor: pointer;
+            font-size: 0.82rem; font-weight: 700; color: var(--brand-color);
+            font-family: inherit;
+        }
+        .home-kpi-card {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            background: var(--surface); border: 1px solid var(--border-light);
+            border-radius: 1.1rem; box-shadow: var(--shadow-sm);
+            margin-bottom: 1rem; overflow: hidden;
+        }
+        .home-kpi-seg { padding: 0.9rem 0.4rem; text-align: center; }
+        .home-kpi-seg + .home-kpi-seg { border-left: 1px solid var(--border-light); }
+        .home-kpi-seg i { color: var(--brand-color); font-size: 0.95rem; }
+        .home-kpi-label {
+            font-size: 0.65rem; text-transform: uppercase; font-weight: 700;
+            letter-spacing: 0.5px; color: var(--text-gray); margin-top: 0.35rem;
+        }
+        .home-kpi-value { font-size: 1.25rem; font-weight: 800; color: var(--text-dark); margin-top: 0.15rem; }
+        .home-kpi-value.is-brand { color: var(--brand-color); }
+        .home-progress {
+            height: 8px; background: var(--surface-muted);
+            border-radius: 999px; overflow: hidden; margin: 0.35rem 0 1rem;
+        }
+        .home-progress-fill {
+            height: 100%; background: var(--brand-color);
+            border-radius: 999px; transition: width 0.5s ease;
+        }
+        .home-cta-box {
+            margin-top: 1rem; padding: 1rem; border-radius: 1rem;
+            border: 1px solid var(--border-light);
+            background: linear-gradient(135deg, rgba(37,211,102,0.10), rgba(220,39,98,0.07));
+        }
+        .home-step-chevron { margin-left: auto; font-size: 0.65rem; color: var(--text-gray); flex-shrink: 0; }
+        .home-abo-icon {
+            width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+        }
     </style>
     <script>
         if (localStorage.getItem('admin_theme') === 'dark') {
@@ -246,25 +299,34 @@ $insta_dm_url = fennec_instagram_url();
 
     <main class="container">
         <section class="app-card">
-            <div class="home-hero" style="margin-bottom: 1.25rem;">
-                <div>
+            <div class="home-hero" style="margin-bottom: 1.1rem; justify-content:flex-start; gap:0.9rem;">
+                <div class="home-avatar">
+                    <?php if (!empty($resto['logo_url'])): ?>
+                        <img src="<?= htmlspecialchars($resto['logo_url'], ENT_QUOTES, 'UTF-8') ?>" alt="">
+                    <?php else: ?>
+                        <?= htmlspecialchars($resto_initials, ENT_QUOTES, 'UTF-8') ?>
+                    <?php endif; ?>
+                </div>
+                <div style="min-width:0;">
                     <span class="header-eyebrow">Bonjour</span>
                     <h2 class="home-hero-title">Tableau de bord</h2>
                 </div>
-                <button type="button" class="info-bubble-trigger" id="tableOrderBubbleBtn" aria-expanded="false" aria-controls="tableOrderPopover">
-                    <span class="info-dot"></span>
-                    <span>Bientôt</span>
-                </button>
             </div>
 
             <div class="qr-actions-row">
                 <a href="admin.php" class="btn-primary" style="display:flex; align-items:center; justify-content:center; text-decoration:none; gap:0.5rem;">
                     <i class="fa-solid fa-utensils"></i> Gérer le menu
                 </a>
-                <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-card" style="display:flex; align-items:center; justify-content:center; gap:0.5rem;">
+                <a href="<?= htmlspecialchars($menu_url) ?>" target="_blank" rel="noopener noreferrer" class="btn-outline-card" style="display:flex; align-items:center; justify-content:center; gap:0.5rem; background:var(--surface); border:1px solid var(--border-light);">
                     <i class="fa-solid fa-eye"></i> Voir le menu
                 </a>
             </div>
+
+            <button type="button" class="home-soon-trigger" id="tableOrderBubbleBtn" aria-expanded="false" aria-controls="tableOrderPopover">
+                <span class="info-dot"></span>
+                <span>Commande à table : bientôt disponible</span>
+                <i class="fa-solid fa-chevron-right" style="font-size:0.65rem;"></i>
+            </button>
 
             <div class="info-popover" id="tableOrderPopover" role="region" aria-label="Détails commande à table">
                 <strong style="display:block; margin-bottom:0.25rem;">Commande directe à table</strong>
@@ -276,29 +338,67 @@ $insta_dm_url = fennec_instagram_url();
             </div>
         </section>
 
+        <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
+        <section class="app-card">
+            <?php if (($resto['subscription_status'] ?? '') === 'pending_verification'): ?>
+                <div class="alert-banner alert-info" style="margin-bottom:0.9rem;">
+                    <span>⏳ Paiement en vérification — votre menu est actif.</span>
+                </div>
+            <?php endif; ?>
+            <div style="display:flex; align-items:center; gap:0.9rem; flex-wrap:wrap;">
+                <span class="home-abo-icon" style="background: <?= $abo_expired ? 'var(--danger-bg)' : ($abo_urgent ? 'var(--warning-bg)' : 'var(--brand-light)') ?>; color: <?= $abo_expired ? '#b91c1c' : ($abo_urgent ? 'var(--warning-text)' : 'var(--brand-color)') ?>;">
+                    <i class="fa-solid <?= $abo_expired ? 'fa-triangle-exclamation' : 'fa-calendar-check' ?>"></i>
+                </span>
+                <div style="flex:1; min-width:170px;">
+                    <span class="sub-label">Abonnement</span>
+                    <div class="sub-value">
+                        <?php if ($abo_expired): ?>
+                            Expiré<?= !empty($resto['expires_at']) ? ' le ' . date('d/m/Y', strtotime($resto['expires_at'])) : '' ?> — votre menu n'est plus accessible
+                        <?php else: ?>
+                            <?= (int)$days_left ?> jour<?= (int)$days_left > 1 ? 's' : '' ?> restant<?= (int)$days_left > 1 ? 's' : '' ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <a href="subscription.php" class="<?= ($abo_expired || $abo_urgent) ? 'btn-primary' : 'btn-secondary-sm' ?>" style="margin:0; text-decoration:none; display:inline-flex; align-items:center; min-height:38px; padding:0.5rem 1.1rem; border-radius:0.5rem; font-size:0.85rem; white-space:nowrap;">
+                    <i class="fa-solid fa-rotate-right" style="margin-right:0.4rem;"></i>Renouveler
+                </a>
+            </div>
+            <?php if (!$abo_expired): ?>
+                <div class="sub-progress-wrap" style="margin-top:0.85rem;">
+                    <div class="sub-progress-fill" style="width: <?= $abo_progress ?>%; background: <?= $abo_urgent ? 'var(--brand-color)' : 'var(--success)' ?>;"></div>
+                </div>
+            <?php endif; ?>
+        </section>
+        <?php elseif (($resto['subscription_status'] ?? '') === 'pending_verification'): ?>
+            <div class="alert-banner alert-info" style="margin-bottom: 1rem;">
+                <span>⏳ Paiement en vérification — votre menu est actif.</span>
+            </div>
+        <?php endif; ?>
+
         <?php if ($setupDoneCount < count($setupSteps)): ?>
         <section class="app-card" style="margin-top: 1rem;">
             <div class="onboarding-card" style="border:none;box-shadow:none;padding:0;margin:0;background:transparent;">
                 <h3><i class="fa-solid fa-rocket" style="color:var(--brand-color);"></i> Bien démarrer <span style="font-size:0.8rem;color:var(--text-gray);font-weight:600;">(<?= $setupDoneCount ?>/<?= count($setupSteps) ?>)</span></h3>
+                <div class="home-progress" aria-hidden="true"><div class="home-progress-fill" style="width: <?= $setup_progress ?>%;"></div></div>
                 <ul class="onboarding-list">
                     <?php foreach ($setupSteps as $step): ?>
                     <li class="<?= $step['done'] ? 'done' : '' ?>">
-                        <i class="fa-solid <?= $step['done'] ? 'fa-check-circle' : 'fa-circle' ?>"></i>
-                        <?php if ($step['done']): ?><?= htmlspecialchars($step['label']) ?><?php else: ?><a href="<?= htmlspecialchars($step['href']) ?>"><?= htmlspecialchars($step['label']) ?></a><?php endif; ?>
+                        <i class="fa-solid <?= $step['done'] ? 'fa-circle-check' : 'fa-circle' ?>"></i>
+                        <?php if ($step['done']): ?><?= htmlspecialchars($step['label']) ?><?php else: ?><a href="<?= htmlspecialchars($step['href']) ?>"><?= htmlspecialchars($step['label']) ?></a><i class="fa-solid fa-chevron-right home-step-chevron"></i><?php endif; ?>
                     </li>
                     <?php endforeach; ?>
                 </ul>
                 <?php if ($total_menu_items < 5): ?>
-                <div style="margin-top:1rem; padding-top:1rem; border-top:1px dashed rgba(146,64,14,.35);">
+                <div class="home-cta-box">
                     <p style="font-size:0.9rem; line-height:1.5; margin:0;">
                         <strong>Pas le temps de saisir votre menu ?</strong><br>
                         Envoyez-le-nous sur WhatsApp ou Instagram (photos ou texte), on l'insère pour vous.
                     </p>
                     <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
-                        <a href="<?= htmlspecialchars($wa_menu_creation_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:#25D366; color:#fff; font-weight:700; font-size:0.85rem; padding:0.65rem 1rem; border-radius:0.7rem; text-decoration:none;">
-                            <i class="fa-brands fa-whatsapp" style="font-size:1.05rem;"></i> WhatsApp : insérer mon menu
+                        <a href="<?= htmlspecialchars($wa_menu_creation_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="flex:1 1 160px; display:inline-flex; align-items:center; justify-content:center; gap:0.5rem; background:#25D366; color:#fff; font-weight:700; font-size:0.85rem; padding:0.65rem 1rem; border-radius:0.7rem; text-decoration:none;">
+                            <i class="fa-brands fa-whatsapp" style="font-size:1.05rem;"></i> WhatsApp
                         </a>
-                        <a href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:linear-gradient(45deg,#f5a623,#e6683c,#dc2743,#cc2366,#bc1888); color:#fff; font-weight:700; font-size:0.85rem; padding:0.65rem 1rem; border-radius:0.7rem; text-decoration:none;">
+                        <a href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="flex:1 1 160px; display:inline-flex; align-items:center; justify-content:center; gap:0.5rem; background:linear-gradient(45deg,#f5a623,#e6683c,#dc2743,#cc2366,#bc1888); color:#fff; font-weight:700; font-size:0.85rem; padding:0.65rem 1rem; border-radius:0.7rem; text-decoration:none;">
                             <i class="fa-brands fa-instagram" style="font-size:1.05rem;"></i> Instagram @fennetech_
                         </a>
                     </div>
@@ -311,58 +411,24 @@ $insta_dm_url = fennec_instagram_url();
         </section>
         <?php endif; ?>
 
-        <section class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;" aria-label="Résumé rapide">
-            <div class="kpi-card" style="padding: 1rem 0.5rem;">
-                <p class="kpi-label">Formule</p>
-                <p class="kpi-value kpi-brand" style="font-size:1.1rem; margin-top:0.25rem;"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
+        <section class="home-kpi-card" aria-label="Résumé rapide">
+            <div class="home-kpi-seg">
+                <i class="fa-solid fa-layer-group"></i>
+                <p class="home-kpi-label">Formule</p>
+                <p class="home-kpi-value is-brand"><?= htmlspecialchars($plans_fr[$resto['plan'] ?? ''] ?? ($resto['plan'] ?? '')) ?></p>
             </div>
-            <div class="kpi-card" style="padding: 1rem 0.5rem;">
-                <p class="kpi-label">Scans (3j)</p>
-                <p class="kpi-value kpi-blue" style="font-size:1.4rem; margin-top:0.25rem;"><?= number_format($recent_scans, 0, ',', ' ') ?></p>
+            <div class="home-kpi-seg">
+                <i class="fa-solid fa-eye"></i>
+                <p class="home-kpi-label">Scans (3j)</p>
+                <p class="home-kpi-value"><?= number_format($recent_scans, 0, ',', ' ') ?></p>
             </div>
-            <div class="kpi-card" style="padding: 1rem 0.5rem;">
-                <p class="kpi-label">Plats</p>
-                <p class="kpi-value" style="font-size:1.4rem; margin-top:0.25rem; color: var(--text-dark);"><?= $total_menu_items ?></p>
+            <div class="home-kpi-seg">
+                <i class="fa-solid fa-utensils"></i>
+                <p class="home-kpi-label">Plats</p>
+                <p class="home-kpi-value"><?= $total_menu_items ?></p>
             </div>
         </section>
 
-        <?php if ($resto['subscription_status'] === 'pending_verification'): ?>
-            <div class="alert-banner alert-info" style="margin-bottom: 0.75rem; border-radius: 0.75rem;">
-                <span>⏳ Paiement en vérification — votre menu est actif.</span>
-            </div>
-        <?php elseif ($days_left !== null && $days_left > 0 && $days_left <= 7): ?>
-            <div class="alert-banner alert-warning" style="margin-bottom: 0.75rem; border-radius: 0.75rem;">
-                <span>⚠️ Votre abonnement expire dans <strong><?= $days_left ?> jours</strong>.</span>
-            </div>
-        <?php elseif ($days_left !== null && $days_left <= 0): ?>
-            <div class="alert-banner alert-danger" style="margin-bottom: 0.75rem; border-radius: 0.75rem;">
-                <span>🚨 Votre abonnement est expiré. Votre menu n'est plus accessible.</span>
-            </div>
-        <?php endif; ?>
-
-        <?php if (($resto['plan'] ?? '') !== 'lifetime' && $days_left !== null): ?>
-            <?php
-            $max_days = 30;
-            $progress = ($days_left / $max_days) * 100;
-            if ($progress > 100) $progress = 100;
-            if ($progress < 0) $progress = 0;
-            $is_urgent = ($days_left <= 7);
-            $btn_class = $is_urgent ? 'btn-primary' : 'btn-secondary-sm';
-            $bar_color = $is_urgent ? 'var(--brand-color)' : 'var(--success)';
-            ?>
-            <div class="subscription-bar-card">
-                <div class="sub-info">
-                    <span class="sub-label">Abonnement</span>
-                    <span class="sub-value"><?= $days_left > 0 ? "$days_left jours" : "Expiré" ?></span>
-                </div>
-                <div class="sub-progress-wrap">
-                    <div class="sub-progress-fill" style="width: <?= $progress ?>%; background: <?= $bar_color ?>;"></div>
-                </div>
-                <a href="subscription.php" class="<?= $btn_class ?>" style="margin:0; min-height:36px; padding:0.5rem 1rem; border-radius:0.5rem; text-decoration:none; font-size:0.8rem; display:inline-flex; align-items:center; white-space:nowrap;">
-                    Renouveler
-                </a>
-            </div>
-        <?php endif; ?>
     </main>
 
     <!-- BANNIÈRE PWA -->
