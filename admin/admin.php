@@ -188,9 +188,6 @@ $insta_dm_url = fennec_instagram_url();
                     <button type="button" class="toolbar-btn toolbar-btn-secondary" id="selectionModeBtn" onclick="toggleSelectionMode()">
                         <i class="fa-solid fa-check-square"></i> <span class="btn-label" id="selectionModeLabel">Sélect.</span>
                     </button>
-                    <button type="button" class="toolbar-btn toolbar-btn-secondary" onclick="openImportModal()">
-                        <i class="fa-solid fa-file-import"></i> <span class="btn-label">Importer</span>
-                    </button>
                 </div>
             </div>
 
@@ -205,7 +202,6 @@ $insta_dm_url = fennec_instagram_url();
                         <p>Créez votre première catégorie pour commencer — ou envoyez-nous votre menu en photo ou en texte sur WhatsApp ou Instagram, on l'insère pour vous.</p>
                         <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:0.5rem;">
                             <button type="button" class="btn-primary" onclick="openAddCategoryModal()">Créer une catégorie</button>
-                            <button type="button" class="btn-secondary" onclick="openImportModal()" style="min-height:48px; padding:0.65rem 1.1rem; border-radius:0.7rem; font-weight:700; cursor:pointer;"><i class="fa-solid fa-file-import"></i> Importer mon menu</button>
                             <a href="<?= htmlspecialchars($wa_menu_creation_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:#25D366; color:#fff; font-weight:700; font-size:0.9rem; padding:0.65rem 1.1rem; border-radius:0.7rem; text-decoration:none;">
                                 <i class="fa-brands fa-whatsapp" style="font-size:1.1rem;"></i> WhatsApp : insérer mon menu
                             </a>
@@ -640,60 +636,7 @@ $insta_dm_url = fennec_instagram_url();
         </div>
     </div>
 
-    <!-- MODAL : IMPORT MENU -->
-    <div id="import-modal" class="modal-overlay" role="dialog" aria-modal="true">
-        <div class="modal-box sheet-box" style="max-width: 36rem; text-align:left;">
-            <div class="sheet-handle"></div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; gap:0.75rem;">
-                <div>
-                    <h2 class="modal-title" style="margin:0;">Importer mon menu</h2>
-                    <p style="margin:0.25rem 0 0; font-size:0.85rem; color:var(--text-gray);">Collez votre liste de plats, on vous montre un aperçu avant d’ajouter.</p>
-                </div>
-                <button type="button" onclick="closeImportModal()" aria-label="Fermer" style="background:var(--surface-muted); border:none; width:44px; height:44px; border-radius:50%; font-size:1.4rem; cursor:pointer; color:var(--text-gray); flex-shrink:0;">&times;</button>
-            </div>
 
-            <div id="importStep1">
-                <div class="field-group" style="margin-bottom:0.9rem;">
-                    <label class="field-label" for="importCategory">Catégorie (où ajouter les plats)</label>
-                    <select id="importCategory" class="form-control">
-                        <option value="">Choisir une catégorie…</option>
-                        <?php foreach ($categories as $cat): ?>
-                            <option value="<?= (int)$cat['id'] ?>"><?= htmlspecialchars($cat['nom']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <p style="font-size:0.75rem; color:var(--text-gray); margin-top:0.35rem;">Si vous ne choisissez pas, les plats seront ajoutés dans la première catégorie (ou “Menu importé”).</p>
-                </div>
-
-                <div class="field-group" style="margin-bottom:0.9rem;">
-                    <label class="field-label" for="importText">Votre menu (une ligne par plat)</label>
-                    <textarea id="importText" rows="7" class="form-control" placeholder="Pizza Margherita | 800 | Tomate, mozzarella
-Burger Classic | 1200 | Steak, salade, fromage
-Coca Cola | 150"></textarea>
-                    <p style="font-size:0.75rem; color:var(--text-gray); margin-top:0.35rem;">Format : <strong>Nom | Prix | Description</strong> (la description est optionnelle).</p>
-                </div>
-
-                <div class="field-group" style="margin-bottom:1rem;">
-                    <label class="field-label" for="importFile">Ou choisir un fichier CSV</label>
-                    <input type="file" id="importFile" accept=".csv,text/csv,.txt" class="form-control">
-                </div>
-
-                <div class="modal-actions">
-                    <button type="button" class="btn-cancel" onclick="closeImportModal()">Annuler</button>
-                    <button type="button" class="btn-confirm" style="background:var(--brand-color);" id="importPreviewBtn" onclick="previewImport()"><i class="fa-solid fa-eye"></i> Voir l’aperçu</button>
-                </div>
-            </div>
-
-            <div id="importStep2" style="display:none;">
-                <div id="importPreviewSummary" style="font-size:0.92rem; font-weight:700; margin-bottom:0.75rem;"></div>
-                <div id="importPreviewErrors" style="display:none; margin-bottom:0.75rem; padding:0.75rem; border-radius:0.75rem; background:#fff7ed; color:#9a3412; font-size:0.82rem;"></div>
-                <div id="importPreviewList" style="max-height:280px; overflow:auto; border:1px solid var(--border-light); border-radius:0.75rem; background:var(--surface-muted);"></div>
-                <div class="modal-actions" style="margin-top:1rem;">
-                    <button type="button" class="btn-cancel" onclick="backToImportStep1()">Retour</button>
-                    <button type="button" class="btn-confirm" style="background:var(--brand-color);" id="importConfirmBtn" onclick="confirmImport()"><i class="fa-solid fa-file-import"></i> Tout ajouter</button>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- MODAL : AJOUT RAPIDE -->
     <div id="quick-add-modal" class="modal-overlay" role="dialog" aria-modal="true">
@@ -1537,135 +1480,9 @@ Coca Cola | 150"></textarea>
         document.getElementById("item-form-frame").innerHTML = "";
         document.body.style.overflow = '';
     }
-    // 14. IMPORT MENU
-    function escapeHtml(str) {
-        return String(str ?? '').replace(/[&<>"']/g, function(c) {
-            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
-        });
-    }
-    let _importPreviewItems = [];
-    let _importPreviewErrors = [];
-
-    function openImportModal() {
-        const modal = document.getElementById('import-modal');
-        if (!modal) return;
-        backToImportStep1();
-        const txt = document.getElementById('importText');
-        const file = document.getElementById('importFile');
-        if (txt) txt.value = '';
-        if (file) file.value = '';
-        modal.classList.add('active');
-    }
-    function closeImportModal() {
-        const modal = document.getElementById('import-modal');
-        if (modal) modal.classList.remove('active');
-    }
-    function backToImportStep1() {
-        document.getElementById('importStep1').style.display = '';
-        document.getElementById('importStep2').style.display = 'none';
-        _importPreviewItems = [];
-        _importPreviewErrors = [];
-    }
-    const _importModal = document.getElementById('import-modal');
-    if (_importModal) _importModal.addEventListener('click', function(e) { if (e.target === this) closeImportModal(); });
-
-    function readImportRaw() {
-        const txt = (document.getElementById('importText').value || '').trim();
-        const fileInput = document.getElementById('importFile');
-        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-        return new Promise((resolve) => {
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = () => resolve(String(reader.result || ''));
-                reader.onerror = () => resolve(txt);
-                reader.readAsText(file);
-            } else {
-                resolve(txt);
-            }
-        });
-    }
-
-    async function previewImport() {
-        const btn = document.getElementById('importPreviewBtn');
-        if (btn) btn.disabled = true;
-        try {
-            const raw = await readImportRaw();
-            if (!raw.trim()) { showToast('Collez votre menu ou choisissez un fichier CSV.'); return; }
-            const fd = new FormData();
-            fd.append('action', 'preview');
-            fd.append('data', raw);
-            const res = await fetch('../actions/import_menu.php', { method: 'POST', body: fd });
-            const data = await res.json();
-            if (!data.success) { showToast(data.message || 'Erreur : aperçu impossible.'); return; }
-            _importPreviewItems = Array.isArray(data.items) ? data.items : [];
-            _importPreviewErrors = Array.isArray(data.errors) ? data.errors : [];
-
-            const summary = document.getElementById('importPreviewSummary');
-            const errorsBox = document.getElementById('importPreviewErrors');
-            const list = document.getElementById('importPreviewList');
-
-            if (summary) summary.textContent = _importPreviewItems.length + ' plat(s) prêt(s) à être ajouté(s).';
-            if (errorsBox) {
-                if (_importPreviewErrors.length) {
-                    errorsBox.style.display = '';
-                    errorsBox.innerHTML = '<strong>À vérifier :</strong><br>' + _importPreviewErrors.map(e => escapeHtml(e)).join('<br>');
-                } else {
-                    errorsBox.style.display = 'none';
-                    errorsBox.innerHTML = '';
-                }
-            }
-            if (list) {
-                if (_importPreviewItems.length === 0) {
-                    list.innerHTML = '<div style="padding:1rem; color:var(--text-gray);">Aucun plat valide trouvé.</div>';
-                } else {
-                    list.innerHTML = _importPreviewItems.map(it => (
-                        '<div style="display:flex; justify-content:space-between; gap:0.75rem; padding:0.7rem 0.85rem; border-bottom:1px solid var(--border-light);">' +
-                            '<div style="min-width:0;"><div style="font-weight:700; color:var(--text-dark);">' + escapeHtml(it.nom) + '</div>' +
-                            (it.description ? '<div style="font-size:0.78rem; color:var(--text-gray); margin-top:0.15rem;">' + escapeHtml(it.description) + '</div>' : '') +
-                            '</div>' +
-                            '<div style="font-weight:800; color:var(--brand-color); white-space:nowrap;">' + Number(it.prix) + ' DA</div>' +
-                        '</div>'
-                    )).join('');
-                }
-            }
-
-            document.getElementById('importStep1').style.display = 'none';
-            document.getElementById('importStep2').style.display = '';
-        } catch (err) {
-            showToast('Erreur réseau : aperçu impossible.');
-        } finally {
-            if (btn) btn.disabled = false;
-        }
-    }
-
-    async function confirmImport() {
-        if (!_importPreviewItems.length) { showToast('Aucun plat à importer.'); return; }
-        const btn = document.getElementById('importConfirmBtn');
-        if (btn) btn.disabled = true;
-        try {
-            const raw = await readImportRaw();
-            const cat = document.getElementById('importCategory');
-            const fd = new FormData();
-            fd.append('action', 'import');
-            fd.append('data', raw);
-            if (cat && cat.value) fd.append('category_id', cat.value);
-            const res = await fetch('../actions/import_menu.php', { method: 'POST', body: fd });
-            const data = await res.json();
-            if (!data.success) { showToast(data.message || 'Erreur : import impossible.'); return; }
-            showToast((data.imported || 0) + ' plat(s) ajouté(s).');
-            closeImportModal();
-            setTimeout(() => window.location.reload(), 700);
-        } catch (err) {
-            showToast('Erreur réseau : import impossible.');
-        } finally {
-            if (btn) btn.disabled = false;
-        }
-    }
-
     document.addEventListener("turbo:before-cache", () => {
         closeItemModal();
         closeQuickAddModal();
-        closeImportModal();
     });
 </script>
 </body>

@@ -307,10 +307,7 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
 .admin-tab-btn.active .admin-tab-img-wrapper { border-color: var(--brand-color); transform: scale(1.05); box-shadow: 0 4px 12px rgba(194, 65, 12, 0.2); }
 .admin-tab-btn.active .admin-tab-name { color: var(--brand-color); font-weight: 800; }
 
-.catalog-toolbar { max-width: 34rem; margin: 0 auto; padding: 0 1rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; box-sizing: border-box; }
-@media (max-width: 520px) {
-    .catalog-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.catalog-toolbar { max-width: 34rem; margin: 0 auto; padding: 0 1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; box-sizing: border-box; }
 .toolbar-btn.active { background: var(--brand-color); color: #fff; border-color: var(--brand-color); }
 .toolbar-btn { min-width: 0; white-space: nowrap; }
 .toolbar-btn .btn-label { overflow: hidden; text-overflow: ellipsis; }
@@ -683,6 +680,16 @@ html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::pl
 .qr-card-export .qr-c-br { bottom: -9px; right: -9px; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
 .qr-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .qr-actions-row a { min-height: 48px; }
+
+/* File input */
+.file-input-styled { padding: 0.5rem; min-height: 48px; }
+.file-input-styled::file-selector-button {
+    min-height: 40px; padding: 0.5rem 0.9rem; margin-right: 0.75rem;
+    border: 1px solid var(--border-light); border-radius: 0.6rem;
+    background: var(--surface-muted); color: var(--text-dark);
+    font-family: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+}
+.file-input-styled::file-selector-button:hover { background: var(--brand-light); color: var(--brand-color); border-color: rgba(194,65,12,0.25); }
 @media (max-width: 420px) {
     .qr-actions-row { grid-template-columns: 1fr; }
 }
