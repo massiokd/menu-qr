@@ -101,11 +101,14 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
         }
         .home-hero-title {
             font-family: 'Playfair Display', serif;
-            font-size: 1.6rem;
+            font-size: clamp(1.2rem, 5.2vw, 1.6rem);
             font-weight: 700;
             line-height: 1.2;
-            margin: 0.2rem 0;
-            white-space: nowrap;
+            margin: 0.15rem 0 0;
+        }
+        @media (max-width: 420px) {
+            .home-hero { gap: 0.7rem !important; margin-bottom: 0.85rem !important; }
+            .home-avatar { width: 46px; height: 46px; border-radius: 14px; font-size: 0.95rem; }
         }
 
         .info-bubble-trigger {
@@ -221,10 +224,10 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
         .home-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .home-soon-trigger {
             display: inline-flex; align-items: center; gap: 0.4rem;
-            margin-top: 0.75rem; padding: 0.25rem 0.1rem;
+            margin-top: 0.65rem; padding: 0.2rem 0;
             background: none; border: none; cursor: pointer;
-            font-size: 0.82rem; font-weight: 700; color: var(--brand-color);
-            font-family: inherit;
+            font-size: 0.8rem; font-weight: 700; color: var(--brand-color);
+            font-family: inherit; line-height: 1.3;
         }
         .home-kpi-card {
             display: grid; grid-template-columns: repeat(3, 1fr);
@@ -232,7 +235,7 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
             border-radius: 1.1rem; box-shadow: var(--shadow-sm);
             margin-bottom: 1rem; overflow: hidden;
         }
-        .home-kpi-seg { padding: 0.9rem 0.4rem; text-align: center; }
+        .home-kpi-seg { padding: 0.9rem 0.4rem; text-align: center; min-width: 0; }
         .home-kpi-seg + .home-kpi-seg { border-left: 1px solid var(--border-light); }
         .home-kpi-seg i { color: var(--brand-color); font-size: 0.95rem; }
         .home-kpi-label {
@@ -241,6 +244,11 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
         }
         .home-kpi-value { font-size: 1.25rem; font-weight: 800; color: var(--text-dark); margin-top: 0.15rem; }
         .home-kpi-value.is-brand { color: var(--brand-color); }
+        @media (max-width: 420px) {
+            .home-kpi-seg { padding: 0.75rem 0.2rem; }
+            .home-kpi-label { font-size: 0.6rem; letter-spacing: 0.2px; }
+            .home-kpi-value { font-size: 1.1rem; }
+        }
         .home-progress {
             height: 8px; background: var(--surface-muted);
             border-radius: 999px; overflow: hidden; margin: 0.35rem 0 1rem;
@@ -258,6 +266,11 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
         .home-abo-icon {
             width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
             display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+        }
+        @media (max-width: 520px) {
+            .home-renew-btn { width: 100%; }
+            .app-card { padding: 1rem; }
+            .container { padding-left: 0.85rem; padding-right: 0.85rem; }
         }
     </style>
     <script>
@@ -358,7 +371,7 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
                         <?php endif; ?>
                     </div>
                 </div>
-                <a href="subscription.php" class="<?= ($abo_expired || $abo_urgent) ? 'btn-primary' : 'btn-secondary-sm' ?>" style="margin:0; text-decoration:none; display:inline-flex; align-items:center; min-height:38px; padding:0.5rem 1.1rem; border-radius:0.5rem; font-size:0.85rem; white-space:nowrap;">
+                <a href="subscription.php" class="home-renew-btn <?= ($abo_expired || $abo_urgent) ? 'btn-primary' : 'btn-secondary-sm' ?>" style="margin:0; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0.55rem 1.1rem; border-radius:0.6rem; font-size:0.88rem; white-space:nowrap;">
                     <i class="fa-solid fa-rotate-right" style="margin-right:0.4rem;"></i>Renouveler
                 </a>
             </div>

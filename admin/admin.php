@@ -154,7 +154,6 @@ $insta_dm_url = fennec_instagram_url();
                         <button type="button" class="menu-filter-chip" data-filter="disponibles" onclick="setItemFilter('disponibles')">Disponibles</button>
                         <button type="button" class="menu-filter-chip" data-filter="epuises" onclick="setItemFilter('epuises')">Épuisés <span class="filter-count" id="outOfStockCount" style="display: <?= $items_out_of_stock > 0 ? 'inline-flex' : 'none' ?>;"><span id="outOfStockCountValue"><?= (int)$items_out_of_stock ?></span></span></button>
                         <button type="button" class="menu-filter-chip" data-filter="promos" onclick="setItemFilter('promos')">Promos</button>
-                        <button type="button" class="menu-filter-chip" data-filter="sans-photo" onclick="setItemFilter('sans-photo')">Sans photo</button>
                     </div>
                 </div>
 
@@ -1207,7 +1206,6 @@ $insta_dm_url = fennec_instagram_url();
             case 'disponibles': return itemEl.dataset.disponible === '1';
             case 'epuises': return itemEl.dataset.disponible === '0';
             case 'promos': return itemEl.dataset.promo === '1';
-            case 'sans-photo': return itemEl.dataset.hasPhoto !== '1';
             default: return true;
         }
     }

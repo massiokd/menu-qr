@@ -679,6 +679,10 @@ html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::pl
 .qr-card-export .qr-c-bl { bottom: -9px; left: -9px; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
 .qr-card-export .qr-c-br { bottom: -9px; right: -9px; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
 .qr-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.qr-actions-row a { min-height: 48px; }
+@media (max-width: 420px) {
+    .qr-actions-row { grid-template-columns: 1fr; }
+}
 .btn-outline-card { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 48px; padding: 0.75rem 1rem; border-radius: 0.85rem; background: var(--surface-muted); color: var(--text-dark); font-weight: 700; font-size: 0.9rem; text-decoration: none; }
 
 .time-row { display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.6rem; width: 100%; }
