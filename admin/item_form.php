@@ -77,12 +77,23 @@ $habitual_supplements = $stmtHabitual->fetchAll();
 
 <!-- ON ENVELOPPE TOUT DANS LE TURBO FRAME -->
 <turbo-frame id="item-form-frame">
+    <style>
+        #item-form-frame .form-section { border: 1px solid var(--border-light); border-radius: 0.9rem; margin-bottom: 0.85rem; background: var(--surface-muted); overflow: hidden; }
+        #item-form-frame .form-section > summary { min-height: 52px; padding: 0.9rem 1rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--text-dark); }
+        #item-form-frame .form-section > summary::-webkit-details-marker { display: none; }
+        #item-form-frame .form-section > summary::after { content: '+'; font-size: 1.2rem; color: var(--text-gray); line-height: 1; flex-shrink: 0; }
+        #item-form-frame .form-section[open] > summary::after { content: '−'; }
+        #item-form-frame .form-section .section-content { padding: 0 1rem 1rem; }
+        #item-form-frame .form-sticky-save { position: sticky; bottom: 0; background: var(--surface); padding: 0.85rem 0 calc(0.25rem + env(safe-area-inset-bottom)); margin-top: 0.5rem; z-index: 5; border-top: 1px solid var(--border-light); }
+        #item-form-frame .btn-block { min-height: 52px; font-size: 1rem; }
+        #item-form-frame .supp-chip { min-height: 44px; }
+    </style>
     <div style="background: var(--surface); border-radius: 1.5rem; padding: 1.5rem; box-shadow: var(--shadow-md);">
         
         <!-- EN-TÊTE DE LA MODALE -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-            <h2 class="modal-title" style="margin: 0;"><?= $item_id ? 'Modifier le plat' : 'Nouveau plat' ?></h2>
-            <button type="button" onclick="closeItemModal()" style="background: var(--surface-muted); border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-gray);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; gap: 0.75rem;">
+            <h2 class="modal-title" style="margin: 0; font-size: 1.4rem;"><?= $item_id ? 'Modifier le plat' : 'Nouveau plat' ?></h2>
+            <button type="button" onclick="closeItemModal()" aria-label="Fermer" style="background: var(--surface-muted); border: none; width: 48px; height: 48px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-gray); flex-shrink:0;">
                 &times;
             </button>
         </div>
@@ -146,7 +157,7 @@ $habitual_supplements = $stmtHabitual->fetchAll();
                     <img id="image-preview" src="<?= htmlspecialchars($item['image_url'] ?: '') ?>" alt="Aperçu du plat" style="display: <?= !empty($item['image_url']) ? 'block' : 'none' ?>;">
                     <span id="no-image-text" class="image-preview-text" style="display: <?= !empty($item['image_url']) ? 'none' : 'inline' ?>;">Aucune image sélectionnée</span>
                     
-                    <button type="button" id="btn-delete-img" onclick="deleteItemImage()" style="display: <?= !empty($item['image_url']) ? 'flex' : 'none' ?>; position: absolute; top: 10px; right: 10px; background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 10;" title="Supprimer la photo">
+                    <button type="button" id="btn-delete-img" onclick="deleteItemImage()" style="display: <?= !empty($item['image_url']) ? 'flex' : 'none' ?>; position: absolute; top: 10px; right: 10px; background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 44px; height: 44px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 10;" title="Supprimer la photo" aria-label="Supprimer la photo">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                     </button>
                 </div>
@@ -166,7 +177,7 @@ $habitual_supplements = $stmtHabitual->fetchAll();
 
 <!-- SECTION PLIABLE : TRADUCTIONS -->
             <details class="form-section">
-                <summary>Traductions (Optionnel)</summary>
+                <summary><span><i class="fa-solid fa-language" style="margin-right:0.45rem;color:var(--brand-color);"></i>Traductions (optionnel)</span></summary>
                 <div class="section-content" style="background:var(--surface); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
                     
                     <div class="field-group" style="margin-bottom:0.75rem;">
@@ -191,7 +202,7 @@ $habitual_supplements = $stmtHabitual->fetchAll();
 
             <!-- SECTION PLIABLE : TAGS & BADGES -->
             <details class="form-section">
-                <summary>Caractéristiques du plat (Badges)</summary>
+                <summary><span><i class="fa-solid fa-tags" style="margin-right:0.45rem;color:var(--brand-color);"></i>Caractéristiques (badges, optionnel)</span></summary>
                 <div class="section-content" style="background:var(--surface); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
                     <p style="font-size:0.75rem; color:var(--text-gray); margin-bottom:0.75rem;">Ajoutez des badges pour aider vos clients à choisir (Optionnel).</p>
                     
@@ -231,8 +242,7 @@ $habitual_supplements = $stmtHabitual->fetchAll();
 <!-- ========================================== -->
 <details class="form-section" id="supplements-section" <?= !empty($current_supplements) ? 'open' : '' ?>>
     <summary>
-        Suppléments
-        <span id="supp-count-badge" style="background:var(--brand-color); color:#fff; font-size:0.7rem; padding:0.15rem 0.5rem; border-radius:999px; margin-left:0.5rem; font-weight:800;"><?= count($current_supplements) ?></span>
+        <span><i class="fa-solid fa-circle-plus" style="margin-right:0.45rem;color:var(--brand-color);"></i>Suppléments <span id="supp-count-badge" style="background:var(--brand-color); color:#fff; font-size:0.72rem; padding:0.15rem 0.55rem; border-radius:999px; margin-left:0.35rem; font-weight:800;"><?= count($current_supplements) ?></span></span>
     </summary>
     <div class="section-content">
         <p style="font-size:0.78rem; color:var(--text-gray); margin-bottom:0.5rem;">
@@ -247,50 +257,51 @@ $habitual_supplements = $stmtHabitual->fetchAll();
         </div>
 
         <!-- 2. Bouton ajouter custom -->
-        <button type="button" class="btn-secondary-sm" onclick="addCustomSupplement()" style="width:100%; margin-bottom:1rem;">
+        <button type="button" class="btn-secondary-sm" onclick="addCustomSupplement()" style="width:100%; margin-bottom:1rem; min-height:48px;">
             <i class="fa-solid fa-plus"></i> Créer un supplément personnalisé
         </button>
 
-        <?php if (!empty($habitual_supplements)): ?>
-        <!-- 2b. Suppléments habituels du restaurant (avec leurs prix déjà utilisés) -->
-        <label class="field-label" style="font-size:0.8rem;">Vos suppléments habituels :</label>
-        <p style="font-size:0.75rem; color:var(--text-gray); margin:0 0 0.5rem;">Touchez un supplément pour l’ajouter — votre prix habituel est déjà rempli, vous pourrez le modifier ensuite.</p>
-        <div id="supp-habitual" class="supp-library-grid" style="margin-bottom:1rem;">
-            <?php foreach ($habitual_supplements as $hs):
-                $hs_prix = (float)($hs['prix_habituel'] ?? 0);
-            ?>
-                <button type="button" class="supp-chip"
-                        data-name="<?= htmlspecialchars($hs['nom_fr']) ?>"
-                        data-name-ar="<?= htmlspecialchars($hs['nom_ar'] ?? '') ?>"
-                        data-name-en="<?= htmlspecialchars($hs['nom_en'] ?? '') ?>"
-                        data-price="<?= $hs_prix ?>"
-                        onclick="toggleSupplementFromLibrary(this)">
-                    <span class="supp-chip-label"><?= htmlspecialchars($hs['nom_fr']) ?><?= $hs_prix > 0 ? ' +' . (int)$hs_prix . ' DA' : '' ?></span>
-                    <span class="supp-chip-icon"><i class="fa-solid fa-plus"></i></span>
-                </button>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-
-        <!-- 3. Recherche dans la bibliothèque -->
-        <label class="field-label" style="font-size:0.8rem;">Ajouter depuis la bibliothèque :</label>
+        <!-- 3. Bibliothèque (habituels en premier, sans doublons) -->
+        <label class="field-label" style="font-size:0.8rem;">Choisir des suppléments :</label>
+        <p style="font-size:0.75rem; color:var(--text-gray); margin:0 0 0.5rem;">Touchez pour ajouter. Le prix habituel est déjà rempli (modifiable après).</p>
         <div class="supp-search-wrap">
             <i class="fa-solid fa-magnifying-glass"></i>
             <input type="text" id="supp-search-input" placeholder="Rechercher (Cheddar, Sauce, Frites...)" oninput="filterSupplements(this.value)" autocomplete="off">
         </div>
 
-        <!-- 4. Grille de chips (bibliothèque) -->
         <div id="supp-library" class="supp-library-grid">
-            <?php foreach ($predefined_supplements as $ps):
-                $search_str = mb_strtolower($ps['nom_fr'] . ' ' . $ps['nom_ar'] . ' ' . $ps['nom_en'], 'UTF-8');
+            <?php
+            $habitual_names = [];
+            foreach ($habitual_supplements as $hs):
+                $hs_name = (string)$hs['nom_fr'];
+                $habitual_names[strtolower($hs_name)] = true;
+                $hs_prix = (float)($hs['prix_habituel'] ?? 0);
+                $search_str = mb_strtolower($hs_name . ' ' . ($hs['nom_ar'] ?? '') . ' ' . ($hs['nom_en'] ?? ''), 'UTF-8');
             ?>
                 <button type="button" class="supp-chip"
                         data-search="<?= htmlspecialchars($search_str) ?>"
-                        data-name="<?= htmlspecialchars($ps['nom_fr']) ?>"
-                        data-name-ar="<?= htmlspecialchars($ps['nom_ar']) ?>"
-                        data-name-en="<?= htmlspecialchars($ps['nom_en']) ?>"
+                        data-name="<?= htmlspecialchars($hs_name) ?>"
+                        data-name-ar="<?= htmlspecialchars($hs['nom_ar'] ?? '') ?>"
+                        data-name-en="<?= htmlspecialchars($hs['nom_en'] ?? '') ?>"
+                        data-price="<?= $hs_prix ?>"
                         onclick="toggleSupplementFromLibrary(this)">
-                    <span class="supp-chip-label"><?= htmlspecialchars($ps['nom_fr']) ?></span>
+                    <span class="supp-chip-label"><?= htmlspecialchars($hs_name) ?><?= $hs_prix > 0 ? ' +' . (int)$hs_prix . ' DA' : '' ?></span>
+                    <span class="supp-chip-icon"><i class="fa-solid fa-plus"></i></span>
+                </button>
+            <?php endforeach; ?>
+
+            <?php foreach ($predefined_supplements as $ps):
+                $ps_name = (string)$ps['nom_fr'];
+                if (isset($habitual_names[strtolower($ps_name)])) continue;
+                $search_str = mb_strtolower($ps_name . ' ' . ($ps['nom_ar'] ?? '') . ' ' . ($ps['nom_en'] ?? ''), 'UTF-8');
+            ?>
+                <button type="button" class="supp-chip"
+                        data-search="<?= htmlspecialchars($search_str) ?>"
+                        data-name="<?= htmlspecialchars($ps_name) ?>"
+                        data-name-ar="<?= htmlspecialchars($ps['nom_ar'] ?? '') ?>"
+                        data-name-en="<?= htmlspecialchars($ps['nom_en'] ?? '') ?>"
+                        onclick="toggleSupplementFromLibrary(this)">
+                    <span class="supp-chip-label"><?= htmlspecialchars($ps_name) ?></span>
                     <span class="supp-chip-icon"><i class="fa-solid fa-plus"></i></span>
                 </button>
             <?php endforeach; ?>
@@ -305,9 +316,11 @@ $habitual_supplements = $stmtHabitual->fetchAll();
     </div>
 </details>
 
-            <button type="submit" class="btn-primary btn-block">
-    <?= $item_id ? 'Enregistrer les modifications' : 'Enregistrer le plat' ?>
-</button>
+            <div class="form-sticky-save">
+                <button type="submit" class="btn-primary btn-block">
+                    <i class="fa-solid fa-check" style="margin-right:0.4rem;"></i><?= $item_id ? 'Enregistrer les modifications' : 'Enregistrer le plat' ?>
+                </button>
+            </div>
         </form>
     </div>
 
@@ -321,7 +334,7 @@ $habitual_supplements = $stmtHabitual->fetchAll();
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
                 <h3 class="custom-supp-title">Nouveau supplément</h3>
-                <button type="button" onclick="closeCustomSuppModal()" class="custom-supp-close">&times;</button>
+                <button type="button" onclick="closeCustomSuppModal()" class="custom-supp-close" style="width:44px;height:44px;font-size:1.5rem;" aria-label="Fermer">&times;</button>
             </div>
 
             <div class="field-group" style="margin-bottom:0.85rem;">
