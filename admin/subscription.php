@@ -15,6 +15,8 @@ $resto_id = $_SESSION['restaurant_id'];
 $stmt = $pdo->prepare("SELECT * FROM restaurants WHERE id = ?");
 $stmt->execute([$resto_id]);
 $resto = $stmt->fetch();
+$wa_help_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". J'ai besoin d'aide concernant mon menu FenneTech (mon lien : https://menu.fennetech.com/menu.php?slug=" . ($resto['slug'] ?? '') . ") : ");
+$insta_dm_url = fennec_instagram_url();
 
 $stmtP = $pdo->prepare("SELECT * FROM payments WHERE restaurant_id = ? ORDER BY created_at DESC LIMIT 1");
 $stmtP->execute([$resto_id]);
@@ -106,6 +108,8 @@ $defaultAmount = $finalPrices[$defaultPlan] ?? $finalPrices['monthly'];
             <h1>Abonnement</h1>
         </div>
         <div class="header-actions">
+            <a class="contact-icon-btn contact-icon-btn--wa" href="<?= htmlspecialchars($wa_help_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur WhatsApp" aria-label="Nous écrire sur WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+            <a class="contact-icon-btn contact-icon-btn--insta" href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur Instagram" aria-label="Nous écrire sur Instagram"><i class="fa-brands fa-instagram"></i></a>
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn"></button>
         </div>
     </header>

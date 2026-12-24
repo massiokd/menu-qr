@@ -66,6 +66,7 @@ $plans_fr = [
 $base_url = "https://menu.fennetech.com";
 $menu_url = $base_url . "/menu.php?slug=" . urlencode($resto['slug'] ?? '') . "&preview=1";
 $wa_menu_creation_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". Je souhaite que vous saisissiez mon menu à ma place. Je vous envoie les photos / le texte de mon menu ci-dessous. Mon menu : " . $base_url . "/menu.php?slug=" . ($resto['slug'] ?? ''));
+$wa_help_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". J'ai besoin d'aide concernant mon menu FenneTech (mon lien : " . $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '') . ") : ");
 $insta_dm_url = fennec_instagram_url();
 ?>
 <!DOCTYPE html>
@@ -229,6 +230,8 @@ $insta_dm_url = fennec_instagram_url();
             <h1><?= htmlspecialchars($resto['nom'] ?? '') ?></h1>
         </div>
         <div class="header-actions">
+            <a class="contact-icon-btn contact-icon-btn--wa" href="<?= htmlspecialchars($wa_help_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur WhatsApp" aria-label="Nous écrire sur WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+            <a class="contact-icon-btn contact-icon-btn--insta" href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur Instagram" aria-label="Nous écrire sur Instagram"><i class="fa-brands fa-instagram"></i></a>
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn"></button>
         </div>
     </header>

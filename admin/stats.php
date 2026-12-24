@@ -11,9 +11,11 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
 $pdo = getDB();
 $resto_id = $_SESSION['restaurant_id'];
 
-$stmtResto = $pdo->prepare("SELECT nom FROM restaurants WHERE id = ?");
+$stmtResto = $pdo->prepare("SELECT nom, slug FROM restaurants WHERE id = ?");
 $stmtResto->execute([$resto_id]);
 $resto = $stmtResto->fetch();
+$wa_help_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". J'ai besoin d'aide concernant mon menu FenneTech (mon lien : https://menu.fennetech.com/menu.php?slug=" . ($resto['slug'] ?? '') . ") : ");
+$insta_dm_url = fennec_instagram_url();
 
 // 1. Total des scans
 $stmtTotal = $pdo->prepare("SELECT COUNT(*) FROM menu_scans WHERE restaurant_id = ?");
@@ -86,7 +88,8 @@ for ($i = 6; $i >= 0; $i--) {
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#c2410c">
     <link rel="stylesheet" href="../assets/css/admin.css">
-    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
     <!-- Ajout de "defer" pour ne pas bloquer le chargement de la page -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
@@ -105,6 +108,8 @@ for ($i = 6; $i >= 0; $i--) {
             <h1>Statistiques</h1>
         </div>
         <div class="header-actions">
+            <a class="contact-icon-btn contact-icon-btn--wa" href="<?= htmlspecialchars($wa_help_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur WhatsApp" aria-label="Nous écrire sur WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+            <a class="contact-icon-btn contact-icon-btn--insta" href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur Instagram" aria-label="Nous écrire sur Instagram"><i class="fa-brands fa-instagram"></i></a>
                         <!-- Bouton Mode Sombre -->
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Activer/Désactiver le mode sombre" id="theme-toggle-btn">
                 <!-- L'icône changera automatiquement via le JS -->

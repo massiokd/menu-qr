@@ -30,6 +30,7 @@ if (!$is_lifetime && !empty($resto['expires_at'])) {
 $base_url = "https://menu.fennetech.com";
 $menu_url = $base_url . "/menu.php?slug=" . $resto['slug'];
 $wa_menu_change_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". Je souhaite modifier mon menu (mon lien : " . $menu_url . ") : ");
+$wa_help_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". J'ai besoin d'aide concernant mon menu FenneTech (mon lien : " . $menu_url . ") : ");
 $insta_dm_url = fennec_instagram_url();
 
 // Onglet actif (index par défaut)
@@ -133,6 +134,8 @@ foreach ($trTotals as $trLang => $trVals) {
         
         <div class="header-actions">
             <!-- Mode Sombre -->
+            <a class="contact-icon-btn contact-icon-btn--wa" href="<?= htmlspecialchars($wa_help_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur WhatsApp" aria-label="Nous écrire sur WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+            <a class="contact-icon-btn contact-icon-btn--insta" href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur Instagram" aria-label="Nous écrire sur Instagram"><i class="fa-brands fa-instagram"></i></a>
             <button type="button" class="theme-toggle-btn" onclick="toggleDarkMode()" title="Mode sombre" id="theme-toggle-btn"></button>
             
             <!-- Bouton Retour (visible uniquement sur les sous-pages) -->

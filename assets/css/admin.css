@@ -172,6 +172,17 @@ html[data-theme="dark"] .admin-header { background: rgba(30, 30, 30, 0.92); }
 }
 .theme-toggle-btn:hover { color: var(--brand-color); background: var(--brand-light); }
 
+.contact-icon-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; text-decoration: none; font-size: 1rem; flex-shrink: 0;
+    transition: opacity 0.15s, transform 0.15s;
+}
+.contact-icon-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+.contact-icon-btn--wa { background: #25D366; }
+.contact-icon-btn--insta { background: linear-gradient(45deg,#f5a623,#e6683c,#dc2743,#cc2366,#bc1888); }
+@media (max-width: 399px) { .contact-icon-btn--insta { display: none; } }
+
 .btn-header-action {
     display: inline-flex; align-items: center; gap: 0.5rem;
     background: var(--surface-muted); color: var(--text-dark); text-decoration: none;
