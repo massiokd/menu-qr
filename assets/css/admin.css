@@ -307,7 +307,10 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
 .admin-tab-btn.active .admin-tab-img-wrapper { border-color: var(--brand-color); transform: scale(1.05); box-shadow: 0 4px 12px rgba(194, 65, 12, 0.2); }
 .admin-tab-btn.active .admin-tab-name { color: var(--brand-color); font-weight: 800; }
 
-.catalog-toolbar { max-width: 34rem; margin: 0 auto; padding: 0 1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; box-sizing: border-box; }
+.catalog-toolbar { max-width: 34rem; margin: 0 auto; padding: 0 1rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; box-sizing: border-box; }
+@media (max-width: 520px) {
+    .catalog-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .toolbar-btn.active { background: var(--brand-color); color: #fff; border-color: var(--brand-color); }
 .toolbar-btn { min-width: 0; white-space: nowrap; }
 .toolbar-btn .btn-label { overflow: hidden; text-overflow: ellipsis; }
