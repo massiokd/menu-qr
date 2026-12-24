@@ -56,6 +56,23 @@ $predefined_by_name = [];
 foreach ($predefined_supplements as $ps) {
     $predefined_by_name[strtolower($ps['nom_fr'])] = $ps;
 }
+
+// Suppléments habituels du restaurant : agrégés depuis item_supplements (sans migration),
+// prix le plus fréquent pour chaque nom, triés par fréquence d'utilisation.
+$stmtHabitual = $pdo->prepare("
+    SELECT s.nom_fr, s.nom_ar, s.nom_en,
+           (MODE() WITHIN GROUP (ORDER BY s.prix)) AS prix_habituel,
+           COUNT(*) AS nb_usages
+    FROM item_supplements s
+    JOIN items i ON s.item_id = i.id
+    JOIN categories c ON i.category_id = c.id
+    WHERE c.restaurant_id = ?
+    GROUP BY s.nom_fr, s.nom_ar, s.nom_en
+    ORDER BY nb_usages DESC, s.nom_fr ASC
+    LIMIT 24
+");
+$stmtHabitual->execute([$resto_id]);
+$habitual_supplements = $stmtHabitual->fetchAll();
 ?>
 
 <!-- ON ENVELOPPE TOUT DANS LE TURBO FRAME -->
@@ -233,6 +250,27 @@ foreach ($predefined_supplements as $ps) {
         <button type="button" class="btn-secondary-sm" onclick="addCustomSupplement()" style="width:100%; margin-bottom:1rem;">
             <i class="fa-solid fa-plus"></i> Créer un supplément personnalisé
         </button>
+
+        <?php if (!empty($habitual_supplements)): ?>
+        <!-- 2b. Suppléments habituels du restaurant (avec leurs prix déjà utilisés) -->
+        <label class="field-label" style="font-size:0.8rem;">Vos suppléments habituels :</label>
+        <p style="font-size:0.75rem; color:var(--text-gray); margin:0 0 0.5rem;">Touchez un supplément pour l’ajouter — votre prix habituel est déjà rempli, vous pourrez le modifier ensuite.</p>
+        <div id="supp-habitual" class="supp-library-grid" style="margin-bottom:1rem;">
+            <?php foreach ($habitual_supplements as $hs):
+                $hs_prix = (float)($hs['prix_habituel'] ?? 0);
+            ?>
+                <button type="button" class="supp-chip"
+                        data-name="<?= htmlspecialchars($hs['nom_fr']) ?>"
+                        data-name-ar="<?= htmlspecialchars($hs['nom_ar'] ?? '') ?>"
+                        data-name-en="<?= htmlspecialchars($hs['nom_en'] ?? '') ?>"
+                        data-price="<?= $hs_prix ?>"
+                        onclick="toggleSupplementFromLibrary(this)">
+                    <span class="supp-chip-label"><?= htmlspecialchars($hs['nom_fr']) ?><?= $hs_prix > 0 ? ' +' . (int)$hs_prix . ' DA' : '' ?></span>
+                    <span class="supp-chip-icon"><i class="fa-solid fa-plus"></i></span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
 
         <!-- 3. Recherche dans la bibliothèque -->
         <label class="field-label" style="font-size:0.8rem;">Ajouter depuis la bibliothèque :</label>
@@ -475,17 +513,22 @@ foreach ($predefined_supplements as $ps) {
         if (existingIndex >= 0) {
             // Retirer
             selectedSupplements.splice(existingIndex, 1);
-            btn.classList.remove('selected');
         } else {
-            // Ajouter avec prix 0 par défaut
+            // Ajouter : prix habituel si la chip en fournit un (suppléments du resto), sinon 0
             selectedSupplements.push({
                 nom_fr: nomFr,
                 nom_ar: nomAr,
                 nom_en: nomEn,
-                prix: 0
+                prix: parseFloat(btn.dataset.price) || 0
             });
-            btn.classList.add('selected');
         }
+        // Synchroniser toutes les chips du même nom (bibliothèque + habituels)
+        const isSelected = existingIndex < 0;
+        document.querySelectorAll('.supp-chip').forEach(function(chip) {
+            if ((chip.dataset.name || '').toLowerCase() === nomFr.toLowerCase()) {
+                chip.classList.toggle('selected', isSelected);
+            }
+        });
 
         renderSelectedSupplements();
     }
@@ -501,8 +544,8 @@ foreach ($predefined_supplements as $ps) {
         const removed = selectedSupplements.splice(index, 1)[0];
         // Décocher la chip correspondante si elle existe
         if (removed) {
-            document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
-                if (chip.dataset.name.toLowerCase() === removed.nom_fr.toLowerCase()) {
+            document.querySelectorAll('.supp-chip').forEach(function(chip) {
+                if ((chip.dataset.name || '').toLowerCase() === removed.nom_fr.toLowerCase()) {
                     chip.classList.remove('selected');
                 }
             });
@@ -610,9 +653,9 @@ foreach ($predefined_supplements as $ps) {
     document.addEventListener('DOMContentLoaded', function() {
         // Marquer les chips déjà sélectionnées (mode édition)
         if (window.selectedSupplements && window.selectedSupplements.length > 0) {
-            document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
+            document.querySelectorAll('.supp-chip').forEach(function(chip) {
                 const matches = selectedSupplements.some(function(s) {
-                    return s.nom_fr.toLowerCase() === chip.dataset.name.toLowerCase();
+                    return s.nom_fr.toLowerCase() === (chip.dataset.name || '').toLowerCase();
                 });
                 if (matches) chip.classList.add('selected');
             });
@@ -624,9 +667,9 @@ foreach ($predefined_supplements as $ps) {
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
         setTimeout(function() {
             if (window.selectedSupplements && window.selectedSupplements.length > 0) {
-                document.querySelectorAll('#supp-library .supp-chip').forEach(function(chip) {
+                document.querySelectorAll('.supp-chip').forEach(function(chip) {
                     const matches = selectedSupplements.some(function(s) {
-                        return s.nom_fr.toLowerCase() === chip.dataset.name.toLowerCase();
+                        return s.nom_fr.toLowerCase() === (chip.dataset.name || '').toLowerCase();
                     });
                     if (matches) chip.classList.add('selected');
                 });

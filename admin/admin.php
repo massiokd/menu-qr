@@ -190,6 +190,9 @@ $insta_dm_url = fennec_instagram_url();
                     <a href="reorder.php" class="toolbar-btn toolbar-btn-secondary">
                         <i class="fa-solid fa-arrows-up-down"></i> Réorganiser
                     </a>
+                    <button type="button" class="toolbar-btn toolbar-btn-secondary" id="selectionModeBtn" onclick="toggleSelectionMode()">
+                        <i class="fa-solid fa-check-square"></i> Sélectionner
+                    </button>
                 </div>
             </div>
 
@@ -273,6 +276,10 @@ $insta_dm_url = fennec_instagram_url();
                                      data-promo="<?= $has_promo ? '1' : '0' ?>"
                                      data-has-photo="<?= !empty($item['image_url']) ? '1' : '0' ?>">
 
+                                    <label class="item-select-check">
+                                        <input type="checkbox" class="item-select-input" data-id="<?= $item['id'] ?>" onchange="updateSelectionBar()">
+                                    </label>
+
                                     <div class="item-thumb" onclick="openItemEdit(event)" title="Modifier le plat">
                                         <?php if($img_url): ?>
                                             <img src="<?= $img_url ?>" alt="Photo" loading="lazy">
@@ -321,6 +328,28 @@ $insta_dm_url = fennec_instagram_url();
                         <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
                             <i class="fa-solid fa-plus"></i> Ajouter dans <?= htmlspecialchars($cat['nom']) ?>
                         </a>
+
+                        <div class="quick-add-wrap">
+                            <button type="button" class="quick-add-toggle" onclick="toggleQuickAdd(this)">
+                                <i class="fa-solid fa-bolt"></i> Ajout rapide (nom + prix)
+                            </button>
+                            <form class="quick-add-form" style="display:none;" onsubmit="submitQuickAdd(event, <?= $cat['id'] ?>)">
+                                <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
+                                <label class="quick-add-field quick-add-field-name">
+                                    <span>Nom du plat</span>
+                                    <input type="text" name="nom" placeholder="Ex. : Pizza Margherita" autocomplete="off">
+                                </label>
+                                <label class="quick-add-field quick-add-field-price">
+                                    <span>Prix (DA)</span>
+                                    <input type="number" name="prix" placeholder="800" min="0" step="1" inputmode="numeric">
+                                </label>
+                                <div class="quick-add-actions">
+                                    <button type="submit" class="quick-add-submit"><i class="fa-solid fa-plus"></i> Ajouter</button>
+                                    <button type="button" class="quick-add-done" onclick="toggleQuickAdd(this.closest('.quick-add-wrap').querySelector('.quick-add-toggle'), true)">Terminé</button>
+                                </div>
+                                <p class="quick-add-hint">Le plat est ajouté tout de suite. Vous pourrez ajouter la photo et la description plus tard en touchant le plat.</p>
+                            </form>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -626,6 +655,17 @@ $insta_dm_url = fennec_instagram_url();
         </div>
     </div>
 
+    <!-- BARRE D'ACTIONS GROUPÉES (mode sélection) -->
+    <div id="selectionBar" class="selection-bar" style="display:none;">
+        <span class="selection-bar-count" id="selectionBarCount">0 plat sélectionné</span>
+        <div class="selection-bar-actions">
+            <button type="button" class="selection-btn selection-btn-ok" id="bulkAvailableBtn" onclick="doBulkAction('available')" disabled><i class="fa-solid fa-circle-check"></i> Mettre en vente</button>
+            <button type="button" class="selection-btn" id="bulkOutBtn" onclick="doBulkAction('out')" disabled><i class="fa-solid fa-ban"></i> Épuiser</button>
+            <button type="button" class="selection-btn selection-btn-danger" id="bulkDeleteBtn" onclick="confirmBulkDelete()" disabled><i class="fa-solid fa-trash"></i> Supprimer</button>
+            <button type="button" class="selection-btn" onclick="toggleSelectionMode()"><i class="fa-solid fa-xmark"></i> Quitter</button>
+        </div>
+    </div>
+
     <!-- TOAST -->
     <div id="toast" class="toast" role="status" aria-live="polite">
         <span id="toastMessage">Action réussie</span>
@@ -654,6 +694,7 @@ $insta_dm_url = fennec_instagram_url();
         document.querySelectorAll('.menu-filter-chip').forEach(chip => {
             chip.classList.toggle('active', chip.dataset.filter === 'tous');
         });
+        if (document.body.classList.contains('selection-mode')) toggleSelectionMode();
 
         document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
         const targetElement = document.getElementById('cat-' + catId);
@@ -1056,7 +1097,9 @@ $insta_dm_url = fennec_instagram_url();
     // 8. MODALES SUPPRESSION/DUPLICATION
     function openDeleteModal(url, message) {
         document.getElementById('modal-message').innerHTML = message;
-        document.getElementById('modal-confirm-btn').href = url;
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        confirmBtn.href = url;
+        confirmBtn.onclick = null;
         document.getElementById('delete-modal').classList.add('active');
     }
     function closeModal() { document.getElementById('delete-modal').classList.remove('active'); }
@@ -1158,6 +1201,7 @@ $insta_dm_url = fennec_instagram_url();
     }
 
     function setItemFilter(filter) {
+        if (document.body.classList.contains('selection-mode')) toggleSelectionMode();
         currentItemFilter = filter;
         document.querySelectorAll('.menu-filter-chip').forEach(chip => {
             chip.classList.toggle('active', chip.dataset.filter === filter);
@@ -1169,8 +1213,172 @@ $insta_dm_url = fennec_instagram_url();
         if (event.target.closest('input, button, label, a, .switch, .item-actions-menu, .item-price-wrap')) return;
         const row = event.currentTarget.closest('.item-compact-row');
         if (!row) return;
+        if (document.body.classList.contains('selection-mode')) {
+            const checkbox = row.querySelector('.item-select-input');
+            if (checkbox) { checkbox.checked = !checkbox.checked; updateSelectionBar(); }
+            return;
+        }
         const link = row.querySelector('.kebab-dropdown a[href^="item_form.php?id="]');
         if (link) link.click();
+    }
+
+    // 10b. MODE SÉLECTION / ACTIONS GROUPÉES
+    function toggleSelectionMode() {
+        const turningOn = !document.body.classList.contains('selection-mode');
+        document.body.classList.toggle('selection-mode', turningOn);
+        const btn = document.getElementById('selectionModeBtn');
+        if (btn) {
+            btn.classList.toggle('active', turningOn);
+            btn.innerHTML = turningOn
+                ? '<i class="fa-solid fa-xmark"></i> Quitter la sélection'
+                : '<i class="fa-solid fa-check-square"></i> Sélectionner';
+        }
+        if (!turningOn) {
+            document.querySelectorAll('.item-select-input:checked').forEach(cb => { cb.checked = false; });
+        }
+        updateSelectionBar();
+        if (turningOn) showToast('Touchez les cases des plats à modifier, puis choisissez une action en bas');
+    }
+
+    function getSelectedRows() {
+        return Array.from(document.querySelectorAll('.item-select-input:checked'))
+            .map(cb => cb.closest('.item-compact-row'))
+            .filter(row => row);
+    }
+
+    function updateSelectionBar() {
+        const bar = document.getElementById('selectionBar');
+        const countEl = document.getElementById('selectionBarCount');
+        if (!bar || !countEl) return;
+        const modeOn = document.body.classList.contains('selection-mode');
+        bar.style.display = modeOn ? 'flex' : 'none';
+        const count = document.querySelectorAll('.item-select-input:checked').length;
+        countEl.textContent = count === 0 ? 'Aucun plat sélectionné' : (count + ' plat' + (count > 1 ? 's' : '') + ' sélectionné' + (count > 1 ? 's' : ''));
+        ['bulkAvailableBtn', 'bulkOutBtn', 'bulkDeleteBtn'].forEach(id => {
+            const b = document.getElementById(id);
+            if (b) b.disabled = count === 0;
+        });
+    }
+
+    function doBulkAction(kind) {
+        const rows = getSelectedRows();
+        if (rows.length === 0) { showToast('Sélectionnez au moins un plat'); return; }
+
+        const ids = rows.map(row => row.dataset.id);
+        const formData = new FormData();
+        if (kind === 'delete') {
+            formData.append('action', 'delete');
+        } else {
+            formData.append('action', 'set_dispo');
+            formData.append('disponible', kind === 'available' ? '1' : '0');
+        }
+        ids.forEach(id => formData.append('ids[]', id));
+
+        const wasOutOfStock = rows.filter(row => row.dataset.disponible === '0').length;
+
+        fetch('../actions/bulk_items.php', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    showToast(data.message || 'Erreur : rien n’a été enregistré');
+                    return;
+                }
+                if (kind === 'available' || kind === 'out') {
+                    const available = kind === 'available';
+                    rows.forEach(row => {
+                        row.dataset.disponible = available ? '1' : '0';
+                        const statusText = row.querySelector('.item-status-text');
+                        if (available) {
+                            row.classList.remove('is-out-stock');
+                            if (statusText) statusText.textContent = 'Disponible';
+                        } else {
+                            row.classList.add('is-out-stock');
+                            if (statusText) statusText.textContent = 'Épuisé';
+                        }
+                    });
+                    const delta = available ? -wasOutOfStock : (rows.length - wasOutOfStock);
+                    if (delta !== 0) updateOutOfStockBadge(delta);
+                    showToast(rows.length + ' plat' + (rows.length > 1 ? 's' : '') + (available ? ' mis en vente' : ' marqué(s) épuisé(s)'));
+                } else {
+                    rows.forEach(row => {
+                        const sec = row.closest('.category-block');
+                        row.remove();
+                        if (sec) {
+                            const counter = sec.querySelector('.category-count');
+                            if (counter) counter.textContent = Math.max(0, (parseInt(counter.textContent, 10) || 0) - 1);
+                            const list = sec.querySelector('.items-list-container');
+                            if (list && !list.querySelector('.searchable-item')) {
+                                list.insertAdjacentHTML('afterbegin', '<div class="empty-category-box"><p>Aucun plat dans cette catégorie.</p></div>');
+                            }
+                        }
+                    });
+                    if (wasOutOfStock > 0) updateOutOfStockBadge(-wasOutOfStock);
+                    showToast(rows.length + ' plat' + (rows.length > 1 ? 's supprimés' : ' supprimé'));
+                }
+                toggleSelectionMode();
+            })
+            .catch(() => showToast('Erreur réseau : rien n’a été enregistré'));
+    }
+
+    function confirmBulkDelete() {
+        const rows = getSelectedRows();
+        if (rows.length === 0) { showToast('Sélectionnez au moins un plat'); return; }
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        confirmBtn.setAttribute('href', '#');
+        confirmBtn.onclick = (e) => { e.preventDefault(); closeModal(); doBulkAction('delete'); };
+        openDeleteModal('#', 'Supprimer <strong>' + rows.length + ' plat' + (rows.length > 1 ? 's' : '') + '</strong> ?<br>Cette action est définitive.');
+        // openDeleteModal réécrit href/onclick : on réimpose notre confirmation
+        confirmBtn.setAttribute('href', '#');
+        confirmBtn.onclick = (e) => { e.preventDefault(); closeModal(); doBulkAction('delete'); };
+    }
+
+    // 10c. AJOUT RAPIDE
+    function toggleQuickAdd(btn, forceClose) {
+        if (!btn) return;
+        const wrap = btn.closest('.quick-add-wrap');
+        const form = wrap ? wrap.querySelector('.quick-add-form') : null;
+        if (!form) return;
+        const willOpen = forceClose ? false : (form.style.display === 'none' || form.style.display === '');
+        form.style.display = willOpen ? 'block' : 'none';
+        btn.style.display = willOpen ? 'none' : '';
+        if (willOpen) {
+            const firstInput = form.querySelector('input[name="nom"]');
+            if (firstInput) setTimeout(() => firstInput.focus(), 50);
+            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    function submitQuickAdd(event, categoryId) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const nomInput = form.querySelector('input[name="nom"]');
+        const prixInput = form.querySelector('input[name="prix"]');
+        const submitBtn = form.querySelector('.quick-add-submit');
+        if (submitBtn) submitBtn.disabled = true;
+
+        fetch('../actions/quick_add_item.php', { method: 'POST', body: new FormData(form) })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    showToast(data.message || 'Erreur : le plat n’a pas été ajouté');
+                    return;
+                }
+                const sec = document.getElementById('cat-' + categoryId);
+                if (sec) {
+                    const list = sec.querySelector('.items-list-container');
+                    const emptyBox = list ? list.querySelector('.empty-category-box') : null;
+                    if (emptyBox) emptyBox.remove();
+                    if (list) list.insertAdjacentHTML('beforeend', data.row_html);
+                    const counter = sec.querySelector('.category-count');
+                    if (counter) counter.textContent = (parseInt(counter.textContent, 10) || 0) + 1;
+                }
+                nomInput.value = '';
+                prixInput.value = '';
+                showToast('Plat ajouté');
+                nomInput.focus();
+            })
+            .catch(() => showToast('Erreur réseau : le plat n’a pas été ajouté'))
+            .finally(() => { if (submitBtn) submitBtn.disabled = false; });
     }
 
     function filterItems() {

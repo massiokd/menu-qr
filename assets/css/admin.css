@@ -303,7 +303,9 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
 .admin-tab-btn.active .admin-tab-img-wrapper { border-color: var(--brand-color); transform: scale(1.05); box-shadow: 0 4px 12px rgba(194, 65, 12, 0.2); }
 .admin-tab-btn.active .admin-tab-name { color: var(--brand-color); font-weight: 800; }
 
-.catalog-toolbar { max-width: 34rem; margin: 0 auto; padding: 0 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.catalog-toolbar { max-width: 34rem; margin: 0 auto; padding: 0 1rem; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+.toolbar-btn.active { background: var(--brand-color); color: #fff; border-color: var(--brand-color); }
+@media (max-width: 399px) { .toolbar-btn { font-size: 0.75rem; padding: 0.5rem 0.4rem; gap: 0.3rem; } }
 .toolbar-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
     min-height: 40px; padding: 0.5rem 0.85rem; border-radius: 0.75rem;
@@ -377,6 +379,58 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
 .item-name { font-size: 0.9rem !important; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 .item-status-text { font-size: 0.7rem; color: var(--text-gray); font-weight: 600; text-transform: uppercase; }
 .item-thumb, .item-info { cursor: pointer; }
+body.selection-mode .item-thumb, body.selection-mode .item-info { cursor: pointer; }
+.item-select-check { display: none; width: 48px; height: 48px; flex-shrink: 0; align-items: center; justify-content: center; cursor: pointer; margin: 0; }
+body.selection-mode .item-select-check { display: inline-flex; }
+.item-select-input { width: 26px; height: 26px; accent-color: var(--brand-color); cursor: pointer; margin: 0; }
+body.selection-mode .menu-list-container { padding-bottom: 7rem; }
+.selection-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: flex; flex-direction: column; gap: 0.5rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--surface); border-top: 1px solid var(--border-light);
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.12);
+}
+.selection-bar-count { font-weight: 800; font-size: 0.95rem; color: var(--text-dark); text-align: center; }
+.selection-bar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+.selection-btn {
+    min-height: 48px; padding: 0.6rem 1rem; border-radius: 0.75rem; cursor: pointer;
+    border: 1px solid var(--border-light); background: var(--surface-muted); color: var(--text-dark);
+    font-family: inherit; font-size: 0.9rem; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 0.4rem;
+}
+.selection-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.selection-btn-ok { background: var(--success); border-color: var(--success); color: #fff; }
+.selection-btn-danger { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+.quick-add-wrap { margin-top: 0.5rem; text-align: center; }
+.quick-add-toggle {
+    min-height: 48px; padding: 0.6rem 1.1rem; border-radius: 999px; cursor: pointer;
+    border: 1px dashed var(--border-light); background: var(--surface); color: var(--brand-color);
+    font-family: inherit; font-size: 0.9rem; font-weight: 700;
+}
+.quick-add-form {
+    text-align: left; background: var(--surface); border: 1px solid var(--border-light);
+    border-radius: 1rem; padding: 1rem; margin-top: 0.5rem;
+    display: flex; flex-direction: column; gap: 0.75rem;
+}
+.quick-add-field { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 700; font-size: 0.9rem; color: var(--text-dark); }
+.quick-add-field input {
+    min-height: 48px; padding: 0.6rem 0.8rem; border-radius: 0.65rem; width: 100%;
+    border: 1px solid var(--border-light); background: var(--surface-muted);
+    font-family: inherit; font-size: 1rem; color: var(--text-dark);
+}
+.quick-add-actions { display: flex; gap: 0.5rem; }
+.quick-add-submit {
+    flex: 1; min-height: 48px; border: none; border-radius: 0.75rem; cursor: pointer;
+    background: var(--brand-color); color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+}
+.quick-add-done {
+    min-height: 48px; padding: 0.6rem 1.1rem; border-radius: 0.75rem; cursor: pointer;
+    border: 1px solid var(--border-light); background: var(--surface-muted); color: var(--text-dark);
+    font-family: inherit; font-size: 0.95rem; font-weight: 700;
+}
+.quick-add-hint { margin: 0; font-size: 0.8rem; color: var(--text-gray); }
 .supp-count-badge {
     display: inline-block; margin-top: 0.2rem; margin-left: 0.35rem; padding: 0.15rem 0.45rem;
     border-radius: 999px; background: var(--surface-muted); color: var(--text-gray);
