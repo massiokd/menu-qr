@@ -46,8 +46,7 @@ $stmtQr->execute(['qr_downloaded_' . $resto_id]);
 $qrDownloaded = (bool)$stmtQr->fetchColumn();
 
 $setupSteps = [
-    ['label' => 'Ajouter votre logo', 'href' => 'settings.php?tab=profil', 'done' => !empty($resto['logo_url'])],
-    ['label' => 'Ajouter un numéro de téléphone', 'href' => 'settings.php?tab=profil', 'done' => !empty(trim((string)($resto['telephone'] ?? '')))],
+    ['label' => 'Ajouter votre logo', 'href' => 'settings.php?tab=branding', 'done' => !empty($resto['logo_url'])],
     ['label' => 'Définir vos horaires d\'ouverture', 'href' => 'settings.php?tab=profil', 'done' => $hasHours],
     ['label' => 'Ajouter au moins 5 plats', 'href' => 'admin.php', 'done' => $total_menu_items >= 5],
     ['label' => 'Ajouter des photos de plats', 'href' => 'admin.php', 'done' => $total_menu_photos > 0],

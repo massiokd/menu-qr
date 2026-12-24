@@ -29,7 +29,12 @@ if (!$stmtCheck->fetch()) {
 
 // Traitement des actions
 if ($action === 'update_prix') {
-    $prix = (float)($_POST['prix'] ?? 0);
+    $prix_raw = trim((string)($_POST['prix'] ?? ''));
+    if ($prix_raw === '' || !is_numeric($prix_raw) || (float)$prix_raw < 0) {
+        echo json_encode(['success' => false, 'message' => 'Prix invalide : indiquez un prix de 0 DA ou plus.']);
+        exit;
+    }
+    $prix = (float)$prix_raw;
 
     // Changement de prix rapide : ne crée jamais de promo ; garde une promo existante si elle reste valide
     $stmt = $pdo->prepare("UPDATE items SET prix = ?, ancien_prix = CASE WHEN ancien_prix IS NOT NULL AND ancien_prix > ? THEN ancien_prix ELSE NULL END WHERE id = ?");

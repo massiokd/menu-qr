@@ -255,6 +255,23 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
 .clear-search-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--surface-muted); color: var(--text-gray); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 .clear-search-btn svg { margin-right: 0; }
 
+.menu-filters-row {
+    display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+    max-width: 34rem; margin: 0 auto 0.6rem; padding: 0 1rem;
+}
+.menu-filters { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex: 1 1 auto; min-width: 0; padding-bottom: 2px; }
+.menu-filters::-webkit-scrollbar { display: none; }
+.menu-filter-chip {
+    min-height: 48px; padding: 0.55rem 1rem; border-radius: 999px; flex-shrink: 0;
+    border: 1px solid var(--border-light); background: var(--surface); color: var(--text-dark);
+    font-family: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+}
+.menu-filter-chip.active { background: var(--brand-color); border-color: var(--brand-color); color: #fff; }
+.out-of-stock-count {
+    display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0;
+    font-size: 0.82rem; font-weight: 700; color: #b91c1c;
+}
+
 .admin-tabs-wrapper {
     max-width: 34rem; margin: 0 auto 0.5rem; overflow-x: auto; scrollbar-width: none;
     -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
@@ -359,6 +376,12 @@ html[data-theme="dark"] .admin-sticky-container { background: rgba(18, 18, 18, 0
 .item-info { flex: 1 1 auto !important; min-width: 0 !important; padding-right: 0 !important; }
 .item-name { font-size: 0.9rem !important; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 .item-status-text { font-size: 0.7rem; color: var(--text-gray); font-weight: 600; text-transform: uppercase; }
+.item-thumb, .item-info { cursor: pointer; }
+.supp-count-badge {
+    display: inline-block; margin-top: 0.2rem; margin-left: 0.35rem; padding: 0.15rem 0.45rem;
+    border-radius: 999px; background: var(--surface-muted); color: var(--text-gray);
+    font-size: 0.68rem; font-weight: 700;
+}
 
 .item-price-wrap { display: flex; align-items: center; background: var(--surface-muted); border-radius: 0.4rem; padding: 0.2rem 0.5rem; flex-shrink: 0; }
 .price-input-compact { width: 45px !important; border: none; background: transparent; font-weight: 800; font-size: 0.85rem !important; color: var(--text-dark); text-align: right; outline: none; padding: 0; }

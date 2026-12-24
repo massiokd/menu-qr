@@ -52,7 +52,8 @@ usort($predefined_all, function($a, $b) {
 });
 
 $stmtAllItems = $pdo->prepare("
-    SELECT items.*, categories.id as cat_id
+    SELECT items.*, categories.id as cat_id,
+           (SELECT COUNT(*) FROM item_supplements s WHERE s.item_id = items.id) AS supp_count
     FROM items
     JOIN categories ON items.category_id = categories.id
     WHERE categories.restaurant_id = ?
@@ -137,17 +138,6 @@ $insta_dm_url = fennec_instagram_url();
     <div class="app-layout">
         <main class="menu-editor-col">
 
-            <?php if ($total_items < 5): ?>
-            <div class="onboarding-card">
-                <h3><i class="fa-solid fa-rocket" style="color:var(--brand-color);"></i> Bien démarrer</h3>
-                <ul class="onboarding-list">
-                    <?php if ($total_items === 0): ?><li><i class="fa-solid fa-circle"></i> Ajouter 5 plats</li><?php endif; ?>
-                    <?php if (count(array_filter($all_items, fn($i) => !empty($i['image_url']))) === 0): ?><li><i class="fa-solid fa-circle"></i> Ajouter des photos</li><?php endif; ?>
-                    <li><i class="fa-solid fa-circle"></i> Imprimer le QR Code</li>
-                </ul>
-            </div>
-            <?php endif; ?>
-
             <div class="admin-sticky-container smart-sticky" id="smartSticky">
 
                 <div class="search-bar-container">
@@ -156,6 +146,20 @@ $insta_dm_url = fennec_instagram_url();
                     <button type="button" id="clearSearchBtn" class="clear-search-btn" onclick="clearSearch()" style="display:none;">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
+                </div>
+
+                <div class="menu-filters-row">
+                    <div class="menu-filters" role="group" aria-label="Filtrer les plats">
+                        <button type="button" class="menu-filter-chip active" data-filter="tous" onclick="setItemFilter('tous')">Tous</button>
+                        <button type="button" class="menu-filter-chip" data-filter="disponibles" onclick="setItemFilter('disponibles')">Disponibles</button>
+                        <button type="button" class="menu-filter-chip" data-filter="epuises" onclick="setItemFilter('epuises')">Épuisés</button>
+                        <button type="button" class="menu-filter-chip" data-filter="promos" onclick="setItemFilter('promos')">Promos</button>
+                        <button type="button" class="menu-filter-chip" data-filter="sans-photo" onclick="setItemFilter('sans-photo')">Sans photo</button>
+                    </div>
+                    <span class="out-of-stock-count" id="outOfStockCount" style="display: <?= $items_out_of_stock > 0 ? 'inline-flex' : 'none' ?>;">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span><span id="outOfStockCountValue"><?= (int)$items_out_of_stock ?></span> plat(s) épuisé(s)</span>
+                    </span>
                 </div>
 
                 <div class="admin-tabs-wrapper" id="adminTabsWrapper">
@@ -260,9 +264,16 @@ $insta_dm_url = fennec_instagram_url();
                                 $img_url = !empty($item['image_url']) ? $item['image_url'] : ($cat['resolved_image'] ?? '');
                                 $img_url = htmlspecialchars($img_url);
                             ?>
-                                <div class="item-compact-row searchable-item <?= !$item['disponible'] ? 'is-out-stock' : '' ?>" data-id="<?= $item['id'] ?>">
+                                <?php
+                                    $has_promo = !empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix'];
+                                    $supp_count = (int)($item['supp_count'] ?? 0);
+                                ?>
+                                <div class="item-compact-row searchable-item <?= !$item['disponible'] ? 'is-out-stock' : '' ?>" data-id="<?= $item['id'] ?>"
+                                     data-disponible="<?= $item['disponible'] ? '1' : '0' ?>"
+                                     data-promo="<?= $has_promo ? '1' : '0' ?>"
+                                     data-has-photo="<?= !empty($item['image_url']) ? '1' : '0' ?>">
 
-                                    <div class="item-thumb">
+                                    <div class="item-thumb" onclick="openItemEdit(event)" title="Modifier le plat">
                                         <?php if($img_url): ?>
                                             <img src="<?= $img_url ?>" alt="Photo" loading="lazy">
                                         <?php else: ?>
@@ -270,11 +281,14 @@ $insta_dm_url = fennec_instagram_url();
                                         <?php endif; ?>
                                     </div>
 
-                                    <div class="item-info">
+                                    <div class="item-info" onclick="openItemEdit(event)" title="Modifier le plat">
                                         <h3 class="item-name item-search-name"><?= htmlspecialchars($item['nom']) ?></h3>
                                         <div class="item-status-text"><?= $item['disponible'] ? 'Disponible' : 'Épuisé' ?></div>
-                                        <?php if (!empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']): ?>
+                                        <?php if ($has_promo): ?>
                                             <span class="promo-badge" style="display:inline-block; margin-top:0.2rem; padding:0.15rem 0.45rem; border-radius:999px; background:#fee2e2; color:#b91c1c; font-size:0.68rem; font-weight:700;">Promo (<?= (int)$item['ancien_prix'] ?> DA)</span>
+                                        <?php endif; ?>
+                                        <?php if ($supp_count > 0): ?>
+                                            <span class="supp-count-badge"><?= $supp_count ?> supplément<?= $supp_count > 1 ? 's' : '' ?></span>
                                         <?php endif; ?>
                                     </div>
 
@@ -627,7 +641,8 @@ $insta_dm_url = fennec_instagram_url();
 
 <script>
     let currentCategoryId = <?= $first_category_id ?? 'null' ?>;
-    let priceSaveTimeout;
+    let priceSaveTimeouts = {};
+    let currentItemFilter = 'tous';
     let lastUndoData = null;
 
     // 1. CHANGEMENT DE CATÉGORIE
@@ -635,6 +650,10 @@ $insta_dm_url = fennec_instagram_url();
         currentCategoryId = catId;
         document.getElementById('searchInput').value = '';
         document.getElementById('clearSearchBtn').style.display = 'none';
+        currentItemFilter = 'tous';
+        document.querySelectorAll('.menu-filter-chip').forEach(chip => {
+            chip.classList.toggle('active', chip.dataset.filter === 'tous');
+        });
 
         document.querySelectorAll('.category-block').forEach(sec => sec.classList.remove('active-category'));
         const targetElement = document.getElementById('cat-' + catId);
@@ -668,8 +687,8 @@ $insta_dm_url = fennec_instagram_url();
         const oldPrice = inputEl.getAttribute('data-old-price');
         if (newPrice === oldPrice) return;
 
-        clearTimeout(priceSaveTimeout);
-        priceSaveTimeout = setTimeout(() => {
+        clearTimeout(priceSaveTimeouts[itemId]);
+        priceSaveTimeouts[itemId] = setTimeout(() => {
             const formData = new FormData();
             formData.append('action', 'update_prix');
             formData.append('item_id', itemId);
@@ -682,14 +701,17 @@ $insta_dm_url = fennec_instagram_url();
                         inputEl.setAttribute('data-old-price', newPrice);
                         showToast('Prix enregistré', true, () => {
                             inputEl.value = oldPrice;
-                            inputEl.setAttribute('data-old-price', oldPrice);
                             autoSavePrice(itemId, inputEl);
                         });
                     } else {
-                        showToast('Erreur de sauvegarde');
+                        inputEl.value = oldPrice;
+                        showToast(data.message || 'Erreur de sauvegarde');
                     }
                 })
-                .catch(() => showToast('Erreur réseau'));
+                .catch(() => {
+                    inputEl.value = oldPrice;
+                    showToast('Erreur réseau : le prix n’a pas été enregistré');
+                });
         }, 800);
     }
 
@@ -704,6 +726,7 @@ $insta_dm_url = fennec_instagram_url();
                 if (data.success) {
                     const row = el.closest('.item-compact-row');
                     if (row) {
+                        row.dataset.promo = '0';
                         const badge = row.querySelector('.promo-badge');
                         if (badge) badge.remove();
                     }
@@ -718,6 +741,7 @@ $insta_dm_url = fennec_instagram_url();
 
     // 3. TOGGLE DISPO
     function toggleDispoSwitch(itemId, checkboxEl) {
+        const previousChecked = !checkboxEl.checked;
         const formData = new FormData();
         formData.append('action', 'toggle_dispo');
         formData.append('item_id', itemId);
@@ -725,20 +749,44 @@ $insta_dm_url = fennec_instagram_url();
         fetch('../actions/update_item.php', { method: 'POST', body: formData })
             .then(res => res.json())
             .then(data => {
+                const row = checkboxEl.closest('.item-compact-row');
                 if (data.success) {
-                    const row = checkboxEl.closest('.item-compact-row');
-                    const statusText = row.querySelector('.item-status-text');
-                    if (data.new_status) {
-                        row.classList.remove('is-out-stock');
-                        statusText.textContent = 'Disponible';
-                        showToast('Plat marqué disponible');
-                    } else {
-                        row.classList.add('is-out-stock');
-                        statusText.textContent = 'Épuisé';
-                        showToast('Plat marqué épuisé');
+                    const isAvailable = !!data.new_status;
+                    checkboxEl.checked = isAvailable;
+                    if (row) {
+                        row.dataset.disponible = isAvailable ? '1' : '0';
+                        const statusText = row.querySelector('.item-status-text');
+                        if (isAvailable) {
+                            row.classList.remove('is-out-stock');
+                            if (statusText) statusText.textContent = 'Disponible';
+                            showToast('Plat marqué disponible');
+                        } else {
+                            row.classList.add('is-out-stock');
+                            if (statusText) statusText.textContent = 'Épuisé';
+                            showToast('Plat marqué épuisé');
+                        }
+                        if (isAvailable !== previousChecked) {
+                            updateOutOfStockBadge(isAvailable ? -1 : 1);
+                        }
                     }
+                } else {
+                    checkboxEl.checked = previousChecked;
+                    showToast(data.message || 'Erreur : le statut n’a pas été enregistré');
                 }
+            })
+            .catch(() => {
+                checkboxEl.checked = previousChecked;
+                showToast('Erreur réseau : le statut n’a pas été enregistré');
             });
+    }
+
+    function updateOutOfStockBadge(delta) {
+        const badge = document.getElementById('outOfStockCount');
+        const valueEl = document.getElementById('outOfStockCountValue');
+        if (!badge || !valueEl) return;
+        const next = Math.max(0, (parseInt(valueEl.textContent, 10) || 0) + delta);
+        valueEl.textContent = next;
+        badge.style.display = next > 0 ? 'inline-flex' : 'none';
     }
 
     // 4. MENU KEBAB
@@ -1094,12 +1142,46 @@ $insta_dm_url = fennec_instagram_url();
         }
     }
 
-    // 10. RECHERCHE PLATS
-    function filterItems() {
-        const query = document.getElementById('searchInput').value.toLowerCase().trim();
-        document.getElementById('clearSearchBtn').style.display = query.length > 0 ? 'flex' : 'none';
+    // 10. RECHERCHE PLATS + FILTRES
+    function normalizeSearchText(text) {
+        return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    }
 
-        if (query === '') {
+    function itemMatchesFilter(itemEl, filter) {
+        switch (filter) {
+            case 'disponibles': return itemEl.dataset.disponible === '1';
+            case 'epuises': return itemEl.dataset.disponible === '0';
+            case 'promos': return itemEl.dataset.promo === '1';
+            case 'sans-photo': return itemEl.dataset.hasPhoto !== '1';
+            default: return true;
+        }
+    }
+
+    function setItemFilter(filter) {
+        currentItemFilter = filter;
+        document.querySelectorAll('.menu-filter-chip').forEach(chip => {
+            chip.classList.toggle('active', chip.dataset.filter === filter);
+        });
+        filterItems();
+    }
+
+    function openItemEdit(event) {
+        if (event.target.closest('input, button, label, a, .switch, .item-actions-menu, .item-price-wrap')) return;
+        const row = event.currentTarget.closest('.item-compact-row');
+        if (!row) return;
+        const link = row.querySelector('.kebab-dropdown a[href^="item_form.php?id="]');
+        if (link) link.click();
+    }
+
+    function filterItems() {
+        const rawQuery = document.getElementById('searchInput').value;
+        const query = normalizeSearchText(rawQuery);
+        document.getElementById('clearSearchBtn').style.display = rawQuery.length > 0 ? 'flex' : 'none';
+
+        const hasSearch = query !== '';
+        const hasFilter = currentItemFilter !== 'tous';
+
+        if (!hasSearch && !hasFilter) {
             document.querySelectorAll('.category-block').forEach(sec => {
                 sec.style.display = '';
                 sec.querySelectorAll('.searchable-item').forEach(item => {
@@ -1118,8 +1200,11 @@ $insta_dm_url = fennec_instagram_url();
         document.querySelectorAll('.category-block').forEach(sec => {
             let hasCatResults = false;
             sec.querySelectorAll('.searchable-item').forEach(item => {
-                const name = item.querySelector('.item-search-name').textContent.toLowerCase();
-                if (name.includes(query)) {
+                const nameEl = item.querySelector('.item-search-name');
+                const name = normalizeSearchText(nameEl ? nameEl.textContent : '');
+                const matchesSearch = !hasSearch || name.includes(query);
+                const matchesFilter = itemMatchesFilter(item, currentItemFilter);
+                if (matchesSearch && matchesFilter) {
                     item.style.display = 'flex';
                     hasCatResults = true;
                     hasResults = true;

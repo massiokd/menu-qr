@@ -104,7 +104,50 @@ foreach ($predefined_supplements as $ps) {
 <textarea id="description" name="description" class="form-control" placeholder="Ingrédients, accompagnement..."><?= htmlspecialchars($item['description'] ?? '') ?></textarea>
             </div>
 
-            <!-- SECTION PLIABLE : TRADUCTIONS -->
+            <div class="field-group">
+                <label class="field-label" for="prix">Prix (DZD)</label>
+                <input type="number" id="prix" name="prix" class="form-control" value="<?= htmlspecialchars($item['prix']) ?>" required placeholder="Ex. : 800" min="0" step="1" inputmode="numeric">
+            </div>
+
+            <?php $promo_active = !empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']; ?>
+            <div class="field-group" style="margin-bottom:1.25rem;">
+                <label style="display:flex; align-items:center; gap:0.6rem; font-weight:600; cursor:pointer; color:var(--text-dark);">
+                    <input type="checkbox" id="promo-active" name="promo_active" value="1" <?= $promo_active ? 'checked' : '' ?> onchange="togglePromoFields()" style="width:18px; height:18px; accent-color:var(--brand-color);">
+                    Activer une promotion
+                </label>
+                <div id="promo-fields" style="display: <?= $promo_active ? 'block' : 'none' ?>; margin-top:0.75rem; padding:0.85rem 1rem; border:1px solid var(--border-light); border-radius:0.75rem; background:var(--surface-muted);">
+                    <label class="field-label" for="ancien_prix">Ancien prix barré (DZD)</label>
+                    <input type="number" id="ancien_prix" name="ancien_prix" class="form-control" value="<?= htmlspecialchars((string)($item['ancien_prix'] ?? '')) ?>" placeholder="Ex. : 1000" min="0" step="1" inputmode="numeric">
+                    <span class="field-subhint">Doit être supérieur au prix actuel. Décochez pour retirer la promotion.</span>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <span class="field-label">Photo</span>
+
+                <div class="image-preview-box" style="position: relative;">
+                    <img id="image-preview" src="<?= htmlspecialchars($item['image_url'] ?: '') ?>" alt="Aperçu du plat" style="display: <?= !empty($item['image_url']) ? 'block' : 'none' ?>;">
+                    <span id="no-image-text" class="image-preview-text" style="display: <?= !empty($item['image_url']) ? 'none' : 'inline' ?>;">Aucune image sélectionnée</span>
+                    
+                    <button type="button" id="btn-delete-img" onclick="deleteItemImage()" style="display: <?= !empty($item['image_url']) ? 'flex' : 'none' ?>; position: absolute; top: 10px; right: 10px; background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 10;" title="Supprimer la photo">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
+                </div>
+
+                <input type="hidden" name="delete_image" id="delete_image_flag" value="0">
+
+                <div class="photo-action-center">
+                    <label class="btn-upload-pill" style="margin-top:0;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                        Choisir une photo
+                        <input type="file" name="image_camera" accept="image/*" style="display:none;" onchange="previewImage(event)">
+                    </label>
+                </div>
+
+                <input type="hidden" name="existing_image" value="<?= htmlspecialchars($item['image_url']) ?>">
+            </div>
+
+<!-- SECTION PLIABLE : TRADUCTIONS -->
             <details class="form-section">
                 <summary>Traductions (Optionnel)</summary>
                 <div class="section-content" style="background:var(--surface); padding:1rem; border-radius:0.5rem; margin-top:0.5rem;">
@@ -223,49 +266,6 @@ foreach ($predefined_supplements as $ps) {
         <div id="supplements-inputs"></div>
     </div>
 </details>
-
-            <div class="field-group">
-                <label class="field-label" for="prix">Prix (DZD)</label>
-                <input type="number" id="prix" name="prix" class="form-control" value="<?= htmlspecialchars($item['prix']) ?>" required placeholder="Ex. : 800" min="0" step="1" inputmode="numeric">
-            </div>
-
-            <?php $promo_active = !empty($item['ancien_prix']) && (float)$item['ancien_prix'] > (float)$item['prix']; ?>
-            <div class="field-group" style="margin-bottom:1.25rem;">
-                <label style="display:flex; align-items:center; gap:0.6rem; font-weight:600; cursor:pointer; color:var(--text-dark);">
-                    <input type="checkbox" id="promo-active" name="promo_active" value="1" <?= $promo_active ? 'checked' : '' ?> onchange="togglePromoFields()" style="width:18px; height:18px; accent-color:var(--brand-color);">
-                    Activer une promotion
-                </label>
-                <div id="promo-fields" style="display: <?= $promo_active ? 'block' : 'none' ?>; margin-top:0.75rem; padding:0.85rem 1rem; border:1px solid var(--border-light); border-radius:0.75rem; background:var(--surface-muted);">
-                    <label class="field-label" for="ancien_prix">Ancien prix barré (DZD)</label>
-                    <input type="number" id="ancien_prix" name="ancien_prix" class="form-control" value="<?= htmlspecialchars((string)($item['ancien_prix'] ?? '')) ?>" placeholder="Ex. : 1000" min="0" step="1" inputmode="numeric">
-                    <span class="field-subhint">Doit être supérieur au prix actuel. Décochez pour retirer la promotion.</span>
-                </div>
-            </div>
-
-            <div class="field-group">
-                <span class="field-label">Photo</span>
-
-                <div class="image-preview-box" style="position: relative;">
-                    <img id="image-preview" src="<?= htmlspecialchars($item['image_url'] ?: '') ?>" alt="Aperçu du plat" style="display: <?= !empty($item['image_url']) ? 'block' : 'none' ?>;">
-                    <span id="no-image-text" class="image-preview-text" style="display: <?= !empty($item['image_url']) ? 'none' : 'inline' ?>;">Aucune image sélectionnée</span>
-                    
-                    <button type="button" id="btn-delete-img" onclick="deleteItemImage()" style="display: <?= !empty($item['image_url']) ? 'flex' : 'none' ?>; position: absolute; top: 10px; right: 10px; background: rgba(239, 68, 68, 0.9); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 10;" title="Supprimer la photo">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                    </button>
-                </div>
-
-                <input type="hidden" name="delete_image" id="delete_image_flag" value="0">
-
-                <div class="photo-action-center">
-                    <label class="btn-upload-pill" style="margin-top:0;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                        Choisir une photo
-                        <input type="file" name="image_camera" accept="image/*" style="display:none;" onchange="previewImage(event)">
-                    </label>
-                </div>
-
-                <input type="hidden" name="existing_image" value="<?= htmlspecialchars($item['image_url']) ?>">
-            </div>
 
             <button type="submit" class="btn-primary btn-block">
     <?= $item_id ? 'Enregistrer les modifications' : 'Enregistrer le plat' ?>
