@@ -156,9 +156,6 @@ $insta_dm_url = fennec_instagram_url();
                         <button type="button" class="menu-filter-chip" data-filter="promos" onclick="setItemFilter('promos')">Promos</button>
                         <button type="button" class="menu-filter-chip" data-filter="sans-photo" onclick="setItemFilter('sans-photo')">Sans photo</button>
                     </div>
-                    <button type="button" class="menu-select-btn" id="selectionModeBtn" onclick="toggleSelectionMode()">
-                        <i class="fa-solid fa-check-square"></i> Sélectionner
-                    </button>
                 </div>
 
                 <div class="admin-tabs-wrapper" id="adminTabsWrapper">
@@ -189,6 +186,9 @@ $insta_dm_url = fennec_instagram_url();
                     <a href="reorder.php" class="toolbar-btn toolbar-btn-secondary">
                         <i class="fa-solid fa-arrows-up-down"></i> Réorganiser
                     </a>
+                    <button type="button" class="toolbar-btn toolbar-btn-secondary" id="selectionModeBtn" onclick="toggleSelectionMode()">
+                        <i class="fa-solid fa-check-square"></i> Sélectionner
+                    </button>
                 </div>
             </div>
 
@@ -324,32 +324,13 @@ $insta_dm_url = fennec_instagram_url();
                             <?php endforeach; ?>
                         </div>
 
-                        <div class="add-zone">
+                        <div class="add-zone add-zone-stack">
                             <a href="item_form.php?cat_id=<?= $cat['id'] ?>" data-turbo-frame="item-form-frame" class="btn-add-item-bottom">
                                 <i class="fa-solid fa-plus"></i> Ajouter dans <?= htmlspecialchars($cat['nom']) ?>
                             </a>
-                            <button type="button" class="quick-add-toggle" onclick="toggleQuickAdd(this)">
-                                <i class="fa-solid fa-bolt"></i> Ajout rapide
+                            <button type="button" class="quick-add-link" onclick="openQuickAddModal(<?= $cat['id'] ?>, <?= htmlspecialchars(json_encode($cat['nom']), ENT_QUOTES, 'UTF-8') ?>)">
+                                <i class="fa-solid fa-bolt"></i> Ajout rapide (nom + prix)
                             </button>
-                        </div>
-
-                        <div class="quick-add-wrap">
-                            <form class="quick-add-form" style="display:none;" onsubmit="submitQuickAdd(event, <?= $cat['id'] ?>)">
-                                <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
-                                <label class="quick-add-field quick-add-field-name">
-                                    <span>Nom du plat</span>
-                                    <input type="text" name="nom" placeholder="Ex. : Pizza Margherita" autocomplete="off">
-                                </label>
-                                <label class="quick-add-field quick-add-field-price">
-                                    <span>Prix (DA)</span>
-                                    <input type="number" name="prix" placeholder="800" min="0" step="1" inputmode="numeric">
-                                </label>
-                                <div class="quick-add-actions">
-                                    <button type="submit" class="quick-add-submit"><i class="fa-solid fa-plus"></i> Ajouter</button>
-                                    <button type="button" class="quick-add-done" onclick="toggleQuickAdd(this.closest('.category-block').querySelector('.quick-add-toggle'), true)">Terminé</button>
-                                </div>
-                                <p class="quick-add-hint">Ajout rapide : nom + prix. La photo et la description se font après, en touchant le plat.</p>
-                            </form>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -653,6 +634,36 @@ $insta_dm_url = fennec_instagram_url();
             <div class="modal-actions" style="margin-top:1rem;">
                 <button type="button" class="btn-primary" onclick="document.getElementById('onboarding-modal').classList.remove('active')">J'ai compris</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL : AJOUT RAPIDE -->
+    <div id="quick-add-modal" class="modal-overlay" role="dialog" aria-modal="true">
+        <div class="modal-box sheet-box" style="max-width: 30rem; text-align: left;">
+            <div class="sheet-handle"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <div>
+                    <h2 class="modal-title" style="margin:0;">Ajout rapide</h2>
+                    <p id="quickAddCatName" style="margin:0.25rem 0 0; font-size:0.85rem; color:var(--text-gray);"></p>
+                </div>
+                <button type="button" onclick="closeQuickAddModal()" style="background:var(--surface-muted); border:none; width:40px; height:40px; border-radius:50%; font-size:1.3rem; cursor:pointer; color:var(--text-gray);">&times;</button>
+            </div>
+            <form id="quickAddForm" onsubmit="submitQuickAdd(event)">
+                <input type="hidden" name="category_id" id="quickAddCategoryId" value="">
+                <div class="field-group" style="margin-bottom:0.9rem;">
+                    <label class="field-label" for="quickAddNom">Nom du plat</label>
+                    <input type="text" id="quickAddNom" name="nom" class="form-control" placeholder="Ex. : Pizza Margherita" autocomplete="off">
+                </div>
+                <div class="field-group" style="margin-bottom:1rem;">
+                    <label class="field-label" for="quickAddPrix">Prix (DA)</label>
+                    <input type="number" id="quickAddPrix" name="prix" class="form-control" placeholder="800" min="0" step="1" inputmode="numeric">
+                </div>
+                <p style="font-size:0.8rem; color:var(--text-gray); margin:-0.25rem 0 1rem;">La photo et la description se font après, en touchant le plat.</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeQuickAddModal()">Annuler</button>
+                    <button type="submit" class="btn-confirm" id="quickAddSubmitBtn" style="background:var(--brand-color);"><i class="fa-solid fa-plus"></i> Ajouter</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1238,7 +1249,6 @@ $insta_dm_url = fennec_instagram_url();
             document.querySelectorAll('.item-select-input:checked').forEach(cb => { cb.checked = false; });
         }
         updateSelectionBar();
-        if (turningOn) showToast('Touchez les cases des plats à modifier, puis choisissez une action en bas');
     }
 
     function getSelectedRows() {
@@ -1333,29 +1343,34 @@ $insta_dm_url = fennec_instagram_url();
         confirmBtn.onclick = (e) => { e.preventDefault(); closeModal(); doBulkAction('delete'); };
     }
 
-    // 10c. AJOUT RAPIDE
-    function toggleQuickAdd(btn, forceClose) {
-        if (!btn) return;
-        const block = btn.closest('.category-block');
-        const wrap = block ? block.querySelector('.quick-add-wrap') : btn.closest('.quick-add-wrap');
-        const form = wrap ? wrap.querySelector('.quick-add-form') : null;
-        const toggleBtn = block ? block.querySelector('.quick-add-toggle') : btn;
-        if (!form) return;
-        const willOpen = forceClose ? false : (form.style.display === 'none' || form.style.display === '');
-        form.style.display = willOpen ? 'flex' : 'none';
-        if (toggleBtn) toggleBtn.style.display = willOpen ? 'none' : '';
-        if (willOpen) {
-            const firstInput = form.querySelector('input[name="nom"]');
-            if (firstInput) setTimeout(() => firstInput.focus(), 50);
-        }
+    // 10c. AJOUT RAPIDE (modal)
+    function openQuickAddModal(catId, catName) {
+        const modal = document.getElementById('quick-add-modal');
+        const idInput = document.getElementById('quickAddCategoryId');
+        const nameEl = document.getElementById('quickAddCatName');
+        const form = document.getElementById('quickAddForm');
+        if (idInput) idInput.value = String(catId || '');
+        if (nameEl) nameEl.textContent = catName ? ('Dans : ' + catName) : '';
+        if (form) form.reset();
+        if (idInput) idInput.value = String(catId || '');
+        if (modal) modal.classList.add('active');
+        setTimeout(() => { const n = document.getElementById('quickAddNom'); if (n) n.focus(); }, 80);
     }
+    function closeQuickAddModal() {
+        const modal = document.getElementById('quick-add-modal');
+        if (modal) modal.classList.remove('active');
+    }
+    const _quickAddModal = document.getElementById('quick-add-modal');
+    if (_quickAddModal) _quickAddModal.addEventListener('click', function(e) { if (e.target === this) closeQuickAddModal(); });
 
     function submitQuickAdd(event, categoryId) {
         event.preventDefault();
         const form = event.currentTarget;
+        const idInput = form.querySelector('input[name="category_id"]');
         const nomInput = form.querySelector('input[name="nom"]');
         const prixInput = form.querySelector('input[name="prix"]');
-        const submitBtn = form.querySelector('.quick-add-submit');
+        const submitBtn = form.querySelector('#quickAddSubmitBtn') || form.querySelector('button[type="submit"]');
+        const catId = categoryId || (idInput ? idInput.value : '');
         if (submitBtn) submitBtn.disabled = true;
 
         fetch('../actions/quick_add_item.php', { method: 'POST', body: new FormData(form) })
@@ -1365,7 +1380,7 @@ $insta_dm_url = fennec_instagram_url();
                     showToast(data.message || 'Erreur : le plat n’a pas été ajouté');
                     return;
                 }
-                const sec = document.getElementById('cat-' + categoryId);
+                const sec = document.getElementById('cat-' + catId);
                 if (sec) {
                     const list = sec.querySelector('.items-list-container');
                     const emptyBox = list ? list.querySelector('.empty-category-box') : null;
@@ -1374,10 +1389,8 @@ $insta_dm_url = fennec_instagram_url();
                     const counter = sec.querySelector('.category-count');
                     if (counter) counter.textContent = (parseInt(counter.textContent, 10) || 0) + 1;
                 }
-                nomInput.value = '';
-                prixInput.value = '';
                 showToast('Plat ajouté');
-                nomInput.focus();
+                closeQuickAddModal();
             })
             .catch(() => showToast('Erreur réseau : le plat n’a pas été ajouté'))
             .finally(() => { if (submitBtn) submitBtn.disabled = false; });
@@ -1469,6 +1482,7 @@ $insta_dm_url = fennec_instagram_url();
     }
     document.addEventListener("turbo:before-cache", () => {
         closeItemModal();
+        closeQuickAddModal();
     });
 </script>
 </body>
