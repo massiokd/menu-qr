@@ -79,6 +79,8 @@ if (isset($_GET['cat_id']) && !empty($_GET['cat_id'])) {
 
 $base_url = "https://menu.fennetech.com";
 $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '') . "&preview=1";
+$wa_menu_creation_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". Je souhaite que vous saisissiez mon menu à ma place. Je vous envoie les photos / le texte de mon menu ci-dessous. Mon menu : " . $base_url . "/menu.php?slug=" . ($resto['slug'] ?? ''));
+$insta_dm_url = fennec_instagram_url();
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -192,8 +194,17 @@ $menu_url = $base_url . "/menu.php?slug=" . ($resto['slug'] ?? '') . "&preview=1
                 <?php if (empty($categories)): ?>
                     <div class="empty-state-card">
                         <h2>Votre carte est vide</h2>
-                        <p>Créez votre première catégorie pour commencer.</p>
-                        <button type="button" class="btn-primary" onclick="openAddCategoryModal()">Créer une catégorie</button>
+                        <p>Créez votre première catégorie pour commencer — ou envoyez-nous votre menu en photo ou en texte sur WhatsApp ou Instagram, on l'insère pour vous.</p>
+                        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:0.5rem;">
+                            <button type="button" class="btn-primary" onclick="openAddCategoryModal()">Créer une catégorie</button>
+                            <a href="<?= htmlspecialchars($wa_menu_creation_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:#25D366; color:#fff; font-weight:700; font-size:0.9rem; padding:0.65rem 1.1rem; border-radius:0.7rem; text-decoration:none;">
+                                <i class="fa-brands fa-whatsapp" style="font-size:1.1rem;"></i> WhatsApp : insérer mon menu
+                            </a>
+                            <a href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:linear-gradient(45deg,#f5a623,#e6683c,#dc2743,#cc2366,#bc1888); color:#fff; font-weight:700; font-size:0.9rem; padding:0.65rem 1.1rem; border-radius:0.7rem; text-decoration:none;">
+                                <i class="fa-brands fa-instagram" style="font-size:1.1rem;"></i> Instagram @fennetech_
+                            </a>
+                        </div>
+                        <p style="font-size:0.78rem; margin-top:0.75rem;">Sur Instagram, écrivez en DM le nom de votre établissement et joignez les photos de votre menu.</p>
                     </div>
                 <?php endif; ?>
 

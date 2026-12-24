@@ -136,6 +136,25 @@ if (!defined('FENNEC_SECURITY_LOADED')) {
     }
 
     // ---------------------------------------------------------------
+    // Contacts support (WhatsApp / Instagram) : numéro et pseudo centralisés ici.
+    // WhatsApp accepte un message pré-rempli via ?text= ; Instagram n'en a pas,
+    // le lien ig.me/m/ ouvre directement la conversation DM.
+    // ---------------------------------------------------------------
+    if (!function_exists('fennec_whatsapp_url')) {
+        function fennec_whatsapp_url($message = '') {
+            $url = 'https://wa.me/213559322518';
+            $message = trim((string)$message);
+            if ($message !== '') $url .= '?text=' . rawurlencode($message);
+            return $url;
+        }
+    }
+    if (!function_exists('fennec_instagram_url')) {
+        function fennec_instagram_url() {
+            return 'https://ig.me/m/fennetech_';
+        }
+    }
+
+    // ---------------------------------------------------------------
     // Une même image peut être partagée (plat dupliqué) : ne la supprimer que si personne d'autre ne l'utilise
     // ---------------------------------------------------------------
     if (!function_exists('imageUsedElsewhere')) {

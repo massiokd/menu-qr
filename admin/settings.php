@@ -29,6 +29,8 @@ if (!$is_lifetime && !empty($resto['expires_at'])) {
 
 $base_url = "https://menu.fennetech.com";
 $menu_url = $base_url . "/menu.php?slug=" . $resto['slug'];
+$wa_menu_change_url = fennec_whatsapp_url("Bonjour FenneTech, je suis " . ($resto['nom'] ?? '') . ". Je souhaite modifier mon menu (mon lien : " . $menu_url . ") : ");
+$insta_dm_url = fennec_instagram_url();
 
 // Onglet actif (index par défaut)
 $tab = $_GET['tab'] ?? 'index';
@@ -57,23 +59,28 @@ $fonts = [
 $initiales = strtoupper(substr($resto['nom'], 0, 2));
 
 // Progression des traductions (etablissement + categories + plats), par langue
-$stmtTrCat = $pdo->prepare("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE nom_ar IS NOT NULL AND nom_ar <> '') AS ar_done, COUNT(*) FILTER (WHERE nom_en IS NOT NULL AND nom_en <> '') AS en_done FROM categories WHERE restaurant_id = ?");
+$stmtTrCat = $pdo->prepare("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE BTRIM(nom_ar) <> '') AS ar_done, COUNT(*) FILTER (WHERE BTRIM(nom_en) <> '') AS en_done FROM categories WHERE restaurant_id = ? AND is_active = true");
 $stmtTrCat->execute([$resto_id]);
 $trCat = $stmtTrCat->fetch();
-$stmtTrItems = $pdo->prepare("SELECT COUNT(*) AS total, (COUNT(*) FILTER (WHERE i.nom_ar IS NOT NULL AND i.nom_ar <> '') + COUNT(*) FILTER (WHERE i.description_ar IS NOT NULL AND i.description_ar <> '')) AS ar_done, (COUNT(*) FILTER (WHERE i.nom_en IS NOT NULL AND i.nom_en <> '') + COUNT(*) FILTER (WHERE i.description_en IS NOT NULL AND i.description_en <> '')) AS en_done FROM items i JOIN categories c ON c.id = i.category_id WHERE c.restaurant_id = ?");
+$stmtTrItems = $pdo->prepare("SELECT COUNT(*) AS total, (COUNT(*) FILTER (WHERE BTRIM(i.nom_ar) <> '') + COUNT(*) FILTER (WHERE BTRIM(i.description_ar) <> '')) AS ar_done, (COUNT(*) FILTER (WHERE BTRIM(i.nom_en) <> '') + COUNT(*) FILTER (WHERE BTRIM(i.description_en) <> '')) AS en_done FROM items i JOIN categories c ON c.id = i.category_id WHERE c.restaurant_id = ? AND c.is_active = true");
 $stmtTrItems->execute([$resto_id]);
 $trItems = $stmtTrItems->fetch();
+$stmtTrSupps = $pdo->prepare("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE BTRIM(s.nom_ar) <> '') AS ar_done, COUNT(*) FILTER (WHERE BTRIM(s.nom_en) <> '') AS en_done FROM item_supplements s JOIN items i ON i.id = s.item_id JOIN categories c ON c.id = i.category_id WHERE c.restaurant_id = ? AND c.is_active = true");
+$stmtTrSupps->execute([$resto_id]);
+$trSupps = $stmtTrSupps->fetch();
 $trRestoAr = (trim((string)($resto['nom_ar'] ?? '')) !== '' ? 1 : 0) + (trim((string)($resto['slogan_ar'] ?? '')) !== '' ? 1 : 0);
 $trRestoEn = (trim((string)($resto['nom_en'] ?? '')) !== '' ? 1 : 0) + (trim((string)($resto['slogan_en'] ?? '')) !== '' ? 1 : 0);
 $trTotals = [
-    'ar' => ['done' => $trRestoAr + (int)($trCat['ar_done'] ?? 0) + (int)($trItems['ar_done'] ?? 0),
-             'total' => 2 + (int)($trCat['total'] ?? 0) + ((int)($trItems['total'] ?? 0) * 2),
+    'ar' => ['done' => $trRestoAr + (int)($trCat['ar_done'] ?? 0) + (int)($trItems['ar_done'] ?? 0) + (int)($trSupps['ar_done'] ?? 0),
+             'total' => 2 + (int)($trCat['total'] ?? 0) + ((int)($trItems['total'] ?? 0) * 2) + (int)($trSupps['total'] ?? 0),
              'resto' => $trRestoAr, 'cat' => (int)($trCat['ar_done'] ?? 0), 'catTotal' => (int)($trCat['total'] ?? 0),
-             'items' => (int)($trItems['ar_done'] ?? 0), 'itemsTotal' => (int)($trItems['total'] ?? 0) * 2],
-    'en' => ['done' => $trRestoEn + (int)($trCat['en_done'] ?? 0) + (int)($trItems['en_done'] ?? 0),
-             'total' => 2 + (int)($trCat['total'] ?? 0) + ((int)($trItems['total'] ?? 0) * 2),
+             'items' => (int)($trItems['ar_done'] ?? 0), 'itemsTotal' => (int)($trItems['total'] ?? 0) * 2,
+             'supps' => (int)($trSupps['ar_done'] ?? 0), 'suppsTotal' => (int)($trSupps['total'] ?? 0)],
+    'en' => ['done' => $trRestoEn + (int)($trCat['en_done'] ?? 0) + (int)($trItems['en_done'] ?? 0) + (int)($trSupps['en_done'] ?? 0),
+             'total' => 2 + (int)($trCat['total'] ?? 0) + ((int)($trItems['total'] ?? 0) * 2) + (int)($trSupps['total'] ?? 0),
              'resto' => $trRestoEn, 'cat' => (int)($trCat['en_done'] ?? 0), 'catTotal' => (int)($trCat['total'] ?? 0),
-             'items' => (int)($trItems['en_done'] ?? 0), 'itemsTotal' => (int)($trItems['total'] ?? 0) * 2],
+             'items' => (int)($trItems['en_done'] ?? 0), 'itemsTotal' => (int)($trItems['total'] ?? 0) * 2,
+             'supps' => (int)($trSupps['en_done'] ?? 0), 'suppsTotal' => (int)($trSupps['total'] ?? 0)],
 ];
 foreach ($trTotals as $trLang => $trVals) {
     $trTotals[$trLang]['pct'] = $trVals['total'] > 0 ? (int)round(($trVals['done'] / $trVals['total']) * 100) : 0;
@@ -256,7 +263,7 @@ foreach ($trTotals as $trLang => $trVals) {
                         <div style="height:8px;background:var(--border-light);border-radius:999px;overflow:hidden;margin:0.5rem 0;">
                             <div style="width:<?= $trv['pct'] ?>%;height:100%;background:var(--brand-color);"></div>
                         </div>
-                        <p style="font-size:0.78rem;color:var(--text-gray);line-height:1.5;margin:0;">Établissement : <?= $trv['resto'] ?>/2 · Catégories : <?= $trv['cat'] ?>/<?= $trv['catTotal'] ?> · Plats (nom + description) : <?= $trv['items'] ?>/<?= $trv['itemsTotal'] ?>. Les textes non traduits s'affichent en français sur le menu.</p>
+                        <p style="font-size:0.78rem;color:var(--text-gray);line-height:1.5;margin:0;">Établissement : <?= $trv['resto'] ?>/2 · Catégories : <?= $trv['cat'] ?>/<?= $trv['catTotal'] ?> · Plats (nom + description) : <?= $trv['items'] ?>/<?= $trv['itemsTotal'] ?> · Suppléments : <?= $trv['supps'] ?>/<?= $trv['suppsTotal'] ?>. Les textes non traduits s'affichent en français sur le menu.</p>
                     </div>
                     <?php endforeach; ?>
                 </div>
@@ -753,7 +760,21 @@ foreach ($trTotals as $trLang => $trVals) {
                 </script>
 
                 <div style="margin-top: 1.5rem; text-align: center;">
-                    <a href="https://wa.me/213559322518" target="_blank" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; gap:0.5rem;"><i class="fa-brands fa-whatsapp"></i> Besoin d'aide ? Contactez-nous</a>
+                    <p style="font-size:0.9rem; line-height:1.5; margin:0 0 0.75rem;">
+                        <strong>Besoin d'aide, d'un menu inséré pour vous ou d'une modification ?</strong><br>
+                        Écrivez-nous sur WhatsApp (le plus rapide) ou en DM sur Instagram.
+                    </p>
+                    <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:0.5rem;">
+                        <a href="<?= htmlspecialchars($wa_menu_change_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:#25D366; color:#fff; font-weight:700; font-size:0.9rem; padding:0.65rem 1.1rem; border-radius:0.7rem; text-decoration:none;">
+                            <i class="fa-brands fa-whatsapp" style="font-size:1.1rem;"></i> WhatsApp : nous écrire
+                        </a>
+                        <a href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.5rem; background:linear-gradient(45deg,#f5a623,#e6683c,#dc2743,#cc2366,#bc1888); color:#fff; font-weight:700; font-size:0.9rem; padding:0.65rem 1.1rem; border-radius:0.7rem; text-decoration:none;">
+                            <i class="fa-brands fa-instagram" style="font-size:1.1rem;"></i> Instagram @fennetech_
+                        </a>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--text-gray); margin:0.6rem 0 0;">
+                        Sur Instagram, indiquez en DM le nom de votre établissement et joignez les photos de votre menu.
+                    </p>
                 </div>
             </div>
         <?php endif; ?>
