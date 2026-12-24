@@ -594,7 +594,10 @@ $insta_dm_url = fennec_instagram_url();
             <p class="modal-message" id="modal-message">Êtes-vous sûr ?</p>
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeModal()">Annuler</button>
-                <a href="#" id="modal-confirm-btn" class="btn-confirm">Supprimer</a>
+                <form id="modal-confirm-form" method="POST" action="#" style="margin:0; display:inline-flex;">
+                    <input type="hidden" name="id" id="modal-confirm-id" value="">
+                    <button type="submit" id="modal-confirm-btn" class="btn-confirm">Supprimer</button>
+                </form>
             </div>
         </div>
     </div>
@@ -608,7 +611,10 @@ $insta_dm_url = fennec_instagram_url();
             <p class="modal-message" id="duplicate-modal-message">Voulez-vous créer une copie ?</p>
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeDuplicateModal()">Annuler</button>
-                <a href="#" id="duplicate-confirm-btn" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">Dupliquer</a>
+                <form id="duplicate-confirm-form" method="POST" action="#" style="margin:0; display:inline-flex;">
+                    <input type="hidden" name="id" id="duplicate-confirm-id" value="">
+                    <button type="submit" id="duplicate-confirm-btn" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center;">Dupliquer</button>
+                </form>
             </div>
         </div>
     </div>
@@ -1110,16 +1116,33 @@ $insta_dm_url = fennec_instagram_url();
     // 8. MODALES SUPPRESSION/DUPLICATION
     function openDeleteModal(url, message) {
         document.getElementById('modal-message').innerHTML = message;
+        const form = document.getElementById('modal-confirm-form');
         const confirmBtn = document.getElementById('modal-confirm-btn');
-        confirmBtn.href = url;
-        confirmBtn.onclick = null;
+        const idInput = document.getElementById('modal-confirm-id');
+        if (form) form.action = (url && url !== '#') ? url.split('?')[0] : '#';
+        if (idInput) {
+            try { idInput.value = (url && url !== '#') ? (new URL(url, window.location.href).searchParams.get('id') || '') : ''; }
+            catch(e) { idInput.value = ''; }
+        }
+        if (confirmBtn) {
+            confirmBtn.onclick = null;
+            confirmBtn.type = (url === '#') ? 'button' : 'submit';
+        }
         document.getElementById('delete-modal').classList.add('active');
     }
     function closeModal() { document.getElementById('delete-modal').classList.remove('active'); }
 
     function openDuplicateModal(url, message) {
         document.getElementById('duplicate-modal-message').innerHTML = message;
-        document.getElementById('duplicate-confirm-btn').href = url;
+        const form = document.getElementById('duplicate-confirm-form');
+        const idInput = document.getElementById('duplicate-confirm-id');
+        const btn = document.getElementById('duplicate-confirm-btn');
+        if (form) form.action = (url && url !== '#') ? url.split('?')[0] : '#';
+        if (idInput) {
+            try { idInput.value = (url && url !== '#') ? (new URL(url, window.location.href).searchParams.get('id') || '') : ''; }
+            catch(e) { idInput.value = ''; }
+        }
+        if (btn) btn.type = 'submit';
         document.getElementById('duplicate-modal').classList.add('active');
     }
     function closeDuplicateModal() { document.getElementById('duplicate-modal').classList.remove('active'); }
@@ -1334,13 +1357,12 @@ $insta_dm_url = fennec_instagram_url();
     function confirmBulkDelete() {
         const rows = getSelectedRows();
         if (rows.length === 0) { showToast('Sélectionnez au moins un plat'); return; }
-        const confirmBtn = document.getElementById('modal-confirm-btn');
-        confirmBtn.setAttribute('href', '#');
-        confirmBtn.onclick = (e) => { e.preventDefault(); closeModal(); doBulkAction('delete'); };
         openDeleteModal('#', 'Supprimer <strong>' + rows.length + ' plat' + (rows.length > 1 ? 's' : '') + '</strong> ?<br>Cette action est définitive.');
-        // openDeleteModal réécrit href/onclick : on réimpose notre confirmation
-        confirmBtn.setAttribute('href', '#');
-        confirmBtn.onclick = (e) => { e.preventDefault(); closeModal(); doBulkAction('delete'); };
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        if (confirmBtn) {
+            confirmBtn.type = 'button';
+            confirmBtn.onclick = (e) => { e.preventDefault(); closeModal(); doBulkAction('delete'); };
+        }
     }
 
     // 10c. AJOUT RAPIDE (modal)

@@ -7,10 +7,17 @@ require_once '../config/security.php';
 require 'upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
+    http_response_code(403);
     die("Non autorisé");
 }
 
-$id = (int)($_GET['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header('Location: ../admin/admin.php');
+    exit;
+}
+
+$id = (int)($_POST['id'] ?? $_GET['id'] ?? 0);
 $resto_id = (int)$_SESSION['restaurant_id'];
 $pdo = getDB();
 

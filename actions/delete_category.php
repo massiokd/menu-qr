@@ -11,7 +11,13 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
     exit;
 }
 
-$cat_id = (int)($_GET['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header('Location: ../admin/admin.php');
+    exit;
+}
+
+$cat_id = (int)($_POST['id'] ?? $_GET['id'] ?? 0);
 $resto_id = (int)$_SESSION['restaurant_id'];
 $pdo = getDB();
 

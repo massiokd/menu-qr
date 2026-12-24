@@ -57,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         clearMenuCacheByRestaurant($pdo, $_SESSION['restaurant_id']);
 
     } catch (Exception $e) {
-        die("Erreur Base de données : " . $e->getMessage());
+        error_log('Add category error: ' . $e->getMessage());
+        die("Erreur lors de l'enregistrement de la catégorie. Veuillez réessayer.");
     }
 }
 header('Location: ../admin/admin.php');

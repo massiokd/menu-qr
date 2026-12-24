@@ -4,10 +4,16 @@ session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { die("Non autorisé"); }
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') { http_response_code(403); die("Non autorisé"); }
 
-if (isset($_GET['id'])) {
-    $item_id = (int)$_GET['id'];
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header('Location: ../admin/admin.php');
+    exit;
+}
+
+$item_id = (int)($_POST['id'] ?? $_GET['id'] ?? 0);
+if ($item_id > 0) {
     $pdo = getDB();
     $resto_id = (int)$_SESSION['restaurant_id'];
 
@@ -81,7 +87,9 @@ if (isset($_GET['id'])) {
             clearMenuCacheByRestaurant($pdo, $resto_id);
         } catch (Exception $e) {
             $pdo->rollBack();
-            die("Erreur duplication plat : " . $e->getMessage());
+            error_log('Duplicate item error: ' . $e->getMessage());
+            header('Location: ../admin/admin.php?error=duplicate_failed');
+            exit;
         }
 
         header('Location: ../admin/admin.php?cat_id=' . $item['category_id'] . '&success=duplicated');
