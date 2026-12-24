@@ -382,7 +382,8 @@ $setup_progress = count($setupSteps) > 0 ? (int)round(($setupDoneCount / count($
                 <div class="home-progress" aria-hidden="true"><div class="home-progress-fill" style="width: <?= $setup_progress ?>%;"></div></div>
                 <ul class="onboarding-list">
                     <?php foreach ($setupSteps as $step): ?>
-                    <li class="<?= $step['done'] ? 'done' : '' ?>">
+                    <?php if ($step['done']) continue; ?>
+                    <li>
                         <i class="fa-solid <?= $step['done'] ? 'fa-circle-check' : 'fa-circle' ?>"></i>
                         <?php if ($step['done']): ?><?= htmlspecialchars($step['label']) ?><?php else: ?><a href="<?= htmlspecialchars($step['href']) ?>"><?= htmlspecialchars($step['label']) ?></a><i class="fa-solid fa-chevron-right home-step-chevron"></i><?php endif; ?>
                     </li>

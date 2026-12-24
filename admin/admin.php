@@ -141,8 +141,8 @@ $insta_dm_url = fennec_instagram_url();
             <div class="onboarding-card">
                 <h3><i class="fa-solid fa-rocket" style="color:var(--brand-color);"></i> Bien démarrer</h3>
                 <ul class="onboarding-list">
-                    <li class="<?= $total_items > 0 ? 'done' : '' ?>"><i class="fa-solid fa-check-circle"></i> Ajouter 5 plats</li>
-                    <li class="<?= count(array_filter($all_items, fn($i) => !empty($i['image_url']))) > 0 ? 'done' : '' ?>"><i class="fa-solid fa-check-circle"></i> Ajouter des photos</li>
+                    <?php if ($total_items === 0): ?><li><i class="fa-solid fa-circle"></i> Ajouter 5 plats</li><?php endif; ?>
+                    <?php if (count(array_filter($all_items, fn($i) => !empty($i['image_url']))) === 0): ?><li><i class="fa-solid fa-circle"></i> Ajouter des photos</li><?php endif; ?>
                     <li><i class="fa-solid fa-circle"></i> Imprimer le QR Code</li>
                 </ul>
             </div>

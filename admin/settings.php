@@ -474,17 +474,33 @@ foreach ($trTotals as $trLang => $trVals) {
                     if (!qrContainer) return;
                     const menuUrl = "<?= htmlspecialchars($menu_url) ?>";
                     const logoUrl = "<?= !empty($resto['logo_url']) ? htmlspecialchars($resto['logo_url']) : '' ?>";
+
+                    function styleQrCanvas() {
+                        const canvas = qrContainer.querySelector('canvas');
+                        if (canvas) { canvas.style.width = '240px'; canvas.style.height = '240px'; }
+                    }
+
+                    function initQr() {
                     qrContainer.innerHTML = '';
-                    const qrCode = new QRCodeStyling({
-                        width: 600, height: 600, data: menuUrl, image: logoUrl, margin: 10,
+                    const qrOptionsBase = {
+                        width: 600, height: 600, data: menuUrl, margin: 10,
                         qrOptions: { typeNumber: 0, mode: "Byte", errorCorrectionLevel: "H" },
                         imageOptions: { hideBackgroundDots: true, imageSize: 0.4, margin: 4, crossOrigin: "anonymous" },
                         dotsOptions: { color: "#18181b", type: "rounded" }, backgroundOptions: { color: "#ffffff" },
                         cornersSquareOptions: { color: "#c2410c", type: "extra-rounded" }, cornersDotOptions: { color: "#c2410c", type: "dot" }
-                    });
-                    qrCode.append(qrContainer);
-                    const canvas = qrContainer.querySelector('canvas');
-                    if (canvas) { canvas.style.width = '240px'; canvas.style.height = '240px'; }
+                    };
+                    const qrCode = new QRCodeStyling(Object.assign({}, qrOptionsBase, { image: logoUrl }));
+                    const appendResult = qrCode.append(qrContainer);
+                    if (appendResult && typeof appendResult.catch === 'function') {
+                        appendResult.catch(function () {
+                            if (!logoUrl) return;
+                            qrContainer.innerHTML = '';
+                            const fallbackQr = new QRCodeStyling(Object.assign({}, qrOptionsBase, { image: '' }));
+                            fallbackQr.append(qrContainer);
+                            styleQrCanvas();
+                        });
+                    }
+                    styleQrCanvas();
                     const safeName = '<?= preg_replace('/[^a-zA-Z0-9]/', '_', $resto['nom']) ?>';
                     const trackQrDownload = function () {
                         try { navigator.sendBeacon('../actions/track_qr_download.php'); } catch (e) {}
@@ -509,6 +525,7 @@ foreach ($trTotals as $trLang => $trVals) {
                     const pngBtn = document.getElementById("download-png-btn");
                     if (pngBtn) {
                         pngBtn.onclick = function () {
+                            if (typeof html2pdf === 'undefined') { alert('Chargement en cours, réessayez dans un instant.'); return; }
                             const element = document.getElementById("qr-export-zone");
                             setTimeout(function () {
                                 html2pdf().set({
@@ -535,6 +552,7 @@ foreach ($trTotals as $trLang => $trVals) {
                     const dlBtn = document.getElementById("download-pdf-btn");
                     if (dlBtn) {
                         dlBtn.onclick = function () {
+                            if (typeof html2pdf === 'undefined') { alert('Chargement en cours, réessayez dans un instant.'); return; }
                             trackQrDownload();
                             const element = document.getElementById("qr-export-zone");
                             setTimeout(() => {
@@ -547,6 +565,19 @@ foreach ($trTotals as $trLang => $trVals) {
                             }, 100);
                         };
                     }
+                    }
+
+                    let qrLibAttempts = 0;
+                    function waitForQrLib() {
+                        if (typeof QRCodeStyling !== 'undefined') { initQr(); return; }
+                        qrLibAttempts++;
+                        if (qrLibAttempts > 100) {
+                            qrContainer.innerHTML = '<p style="font-size:0.85rem;color:var(--text-gray);padding:1rem;">Le QR code n\'a pas pu être chargé. Veuillez recharger la page.</p>';
+                            return;
+                        }
+                        setTimeout(waitForQrLib, 50);
+                    }
+                    waitForQrLib();
                 });
             </script>
         <?php endif; ?>
