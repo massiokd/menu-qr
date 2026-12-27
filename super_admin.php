@@ -1115,6 +1115,15 @@ $suggestions = $stmtSugg->fetchAll();
     <?php if (isset($_GET['error']) && $_GET['error'] === 'invalid_input'): ?>
         <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Données invalides pour l'ajout du paiement. Aucun encaissement n'a été enregistré.</div>
     <?php endif; ?>
+    <?php if (isset($_GET['success']) && $_GET['success'] === 'payment_deleted'): ?>
+        <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">Paiement supprimé définitivement, avec son bon et la prolongation d'abonnement associée.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_failed'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression impossible : ce paiement ne peut pas être supprimé (déjà remboursé, paiement Chargily, ou migration base manquante). Aucun changement n'a été effectué.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_has_invoice'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression refusée : une facture ou un avoir est lié à ce paiement. Il ne peut pas être supprimé.</div>
+    <?php endif; ?>
 
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
         <div class="overflow-x-auto w-full rounded-2xl">
@@ -1139,6 +1148,9 @@ $suggestions = $stmtSugg->fetchAll();
                             ? $p['reference']
                             : ('FNT-' . $datePart . '-' . str_pad((string)$p['id'], 5, '0', STR_PAD_LEFT));
                         $isChargily = (($p['payment_method'] ?? '') === 'chargily');
+                        $canDeletePayment = !$isChargily && empty($p['chargily_checkout_id'])
+                            && in_array((string)($p['payment_method'] ?? ''), ['', 'especes', 'cheque', 'ccp_baridimob'], true)
+                            && (float)($p['refunded_amount'] ?? 0) <= 0;
                         $planLabel  = $plans_fr[$p['plan']] ?? $p['plan'];
                         $searchText = mb_strtolower($refDisplay . ' ' . $p['resto_nom'] . ' ' . $planLabel . ' ' . $p['plan'] . ' ' . $p['montant'] . ' ' . $p['statut'] . ' ' . ($p['chargily_checkout_id'] ?? ''), 'UTF-8');
                     ?>
@@ -1182,10 +1194,22 @@ $suggestions = $stmtSugg->fetchAll();
                                 <?php else: ?>
                                     <a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a>
                                     <button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button>
+                                    <?php if ($canDeletePayment): ?>
+                                    <form action="actions/delete_payment.php" method="POST" class="inline" onsubmit="return confirm('Supprimer définitivement ce paiement en attente ? Cette action est irréversible.')">
+                                        <input type="hidden" name="payment_id" value="<?= (int)$p['id'] ?>">
+                                        <button type="submit" class="bg-white border border-red-300 text-red-600 px-3 py-1 rounded text-xs font-bold hover:bg-red-50 ml-1" title="Supprimer définitivement ce paiement"><i class="fa-solid fa-trash"></i> Supprimer</button>
+                                    </form>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             <?php elseif ($p['statut'] === 'valide'): ?>
                                 <a href="actions/generate_bon.php?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="bg-orange-100 text-orange-700 px-3 py-1 rounded text-xs font-bold hover:bg-orange-200" title="Voir / générer le bon de paiement"><i class="fa-solid fa-receipt"></i> Bon</a>
                                 <a href="actions/generate_bon.php?id=<?= (int)$p['id'] ?>&amp;send=1" class="bg-orange-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-orange-700 ml-1" title="Renvoyer le bon par e-mail au gérant" onclick="return confirm('Renvoyer le bon par e-mail au gérant ?')"><i class="fa-solid fa-envelope"></i></a>
+                                <?php if ($canDeletePayment): ?>
+                                <form action="actions/delete_payment.php" method="POST" class="inline" onsubmit="return confirm('Supprimer définitivement ce paiement ?\n\nLe bon de paiement et la prolongation d\'abonnement associés seront supprimés. L\'e-mail déjà envoyé au gérant ne peut pas être rappelé.\n\nCette action est irréversible.')">
+                                    <input type="hidden" name="payment_id" value="<?= (int)$p['id'] ?>">
+                                    <button type="submit" class="bg-white border border-red-300 text-red-600 px-3 py-1 rounded text-xs font-bold hover:bg-red-50 ml-1" title="Supprimer définitivement ce paiement, son bon et sa prolongation"><i class="fa-solid fa-trash"></i> Supprimer</button>
+                                </form>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                     </tr>

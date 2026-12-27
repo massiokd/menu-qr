@@ -52,11 +52,13 @@ predefined_categories, predefined_supplements, app_settings, invoice_counters : 
 - Montant **réellement encaissé** enregistré ; écart vs tarif attendu (catalogue `app_settings` moins remise premiers clients 25/20/16 %) exige un motif tracé dans `admin_note`.
 - Bon (`invoices.bon`) **obligatoire** dans le flux manuel : échec d'émission = rollback complet. Les demandes `en_attente` non-Chargily du même resto sont closes (`refuse`, note de remplacement). Jeton de formulaire anti-double-soumission (session).
 - Resto déjà `plan=lifetime` : paiement + bon enregistrés, **aucun changement de formule** (miroir du webhook et de `validate_payment.php`).
+- Suppression d'un paiement manuel erroné (`actions/delete_payment.php`, super-admin, POST) : **suppression définitive** réservée aux paiements manuels (liste blanche `especes`/`cheque`/`ccp_baridimob`/vide, jamais `chargily` ni `chargily_checkout_id` présent) `valide`/`en_attente` non remboursés, sans facture/avoir lié. Dans une transaction verrouillée (`FOR UPDATE` paiement + restaurant) : échéance reconstruite depuis les snapshots `period_end` des bons des paiements `valide` restants (MAX + delta des prolongations sans paiement ; aucun changement si un autre `lifetime` valide existe ; `trial` si plus aucun paiement à période ; bascule `pending_verification` recalculée comme `reject_payment.php`), suppression du bon (`doc_type='bon'`), puis du paiement. Trace par `error_log` après commit (la ligne disparaît). Les compteurs `invoice_counters` ne sont pas décrémentés (numéros jamais réutilisés).
+- Le `DELETE` sur `invoices` n'est possible que via le réglage local `fennec.allow_invoice_delete='1'` (`set_config(..., true)` dans la seule transaction de suppression) : migration `sql/payment_delete_invoice.sql`, qui assouplit `invoices_immutable()` pour ce cas. Garde anti-accident uniquement : toute session DB ayant le privilège `DELETE` peut positionner ce réglage — `UPDATE` reste toujours bloqué par le trigger.
 
 ## Fonctions et triggers
 
 - `set_updated_at()` : `NEW.updated_at = NOW()` — triggers sur `categories`, `items`, `restaurants` uniquement.
-- `invoices_immutable()` : lève une exception sur UPDATE/DELETE de `invoices` → toute correction passe par un **avoir** (`doc_type='avoir'`, `credit_of`).
+- `invoices_immutable()` : lève une exception sur UPDATE/DELETE de `invoices` → toute correction passe par un **avoir** (`doc_type='avoir'`, `credit_of`). Seule exception : `DELETE` avec le réglage local `fennec.allow_invoice_delete='1'` (suppression d'un paiement manuel, migration `sql/payment_delete_invoice.sql`).
 - `rls_auto_enable()` : event trigger qui active le **Row Level Security sur toute nouvelle table du schéma public**.
 
 ## Sécurité / invariants à respecter

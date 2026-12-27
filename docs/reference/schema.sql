@@ -11,6 +11,9 @@ CREATE FUNCTION public.invoices_immutable() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP = 'DELETE' AND current_setting('fennec.allow_invoice_delete', true) = '1' THEN
+    RETURN OLD;
+  END IF;
   RAISE EXCEPTION 'Une facture émise ne peut ni être modifiée ni supprimée (émettre un avoir).';
 END;
 $$;

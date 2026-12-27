@@ -23,7 +23,9 @@ $payment = $stmt->fetch();
 if ($payment) {
     $resto_id = (int)$payment['restaurant_id'];
 
-    $stmtRestoFlags = $pdo->prepare("SELECT plan, expires_at, is_early_adopter FROM restaurants WHERE id = ?");
+    // FOR UPDATE : même verrou que le webhook et delete_payment.php, sinon le calcul
+    // de période peut écraser une suppression concurrente avec une lecture périmée.
+    $stmtRestoFlags = $pdo->prepare("SELECT plan, expires_at, is_early_adopter FROM restaurants WHERE id = ? FOR UPDATE");
     $stmtRestoFlags->execute([$resto_id]);
     $restoRow = $stmtRestoFlags->fetch();
     $current_expiry = $restoRow['expires_at'] ?? null;
