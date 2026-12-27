@@ -22,7 +22,7 @@ $fail = function ($code = 'delete_payment_failed') {
     exit;
 };
 
-if ($payment_id <= 0) $fail();
+if ($payment_id <= 0) $fail('delete_payment_not_found');
 
 $pdo->beginTransaction();
 try {
@@ -32,7 +32,7 @@ try {
     $payment = $stmt->fetch();
     if (!$payment) {
         $pdo->rollBack();
-        $fail();
+        $fail('delete_payment_not_found');
     }
 
     $method = (string)($payment['payment_method'] ?? '');
@@ -42,8 +42,16 @@ try {
     // Un paiement partiellement remboursé a déjà vu son expiration réduite au prorata
     // (refund_payment.php) : le blocage évite un double recul. Chargily : jamais (argent réel).
     if (!$isManual || !empty($payment['chargily_checkout_id']) || !in_array($status, ['valide', 'en_attente'], true) || (float)($payment['refunded_amount'] ?? 0) > 0) {
+        error_log(sprintf(
+            'Suppression paiement #%d refusée (non éligible) : méthode=%s, statut=%s, refunded_amount=%s, chargily_checkout_id=%s.',
+            $payment_id,
+            $method !== '' ? $method : '(vide)',
+            $status !== '' ? $status : '(vide)',
+            (string)($payment['refunded_amount'] ?? ''),
+            !empty($payment['chargily_checkout_id']) ? 'présent' : 'absent'
+        ));
         $pdo->rollBack();
-        $fail();
+        $fail('delete_payment_not_eligible');
     }
 
     // Facture émise ou avoir lié à ce paiement (directement ou via son bon) : documents légaux, on refuse.
@@ -66,7 +74,7 @@ try {
     if (!$stmtMig->fetchColumn()) {
         $pdo->rollBack();
         error_log('Suppression paiement #' . $payment_id . ' refusée : migration sql/payment_delete_invoice.sql non appliquée.');
-        $fail();
+        $fail('delete_payment_migration_missing');
     }
 
     $resto_id = (int)($payment['restaurant_id'] ?? 0);

@@ -1119,7 +1119,16 @@ $suggestions = $stmtSugg->fetchAll();
         <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">Paiement supprimé définitivement, avec son bon et la prolongation d'abonnement associée.</div>
     <?php endif; ?>
     <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_failed'): ?>
-        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression impossible : ce paiement ne peut pas être supprimé (déjà remboursé, paiement Chargily, ou migration base manquante). Aucun changement n'a été effectué.</div>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Erreur technique lors de la suppression. Aucun changement n'a été effectué — le détail est dans les logs du serveur.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_not_found'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression impossible : paiement introuvable (déjà supprimé ?). Aucun changement n'a été effectué.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_not_eligible'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression refusée : ce paiement n'est pas éligible (paiement Chargily, déjà remboursé, ou statut autre que validé/en attente). Aucun changement n'a été effectué.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_migration_missing'): ?>
+        <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression impossible : la migration <code>sql/payment_delete_invoice.sql</code> n'est pas encore appliquée sur la base de production. Appliquez-la, puis réessayez. Aucun changement n'a été effectué.</div>
     <?php endif; ?>
     <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_payment_has_invoice'): ?>
         <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">Suppression refusée : une facture ou un avoir est lié à ce paiement. Il ne peut pas être supprimé.</div>
