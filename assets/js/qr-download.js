@@ -362,8 +362,8 @@
                 ctx.fillText('✂', sx, sy);
             };
             [1, 2].forEach(function (i) {
-                scissor(gridX + i * cellW, gridY - 1 * MM);
-                scissor(gridX - 1 * MM, gridY + i * cellH);
+                scissor(gridX + i * cellW, gridY - 3.5 * MM);
+                scissor(gridX - 3.5 * MM, gridY + i * cellH);
             });
 
             if (window.jspdf && window.jspdf.jsPDF) {
