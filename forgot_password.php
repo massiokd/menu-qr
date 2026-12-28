@@ -10,8 +10,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(trim($_POST['email'] ?? ''));
     $pdo = getDB();
     $ip = client_ip();
-    $ip_limited = rate_limit_count('forgot:' . $ip, 3600) >= 5;
-    rate_limit_hit('forgot:' . $ip, 3600);
+    // Comptage atomique : une rafale parallèle ne peut pas dépasser le plafond IP.
+    $ip_limited = !rate_limit_try_hit('forgot:' . $ip, 5, 3600);
 
     // On récupère aussi reset_last_request pour l'anti-spam
     $stmt = $pdo->prepare("SELECT u.id, u.email, u.reset_last_request, r.nom as resto_nom FROM users u JOIN restaurants r ON u.restaurant_id = r.id WHERE u.email = ? AND u.role = 'gerant'");
@@ -27,38 +27,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($user) {
-        // 🛡️ ANTI-SPAM : Vérifier si une demande a été faite il y a moins de 2 minutes
-        $is_spammed = false;
-        if (!empty($user['reset_last_request'])) {
-            $timeSinceLast = time() - strtotime($user['reset_last_request']);
-            if ($timeSinceLast < 120) {
-                $is_spammed = true;
-            }
-        }
-
-        if ($is_spammed) {
+        // 🛡️ ANTI-SPAM : plafond journalier par compte, indépendant de l'IP
+        // (lecture seule ici ; la consommation se fait après le claim atomique).
+        if (rate_limit_count('forgot_daily:' . $user['id'], 86400) >= 5) {
             // On ignore en silence : le message reste identique pour tout le monde (aucune fuite sur l'existence du compte)
         } else {
             // Générer le token et la date d'expiration
             $token = bin2hex(random_bytes(32));
             $expires = date('Y-m-d H:i:s', strtotime('+1 hour'));
             $now = date('Y-m-d H:i:s');
+            $cooldown_cutoff = date('Y-m-d H:i:s', time() - 120);
 
-            $stmtUpdate = $pdo->prepare("UPDATE users SET reset_token = ?, reset_expires = ?, reset_last_request = ? WHERE id = ?");
-            $stmtUpdate->execute([hash('sha256', $token), $expires, $now, $user['id']]);
+            // Claim atomique du cooldown 2 min : une seule requête parallèle
+            // peut mettre à jour la ligne, les autres reçoivent rowCount() === 0.
+            $stmtUpdate = $pdo->prepare("UPDATE users SET reset_token = ?, reset_expires = ?, reset_last_request = ? WHERE id = ? AND (reset_last_request IS NULL OR reset_last_request <= ?)");
+            $stmtUpdate->execute([hash('sha256', $token), $expires, $now, $user['id'], $cooldown_cutoff]);
 
-            $resetLink = "https://menu.fennetech.com/reset_password.php?token=" . $token;
+            if ($stmtUpdate->rowCount() === 0) {
+                // Demande trop récente (ou course perdue) : silence, message inchangé.
+            } elseif (!rate_limit_try_hit('forgot_daily:' . $user['id'], 5, 86400)) {
+                // Plafond journalier atteint entre la lecture et le claim : rien n'est envoyé.
+            } else {
+                $resetLink = "https://menu.fennetech.com/reset_password.php?token=" . $token;
 
-            // 📧 EMAIL 1 : Envoi du lien
-            $reset_sent = sendResetEmail($user['email'], $user['resto_nom'], $resetLink);
-            
-            // 📧 EMAIL 2 : Envoi de l'alerte de sécurité (on ne bloque pas si ça échoue)
-            sendSecurityAlert($user['email'], $user['resto_nom']);
+                // 📧 EMAIL 1 : Envoi du lien
+                $reset_sent = sendResetEmail($user['email'], $user['resto_nom'], $resetLink);
 
-            if (!$reset_sent) {
-                // Si l'API Brevo plante, on affiche une erreur technique
-                $message = "Erreur technique lors de l'envoi de l'email. Veuillez réessayer.";
-                $messageType = "error";
+                // 📧 EMAIL 2 : Envoi de l'alerte de sécurité (on ne bloque pas si ça échoue)
+                sendSecurityAlert($user['email'], $user['resto_nom']);
+
+                if (!$reset_sent) {
+                    // Si l'API Brevo plante, on affiche une erreur technique
+                    $message = "Erreur technique lors de l'envoi de l'email. Veuillez réessayer.";
+                    $messageType = "error";
+                }
             }
         }
     }

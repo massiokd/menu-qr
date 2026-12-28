@@ -114,9 +114,11 @@ foreach ($trTotals as $trLang => $trVals) {
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/qr-print.css">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-umd.js" data-turbo-track="reload"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="../assets/js/qr-download.js"></script>
     <!-- Script anti-flash (à mettre dans le <head>) -->
     <script>
         if (localStorage.getItem('admin_theme') === 'dark') {
@@ -465,6 +467,7 @@ foreach ($trTotals as $trLang => $trVals) {
                     <a href="<?= htmlspecialchars($menu_url . '&preview=1') ?>" target="_blank" class="btn-outline-card">Voir le menu</a>
                     <button type="button" id="download-png-btn" class="btn-primary">Télécharger PNG</button>
                     <button type="button" id="download-pdf-btn" class="btn-primary">Télécharger PDF</button>
+                    <button type="button" id="download-a4-btn" class="btn-primary">Télécharger A4 (9 exemplaires)</button>
                 </div>
                 <p style="margin: 0.9rem 0 0; font-size: 0.85rem;"><a href="#" id="download-qr-only-btn" style="color: var(--text-gray); text-decoration: underline;">Télécharger seulement le QR code (PNG, sans le cadre)</a></p>
             </div>
@@ -502,6 +505,24 @@ foreach ($trTotals as $trLang => $trVals) {
                     }
                     styleQrCanvas();
                     const safeName = '<?= preg_replace('/[^a-zA-Z0-9]/', '_', $resto['nom']) ?>';
+                    const restoNom = <?= json_encode($resto['nom'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+                    const restoSlug = <?= json_encode($resto['slug'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+
+                    // PDF A4 : 9 exemplaires sur une feuille, traits de découpe
+                    // (réutilise l'image du QR déjà rendu dans l'aperçu, logo inclus).
+                    const a4Btn = document.getElementById("download-a4-btn");
+                    if (a4Btn) {
+                        a4Btn.onclick = function () {
+                            if (typeof html2pdf === 'undefined' || !window.FennecQR) { alert('Chargement en cours, réessayez dans un instant.'); return; }
+                            const canvas = qrContainer.querySelector('canvas');
+                            if (!canvas) { alert('Le QR code n\'est pas encore prêt, réessayez dans un instant.'); return; }
+                            FennecQR.exportA4Pdf({
+                                nom: restoNom, slug: restoSlug,
+                                qrDataUrl: canvas.toDataURL('image/png'),
+                                filename: 'QR_Menu_' + safeName + '_A4x9.pdf'
+                            }, trackQrDownload);
+                        };
+                    }
                     const trackQrDownload = function () {
                         try { navigator.sendBeacon('../actions/track_qr_download.php'); } catch (e) {}
                     };

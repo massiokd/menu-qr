@@ -111,6 +111,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($message === '') {
+                // 🛡️ Anti-spam par compte ET par destinataire, indépendant de l'IP :
+                // cooldown 60 s/compte, 5 envois/h/compte, 3/h et 10/jour par
+                // boîte destinataire normalisée (sans suffixe « +tag »).
+                // Le cooldown atomique sérialise les requêtes parallèles du même compte.
+                $toParts = explode('@', $targetEmail, 2);
+                $canonicalTarget = strtolower(explode('+', $toParts[0] ?? '')[0] . '@' . ($toParts[1] ?? ''));
+                $mailLimited = !rate_limit_try_hit('verify_mail_cd:' . $account['id'], 1, 60)
+                    || rate_limit_count('verify_mail_acct:' . $account['id'], 3600) >= 5
+                    || rate_limit_count('verify_mail_to_h:' . $canonicalTarget, 3600) >= 3
+                    || rate_limit_count('verify_mail_to_d:' . $canonicalTarget, 86400) >= 10
+                    || !rate_limit_try_hit('verify_mail_acct:' . $account['id'], 5, 3600)
+                    || !rate_limit_try_hit('verify_mail_to_h:' . $canonicalTarget, 3, 3600)
+                    || !rate_limit_try_hit('verify_mail_to_d:' . $canonicalTarget, 10, 86400);
+                if ($mailLimited) {
+                    $message = "Trop de demandes pour cet email. Réessayez dans quelques instants.";
+                    $messageType = "error";
+                }
+            }
+
+            if ($message === '') {
                 $expirySupported = email_token_expiry_supported($pdo);
                 $token = bin2hex(random_bytes(32));
                 $verifyLink = "https://menu.fennetech.com/verify.php?token=" . $token;

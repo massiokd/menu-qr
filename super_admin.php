@@ -433,6 +433,7 @@ if (isset($_GET['ajax_search'])) {
                 <td class="p-4 text-right whitespace-nowrap">
                     <a href="actions/impersonate.php?resto_id=<?= (int)$r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
                     <button type="button" onclick='openStatsModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" class="sa-qr-btn text-gray-400 hover:text-orange-600 p-2" title="QR Code" data-nom="<?= htmlspecialchars($r['nom'], ENT_QUOTES, 'UTF-8') ?>" data-slug="<?= htmlspecialchars($r['slug'], ENT_QUOTES, 'UTF-8') ?>" data-logo="<?= htmlspecialchars($r['logo_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-qrcode"></i></button>
 
                     <div class="relative inline-block text-left ml-1">
                         <button type="button" onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
@@ -623,6 +624,10 @@ $suggestions = $stmtSugg->fetchAll();
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/css/qr-print.css">
+    <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="assets/js/qr-download.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
         body { font-family: 'Inter', sans-serif; }
@@ -970,6 +975,7 @@ $suggestions = $stmtSugg->fetchAll();
                                 <td class="p-4 text-right whitespace-nowrap">
                                     <a href="actions/impersonate.php?resto_id=<?= (int)$r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
                                     <button type="button" onclick='openStatsModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" class="sa-qr-btn text-gray-400 hover:text-orange-600 p-2" title="QR Code" data-nom="<?= htmlspecialchars($r['nom'], ENT_QUOTES, 'UTF-8') ?>" data-slug="<?= htmlspecialchars($r['slug'], ENT_QUOTES, 'UTF-8') ?>" data-logo="<?= htmlspecialchars($r['logo_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-qrcode"></i></button>
 
                                     <div class="relative inline-block text-left ml-1">
                                         <button type="button" onclick="toggleKebab(event, this)" class="text-gray-400 hover:text-gray-800 p-2 rounded-full hover:bg-gray-100 transition-colors relative z-10"><i class="fa-solid fa-ellipsis-vertical"></i></button>
@@ -1950,6 +1956,32 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
         </div>
     </div>
 
+    <div id="qr-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl text-center max-h-[90vh] overflow-y-auto">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">QR Code : <span id="sa-qr-title"></span></h2>
+            <div id="sa-qr-export-zone" class="sa-qr-card">
+                <svg class="qr-bg" xmlns="http://www.w3.org/2000/svg" width="300" height="640" viewBox="0 0 300 640"><defs><pattern id="saQrDots" x="0" y="0" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1.2" fill="#cfcfd4"/></pattern></defs><rect width="300" height="640" fill="#fafafa"/><rect width="300" height="640" fill="url(#saQrDots)"/></svg>
+                <div class="qr-inner">
+                    <div class="qr-orn"><span class="qr-orn-line"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="qr-orn-line"></span></div>
+                    <h3 id="sa-qr-name"></h3>
+                    <div class="qr-banner"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span>Scannez pour voir le menu</span></div>
+                    <div class="qr-frame">
+                        <span class="qr-c qr-c-tl"></span><span class="qr-c qr-c-tr"></span><span class="qr-c qr-c-bl"></span><span class="qr-c qr-c-br"></span>
+                        <div id="sa-qr-container" style="width: 240px; height: 240px; margin: 0 auto;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-5 text-sm font-bold">
+                <button type="button" id="sa-qr-png" class="bg-orange-600 hover:bg-orange-700 text-white py-2.5 rounded-lg">PNG (carte)</button>
+                <button type="button" id="sa-qr-pdf" class="bg-orange-600 hover:bg-orange-700 text-white py-2.5 rounded-lg">PDF (carte)</button>
+                <button type="button" id="sa-qr-only" class="bg-gray-800 hover:bg-gray-900 text-white py-2.5 rounded-lg">QR seul (PNG)</button>
+                <button type="button" id="sa-qr-a4" class="bg-gray-800 hover:bg-gray-900 text-white py-2.5 rounded-lg">PDF A4 — 9 exemplaires</button>
+            </div>
+            <p id="sa-qr-status" class="text-xs text-gray-400 mt-3"></p>
+            <button type="button" onclick="closeModal('qr-modal')" class="w-full bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold mt-2">Fermer</button>
+        </div>
+    </div>
+
     <div id="stats-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl text-center">
             <h2 class="text-lg font-bold text-gray-800 mb-4">Stats : <span id="stats-resto-name"></span></h2>
@@ -2104,6 +2136,65 @@ function showTab(tabName) {
             el.classList.add('hidden');
             el.classList.remove('flex');
         }
+
+        // --- QR Code par établissement : bouton .sa-qr-btn (liste + recherche AJAX,
+// donc délégation sur document), modale #qr-modal, génération côté client ---
+        let saQr = null;
+        let saQrData = { nom: '', slug: '' };
+
+        function saQrSafeName() {
+            return (saQrData.nom || 'resto').replace(/[^a-zA-Z0-9]/g, '_');
+        }
+
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.sa-qr-btn');
+            if (!btn) return;
+            saQrData = { nom: btn.dataset.nom || '', slug: btn.dataset.slug || '' };
+            document.getElementById('sa-qr-title').textContent = saQrData.nom;
+            document.getElementById('sa-qr-name').textContent = saQrData.nom;
+            const status = document.getElementById('sa-qr-status');
+            openModal('qr-modal');
+            if (!window.FennecQR || typeof QRCodeStyling === 'undefined') {
+                status.textContent = 'Chargement en cours, réessayez dans un instant.';
+                return;
+            }
+            status.textContent = 'Génération du QR…';
+            const menuUrl = 'https://menu.fennetech.com/menu.php?slug=' + encodeURIComponent(saQrData.slug);
+            saQr = FennecQR.createQr({
+                container: document.getElementById('sa-qr-container'),
+                menuUrl: menuUrl,
+                logoUrl: btn.dataset.logo || '',
+                canvasSize: 240
+            });
+            saQr.ready.then(function () {
+                status.textContent = 'Prêt à télécharger.';
+            }).catch(function () {
+                status.textContent = 'Le QR code n’a pas pu être généré.';
+            });
+        });
+
+        document.getElementById('sa-qr-png').addEventListener('click', function () {
+            if (!saQr) return;
+            FennecQR.exportCardPng(document.getElementById('sa-qr-export-zone'), 'QR_Menu_' + saQrSafeName() + '.png');
+        });
+        document.getElementById('sa-qr-pdf').addEventListener('click', function () {
+            if (!saQr) return;
+            FennecQR.exportCardPdf(document.getElementById('sa-qr-export-zone'), 'QR_Menu_' + saQrSafeName() + '.pdf');
+        });
+        document.getElementById('sa-qr-only').addEventListener('click', function () {
+            if (!saQr) return;
+            saQr.downloadQrOnly('QR_seul_' + saQrSafeName());
+        });
+        document.getElementById('sa-qr-a4').addEventListener('click', function () {
+            if (!saQr) return;
+            saQr.getDataUrl().then(function (url) {
+                if (!url) { alert('Le QR code n’est pas encore prêt, réessayez dans un instant.'); return; }
+                FennecQR.exportA4Pdf({
+                    nom: saQrData.nom, slug: saQrData.slug, qrDataUrl: url,
+                    filename: 'QR_Menu_' + saQrSafeName() + '_A4x9.pdf'
+                });
+            });
+        });
 
         function closeAllKebabs() {
             document.querySelectorAll('.kebab-dropdown.show').forEach(el => {

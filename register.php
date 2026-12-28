@@ -44,8 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $existingUser = $stmtCheck->fetch();
 
         $ip = client_ip();
-        $reg_limited = rate_limit_count('register:' . $ip, 3600) >= 5;
-        if (!$reg_limited) { rate_limit_hit('register:' . $ip, 3600); }
+        // Comptage atomique : une rafale parallèle ne peut pas dépasser le plafond IP.
+        $reg_limited = !rate_limit_try_hit('register:' . $ip, 5, 3600);
 
         if ($reg_limited) {
             $error = "Trop d'inscriptions depuis votre connexion. Réessayez plus tard.";
@@ -98,6 +98,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     // 3. Envoyer l'email de vérification (commit seulement si Brevo accepte)
+                    // Anti-spam par boîte destinataire normalisée (sans « +tag »),
+                    // indépendant de l'IP : les variantes « +tag » livrées dans la
+                    // même boîte ne permettent plus de contourner l'unicité de l'email.
+                    $toParts = explode('@', $email, 2);
+                    $canonicalTarget = strtolower(explode('+', $toParts[0] ?? '')[0] . '@' . ($toParts[1] ?? ''));
+                    if (!rate_limit_try_hit('register_mail_to:' . $canonicalTarget, 3, 86400)) {
+                        $pdo->rollBack();
+                        $error = "Trop d'inscriptions pour cette adresse email. Réessayez plus tard.";
+                        break;
+                    }
                     $verifyLink = "https://menu.fennetech.com/verify.php?token=" . $token;
                     if (sendVerificationEmail($email, $nom_resto, $verifyLink)) {
                         $pdo->commit();
