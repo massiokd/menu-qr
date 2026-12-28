@@ -177,52 +177,144 @@
 
             const cellW = 65 * MM, cellH = 84 * MM;
             const gridX = 7.5 * MM, gridY = 22.5 * MM;
-            const qrSize = 45 * MM;
+            // Modèle d'origine (carte gérant : 300 px de large, ~420 px de haut
+            // avec un nom sur 2 lignes — voir admin/settings.php + admin.css),
+            // mis à l'échelle uniforme u pour tenir dans la pièce : carte de
+            // 80 mm de haut centrée dans les 84 mm, aucune distorsion. Toutes
+            // les mesures ci-dessous sont en px du modèle, multipliées par u.
+            const u = (80 * MM) / 420;
+            const cardW = 300 * u, cardH = 420 * u;
+            const utensilsPath = (typeof Path2D !== 'undefined')
+                ? new Path2D('M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7')
+                : null;
+            const scanPath = (typeof Path2D !== 'undefined')
+                ? new Path2D('M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10')
+                : null;
 
             for (let row = 0; row < 3; row++) {
                 for (let col = 0; col < 3; col++) {
                     const x = gridX + col * cellW;
                     const y = gridY + row * cellH;
+                    const cx = x + (cellW - cardW) / 2;
+                    const cy = y + (cellH - cardH) / 2;
+                    const centerX = cx + cardW / 2;
+                    const contentX = cx + 25 * u, contentW = 252 * u;
 
-                    // La pièce elle-même : fond + bordure pleine cellule.
-                    roundedRectPath(ctx, x, y, cellW, cellH, 2 * MM);
-                    ctx.fillStyle = '#ffffff';
+                    // Fond de la carte + pois (motif d'origine), clippés au cadre extérieur.
+                    roundedRectPath(ctx, cx, cy, cardW, cardH, 22 * u);
+                    ctx.fillStyle = '#fafafa';
                     ctx.fill();
-                    ctx.strokeStyle = '#18181b';
-                    ctx.lineWidth = 0.45 * MM;
-                    ctx.stroke();
+                    ctx.save();
+                    roundedRectPath(ctx, cx, cy, cardW, cardH, 22 * u);
+                    ctx.clip();
+                    ctx.fillStyle = '#cfcfd4';
+                    for (let dx = 7 * u; dx < cardW; dx += 14 * u) {
+                        for (let dy = 7 * u; dy < cardH; dy += 14 * u) {
+                            ctx.beginPath();
+                            ctx.arc(cx + dx, cy + dy, 1.2 * u, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    ctx.restore();
 
-                    // Nom (2 lignes max, centré, zone fixe pour l'alignement).
+                    // Bordure extérieure puis cadre intérieur en pointillés.
+                    roundedRectPath(ctx, cx, cy, cardW, cardH, 22 * u);
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 2 * u;
+                    ctx.stroke();
+                    roundedRectPath(ctx, cx + 8 * u, cy + 8 * u, cardW - 16 * u, cardH - 16 * u, 17 * u);
+                    ctx.strokeStyle = '#a1a1aa';
+                    ctx.lineWidth = 1 * u;
+                    ctx.setLineDash([4 * u, 4 * u]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // Ornement : ligne — couverts — ligne.
+                    const contentY = cy + 23 * u;
+                    const ornCenterY = contentY + 10 * u;
+                    ctx.strokeStyle = '#d4d4d8';
+                    ctx.lineWidth = 1 * u;
+                    ctx.beginPath();
+                    ctx.moveTo(contentX, ornCenterY);
+                    ctx.lineTo(centerX - 18 * u, ornCenterY);
+                    ctx.moveTo(centerX + 18 * u, ornCenterY);
+                    ctx.lineTo(contentX + contentW, ornCenterY);
+                    ctx.stroke();
+                    if (utensilsPath) {
+                        ctx.save();
+                        ctx.translate(centerX - 10 * u, contentY);
+                        ctx.scale(20 * u / 24, 20 * u / 24);
+                        ctx.strokeStyle = '#18181b';
+                        ctx.lineWidth = 2;
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+                        ctx.stroke(utensilsPath);
+                        ctx.restore();
+                    }
+
+                    // Nom (zone fixe de 2 lignes, comme le modèle).
+                    const nameTop = contentY + 24 * u;
                     ctx.fillStyle = '#18181b';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'top';
-                    ctx.font = '800 ' + Math.round(11 / 72 * 300) + 'px Arial, sans-serif';
-                    const nameLines = wrapName(ctx, data.nom, cellW - 6 * MM);
-                    const lineH = (11 / 72 * 300) * 1.2;
-                    nameLines.forEach(function (line, i) {
-                        ctx.fillText(line, x + cellW / 2, y + 5 * MM + i * lineH);
+                    ctx.font = '800 ' + Math.round(20 * u) + 'px Arial, sans-serif';
+                    wrapName(ctx, data.nom, contentW).forEach(function (line, i) {
+                        ctx.fillText(line, centerX, nameTop + i * 25 * u);
                     });
 
-                    // Bandeau.
-                    const bannerY = y + 17.5 * MM, bannerH = 8 * MM;
-                    roundedRectPath(ctx, x + 3 * MM, bannerY, cellW - 6 * MM, bannerH, 1.5 * MM);
+                    // Bandeau noir : icône scan + texte, centrés ensemble.
+                    const bannerY = nameTop + 50 * u + 8 * u;
+                    const bannerH = 34 * u;
+                    roundedRectPath(ctx, contentX, bannerY, contentW, bannerH, 10 * u);
                     ctx.fillStyle = '#18181b';
                     ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = '800 ' + Math.round(8 / 72 * 300) + 'px Arial, sans-serif';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('Scannez pour voir le menu', x + cellW / 2, bannerY + bannerH / 2);
-
-                    // QR code.
-                    ctx.drawImage(qrImg, x + (cellW - qrSize) / 2, y + 28.5 * MM, qrSize, qrSize);
-
-                    // Slug du menu, sous le QR.
-                    if (data.slug) {
-                        ctx.fillStyle = '#52525b';
-                        ctx.font = '400 ' + Math.round(7 / 72 * 300) + 'px Arial, sans-serif';
-                        ctx.textBaseline = 'top';
-                        ctx.fillText('/' + data.slug, x + cellW / 2, y + 75 * MM);
+                    ctx.font = '800 ' + Math.round(14 * u) + 'px Arial, sans-serif';
+                    const bannerText = 'Scannez pour voir le menu';
+                    const bannerTextW = ctx.measureText(bannerText).width;
+                    const bannerStartX = centerX - (18 * u + 8 * u + bannerTextW) / 2;
+                    if (scanPath) {
+                        ctx.save();
+                        ctx.translate(bannerStartX, bannerY + (bannerH - 18 * u) / 2);
+                        ctx.scale(18 * u / 24, 18 * u / 24);
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 2.2;
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+                        ctx.stroke(scanPath);
+                        ctx.restore();
                     }
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(bannerText, bannerStartX + 26 * u, bannerY + bannerH / 2);
+                    ctx.textAlign = 'center';
+
+                    // QR code (240 px du modèle) et ses coins en équerre.
+                    const frameX = centerX - 120 * u;
+                    const frameY = bannerY + bannerH + 16 * u;
+                    ctx.drawImage(qrImg, frameX, frameY, 240 * u, 240 * u);
+                    const o = 9 * u, a = 24 * u, r = 10 * u;
+                    const fx2 = frameX + 240 * u, fy2 = frameY + 240 * u;
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 3 * u;
+                    ctx.beginPath();
+                    ctx.moveTo(frameX - o, frameY - o + a);
+                    ctx.lineTo(frameX - o, frameY - o + r);
+                    ctx.quadraticCurveTo(frameX - o, frameY - o, frameX - o + r, frameY - o);
+                    ctx.lineTo(frameX - o + a, frameY - o);
+                    ctx.moveTo(fx2 + o - a, frameY - o);
+                    ctx.lineTo(fx2 + o - r, frameY - o);
+                    ctx.quadraticCurveTo(fx2 + o, frameY - o, fx2 + o, frameY - o + r);
+                    ctx.lineTo(fx2 + o, frameY - o + a);
+                    ctx.moveTo(fx2 + o, fy2 + o - a);
+                    ctx.lineTo(fx2 + o, fy2 + o - r);
+                    ctx.quadraticCurveTo(fx2 + o, fy2 + o, fx2 + o - r, fy2 + o);
+                    ctx.lineTo(fx2 + o - a, fy2 + o);
+                    ctx.moveTo(frameX - o + a, fy2 + o);
+                    ctx.lineTo(frameX - o + r, fy2 + o);
+                    ctx.quadraticCurveTo(frameX - o, fy2 + o, frameX - o, fy2 + o - r);
+                    ctx.lineTo(frameX - o, fy2 + o - a);
+                    ctx.stroke();
                 }
             }
 
