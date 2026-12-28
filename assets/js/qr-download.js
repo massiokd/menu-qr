@@ -154,7 +154,9 @@
 
     function exportA4Pdf(data, onDownload) {
         // data : { nom, slug, qrDataUrl, filename }
-        if (!window.jspdf || !window.jspdf.jsPDF) { alert('Chargement en cours, réessayez dans un instant.'); return; }
+        // jsPDF est chargé explicitement (CDN) par les pages ; si jamais il
+        // manque, on retombe sur html2pdf plus bas plutôt que de bloquer.
+        if ((!window.jspdf || !window.jspdf.jsPDF) && typeof html2pdf === 'undefined') { alert('Chargement en cours, réessayez dans un instant.'); return; }
         if (!data.qrDataUrl) { alert('Le QR code n’est pas encore prêt, réessayez dans un instant.'); return; }
         if (onDownload) { try { onDownload(); } catch (e) {} }
 
@@ -257,9 +259,18 @@
                 scissor(gridX - 1 * MM, gridY + i * cellH);
             });
 
-            const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-            doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
-            doc.save(data.filename);
+            if (window.jspdf && window.jspdf.jsPDF) {
+                const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+                doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+                doc.save(data.filename);
+            } else {
+                // Repli sans jsPDF global : html2pdf sait paginer un canvas en A4.
+                html2pdf().set({
+                    margin: 0, filename: data.filename,
+                    image: { type: 'jpeg', quality: 0.95 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                }).from(canvas).save();
+            }
         }
     }
 
