@@ -108,100 +108,159 @@
         }, 100);
     }
 
-    /* Planche A4 : 9 exemplaires en grille 3x3, traits de découpe alignés.
-       Construit la feuille (.qr-a4-sheet, voir qr-print.css), l'exporte en
-       PDF A4 une page (canvas pleine page 210x297 mm) puis la retire du DOM. */
-    function buildA4Sheet(nom, slug, qrDataUrl) {
-        const sheet = document.createElement('div');
-        sheet.className = 'qr-a4-sheet';
+    /* Planche A4 : 9 pièces de 65 x 84 mm en grille 3x3 (195 x 252 mm),
+       centrée sur la page (marges 7,5 mm latérales, 22,5 mm haut/bas),
+       traits de découpe aux frontières exactes des pièces.
+       La feuille est dessinée sur un canvas 300 dpi (composition déterministe :
+       pas de capture DOM, qui donnait une page vide quand l'élément est
+       hors écran), puis posée en pleine page 210 x 297 mm dans le PDF. */
+    function roundedRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+    }
 
-        const grid = document.createElement('div');
-        grid.className = 'qr-a4-grid';
-        for (let i = 0; i < 9; i++) {
-            const cell = document.createElement('div');
-            cell.className = 'qr-a4-cell';
-            const card = document.createElement('div');
-            card.className = 'qr-a4-card';
-
-            const name = document.createElement('div');
-            name.className = 'qr-a4-name';
-            name.textContent = nom;
-
-            const banner = document.createElement('div');
-            banner.className = 'qr-a4-banner';
-            banner.textContent = 'Scannez pour voir le menu';
-
-            card.appendChild(name);
-            card.appendChild(banner);
-            if (qrDataUrl) {
-                const img = document.createElement('img');
-                img.src = qrDataUrl;
-                img.alt = 'QR Code';
-                card.appendChild(img);
+    // Nom sur 2 lignes max, ellipsis si trop long pour la pièce.
+    function wrapName(ctx, text, maxWidth) {
+        const words = String(text || '').split(/\s+/).filter(Boolean);
+        if (!words.length) return [''];
+        const lines = [];
+        let current = '';
+        for (const word of words) {
+            const trial = current ? current + ' ' + word : word;
+            if (current && ctx.measureText(trial).width > maxWidth) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = trial;
             }
-            if (slug) {
-                const slugEl = document.createElement('div');
-                slugEl.className = 'qr-a4-slug';
-                slugEl.textContent = '/' + slug;
-                card.appendChild(slugEl);
-            }
-            cell.appendChild(card);
-            grid.appendChild(cell);
         }
-        sheet.appendChild(grid);
-
-        const cuts = document.createElement('div');
-        cuts.className = 'qr-a4-cuts';
-        ['qr-a4-cut-v qr-a4-cut-v1', 'qr-a4-cut-v qr-a4-cut-v2', 'qr-a4-cut-h qr-a4-cut-h1', 'qr-a4-cut-h qr-a4-cut-h2']
-            .forEach(function (cls) {
-                const line = document.createElement('div');
-                line.className = cls;
-                cuts.appendChild(line);
-            });
-        [['s-v1'], ['s-v2'], ['s-h1'], ['s-h2']].forEach(function (pair) {
-            const s = document.createElement('span');
-            s.className = 'qr-a4-scissors ' + pair[0];
-            s.textContent = '✂';
-            cuts.appendChild(s);
-        });
-        sheet.appendChild(cuts);
-        return sheet;
+        if (current) lines.push(current);
+        if (lines.length <= 2) return lines;
+        let second = lines.slice(1).join(' ');
+        while (second.length > 1 && ctx.measureText(second + '…').width > maxWidth) {
+            second = second.slice(0, -1);
+        }
+        return [lines[0], second.trim() + '…'];
     }
 
     function exportA4Pdf(data, onDownload) {
         // data : { nom, slug, qrDataUrl, filename }
-        if (html2pdfMissing()) return;
+        if (!window.jspdf || !window.jspdf.jsPDF) { alert('Chargement en cours, réessayez dans un instant.'); return; }
+        if (!data.qrDataUrl) { alert('Le QR code n’est pas encore prêt, réessayez dans un instant.'); return; }
         if (onDownload) { try { onDownload(); } catch (e) {} }
 
-        const sheet = buildA4Sheet(data.nom, data.slug, data.qrDataUrl);
-        // Hors écran mais rendu : html2canvas a besoin d'un élément mesurable.
-        sheet.style.position = 'absolute';
-        sheet.style.left = '-9999px';
-        sheet.style.top = '0';
-        document.body.appendChild(sheet);
+        const img = new Image();
+        img.onload = function () { drawA4AndSave(img); };
+        img.onerror = function () { alert('Le QR code n’a pas pu être lu, réessayez dans un instant.'); };
+        img.src = data.qrDataUrl;
 
-        const cleanup = function () { sheet.remove(); };
-        setTimeout(function () {
-            const worker = html2pdf().set({
-                margin: 0, filename: data.filename,
-                image: { type: 'jpeg', quality: 1 },
-                html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff' },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            }).from(sheet);
+        function drawA4AndSave(qrImg) {
+            const MM = 300 / 25.4; // 300 dpi
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(210 * MM);
+            canvas.height = Math.round(297 * MM);
+            const ctx = canvas.getContext('2d');
 
-            // On force une seule page A4 exacte : le canvas de la feuille
-            // (210x297 mm) est posé tel quel, sans pagination ni zoom parasite.
-            worker.toCanvas().get('canvas').then(function (canvas) {
-                if (window.jspdf && window.jspdf.jsPDF) {
-                    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-                    doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
-                    doc.save(data.filename);
-                    cleanup();
-                } else {
-                    return worker.save().then(cleanup);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const cellW = 65 * MM, cellH = 84 * MM;
+            const gridX = 7.5 * MM, gridY = 22.5 * MM;
+            const qrSize = 45 * MM;
+
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 3; col++) {
+                    const x = gridX + col * cellW;
+                    const y = gridY + row * cellH;
+
+                    // La pièce elle-même : fond + bordure pleine cellule.
+                    roundedRectPath(ctx, x, y, cellW, cellH, 2 * MM);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 0.45 * MM;
+                    ctx.stroke();
+
+                    // Nom (2 lignes max, centré, zone fixe pour l'alignement).
+                    ctx.fillStyle = '#18181b';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'top';
+                    ctx.font = '800 ' + Math.round(11 / 72 * 300) + 'px Arial, sans-serif';
+                    const nameLines = wrapName(ctx, data.nom, cellW - 6 * MM);
+                    const lineH = (11 / 72 * 300) * 1.2;
+                    nameLines.forEach(function (line, i) {
+                        ctx.fillText(line, x + cellW / 2, y + 5 * MM + i * lineH);
+                    });
+
+                    // Bandeau.
+                    const bannerY = y + 17.5 * MM, bannerH = 8 * MM;
+                    roundedRectPath(ctx, x + 3 * MM, bannerY, cellW - 6 * MM, bannerH, 1.5 * MM);
+                    ctx.fillStyle = '#18181b';
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '800 ' + Math.round(8 / 72 * 300) + 'px Arial, sans-serif';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('Scannez pour voir le menu', x + cellW / 2, bannerY + bannerH / 2);
+
+                    // QR code.
+                    ctx.drawImage(qrImg, x + (cellW - qrSize) / 2, y + 28.5 * MM, qrSize, qrSize);
+
+                    // Slug du menu, sous le QR.
+                    if (data.slug) {
+                        ctx.fillStyle = '#52525b';
+                        ctx.font = '400 ' + Math.round(7 / 72 * 300) + 'px Arial, sans-serif';
+                        ctx.textBaseline = 'top';
+                        ctx.fillText('/' + data.slug, x + cellW / 2, y + 75 * MM);
+                    }
                 }
-            }).catch(function () { cleanup(); });
-        }, 100);
+            }
+
+            // Traits de découpe : pointillés sur les frontières des pièces
+            // (x = 72,5 / 137,5 mm ; y = 106,5 / 190,5 mm) et pourtour extérieur.
+            ctx.save();
+            ctx.strokeStyle = '#a1a1aa';
+            ctx.lineWidth = 0.25 * MM;
+            ctx.setLineDash([2.2 * MM, 1.6 * MM]);
+            ctx.strokeRect(gridX, gridY, cellW * 3, cellH * 3);
+            ctx.beginPath();
+            [1, 2].forEach(function (i) {
+                ctx.moveTo(gridX + i * cellW, gridY);
+                ctx.lineTo(gridX + i * cellW, gridY + cellH * 3);
+                ctx.moveTo(gridX, gridY + i * cellH);
+                ctx.lineTo(gridX + cellW * 3, gridY + i * cellH);
+            });
+            ctx.stroke();
+            ctx.restore();
+
+            // Repères ciseaux au départ de chaque trait interne.
+            ctx.fillStyle = '#71717a';
+            ctx.font = Math.round(3.5 * MM) + 'px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const scissor = function (sx, sy) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(sx - 2.5 * MM, sy - 2.5 * MM, 5 * MM, 5 * MM);
+                ctx.fillStyle = '#71717a';
+                ctx.fillText('✂', sx, sy);
+            };
+            [1, 2].forEach(function (i) {
+                scissor(gridX + i * cellW, gridY - 1 * MM);
+                scissor(gridX - 1 * MM, gridY + i * cellH);
+            });
+
+            const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+            doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+            doc.save(data.filename);
+        }
     }
 
     window.FennecQR = {
@@ -209,7 +268,6 @@
         saveBlob: saveBlob,
         exportCardPng: exportCardPng,
         exportCardPdf: exportCardPdf,
-        exportA4Pdf: exportA4Pdf,
-        buildA4Sheet: buildA4Sheet
+        exportA4Pdf: exportA4Pdf
     };
 })();
