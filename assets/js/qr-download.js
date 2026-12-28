@@ -177,13 +177,28 @@
 
             const cellW = 65 * MM, cellH = 84 * MM;
             const gridX = 7.5 * MM, gridY = 22.5 * MM;
-            // Modèle d'origine (carte gérant : 300 px de large, ~420 px de haut
-            // avec un nom sur 2 lignes — voir admin/settings.php + admin.css),
-            // mis à l'échelle uniforme u pour tenir dans la pièce : carte de
-            // 80 mm de haut centrée dans les 84 mm, aucune distorsion. Toutes
-            // les mesures ci-dessous sont en px du modèle, multipliées par u.
-            const u = (80 * MM) / 420;
-            const cardW = 300 * u, cardH = 420 * u;
+            // Modèle d'origine (carte gérant : 300 px de large, ~395 px de haut
+            // avec un nom sur 1 ligne, ~420 px sur 2 lignes — voir
+            // admin/settings.php + admin.css), mis à l'échelle uniforme u pour
+            // remplir la pièce (inset 1 mm : cible 63 x 82 mm), selon le nombre
+            // de lignes RÉEL du nom : aucune distorsion, et un nom sur 1 ligne
+            // donne une carte aussi grande que l'originale à cette taille.
+            // Toutes les mesures ci-dessous sont en px du modèle, multipliées par u.
+            let u = (63 * MM) / 300;
+            let finalNameLines = [''];
+            for (let iter = 0; iter < 3; iter++) {
+                ctx.font = '800 ' + Math.round(20 * u) + 'px Arial, sans-serif';
+                finalNameLines = wrapName(ctx, data.nom, 252 * u);
+                const designH = 395 + (finalNameLines.length - 1) * 25;
+                const nextU = Math.min((63 * MM) / 300, (82 * MM) / designH);
+                if (Math.abs(nextU - u) < 0.01) { u = nextU; break; }
+                u = nextU;
+            }
+            ctx.font = '800 ' + Math.round(20 * u) + 'px Arial, sans-serif';
+            finalNameLines = wrapName(ctx, data.nom, 252 * u);
+            const designH = 395 + (finalNameLines.length - 1) * 25;
+            u = Math.min((63 * MM) / 300, (82 * MM) / designH);
+            const cardW = 300 * u, cardH = designH * u;
             const utensilsPath = (typeof Path2D !== 'undefined')
                 ? new Path2D('M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7')
                 : null;
@@ -252,18 +267,18 @@
                         ctx.restore();
                     }
 
-                    // Nom (zone fixe de 2 lignes, comme le modèle).
+                    // Nom (lignes réelles, telles que dans le modèle).
                     const nameTop = contentY + 24 * u;
                     ctx.fillStyle = '#18181b';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'top';
                     ctx.font = '800 ' + Math.round(20 * u) + 'px Arial, sans-serif';
-                    wrapName(ctx, data.nom, contentW).forEach(function (line, i) {
+                    finalNameLines.forEach(function (line, i) {
                         ctx.fillText(line, centerX, nameTop + i * 25 * u);
                     });
 
                     // Bandeau noir : icône scan + texte, centrés ensemble.
-                    const bannerY = nameTop + 50 * u + 8 * u;
+                    const bannerY = nameTop + finalNameLines.length * 25 * u + 8 * u;
                     const bannerH = 34 * u;
                     roundedRectPath(ctx, contentX, bannerY, contentW, bannerH, 10 * u);
                     ctx.fillStyle = '#18181b';
