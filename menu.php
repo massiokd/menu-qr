@@ -7,9 +7,10 @@ require_once 'config/security.php'; // On inclut le système de cache
 function showError($message) {
     ?>
     <!DOCTYPE html>
-    <html lang="fr">
+    <html lang="fr" class="notranslate" translate="no">
     <head>
         <meta charset="UTF-8">
+        <meta name="google" content="notranslate">
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
         <title>Menu introuvable - FenneTech</title>
         <link rel="icon" type="image/x-icon" href="/admin/icons/1favicon.ico?v=2">
@@ -391,9 +392,10 @@ $fontQueryByFamily = [
 $fontQuery = $fontQueryByFamily[$resto['font_family'] ?? ''] ?? $fontQueryByFamily['Plus Jakarta Sans'];
 ?>
 <!DOCTYPE html>
-<html lang="<?= $lang ?>" dir="<?= $dir ?>">
+<html lang="<?= $lang ?>" dir="<?= $dir ?>" class="notranslate" translate="no">
 <head>
     <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?= htmlspecialchars(__t($resto, 'nom', $lang)) ?> - Menu</title>
     <meta name="description" content="<?= htmlspecialchars($ogDesc, ENT_QUOTES, 'UTF-8') ?>">
@@ -428,7 +430,7 @@ $fontQuery = $fontQueryByFamily[$resto['font_family'] ?? ''] ?? $fontQueryByFami
         }
     </style>
 </head>
-<body data-theme="<?= htmlspecialchars($resto['theme'] ?? 'classique') ?>" data-font="<?= htmlspecialchars($resto['font_family'] ?? 'Plus Jakarta Sans') ?>">
+<body class="notranslate" translate="no" data-theme="<?= htmlspecialchars($resto['theme'] ?? 'classique') ?>" data-font="<?= htmlspecialchars($resto['font_family'] ?? 'Plus Jakarta Sans') ?>">
 
     <div class="bg-aurora"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
     <div class="noise-overlay"></div>
