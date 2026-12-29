@@ -153,19 +153,18 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
             $plan       = $payment['plan'];
             $payment_id = (int)$payment['id'];
 
-            // Contrôles d'intégrité de l'événement : un paiement incohérent n'active rien et est tracé en base
+            // Contrôles d'intégrité de l'événement : un paiement incohérent n'active rien et est tracé en base.
+            // Présence exigée pour statut/devise/montant (un champ absent rejette aussi) ;
+            // livemode exigé cohérent seulement si CHARGILY_MODE est configuré.
             $rejet = null;
-            if (isset($checkout['status']) && $checkout['status'] !== 'paid') {
-                $rejet = 'statut inattendu (' . (is_scalar($checkout['status']) ? $checkout['status'] : gettype($checkout['status'])) . ')';
-            } elseif (isset($checkout['currency']) && $checkout['currency'] !== null && strtolower((string)$checkout['currency']) !== 'dzd') {
-                $rejet = 'devise inattendue (' . $checkout['currency'] . ')';
-            } elseif ($expectedLive !== null && $liveFlag !== null && $liveFlag !== $expectedLive) {
-                $rejet = 'livemode incohérent avec CHARGILY_MODE';
-            }
-
-            // Montant : journalisé mais non bloquant (comportement d'origine) tant qu'aucun payload réel n'a confirmé l'égalité systématique
-            if (isset($checkout['amount']) && (int)round((float)$checkout['amount']) !== (int)$payment['montant']) {
-                error_log("Chargily webhook : montant différent (reçu " . $checkout['amount'] . ", attendu " . $payment['montant'] . ") pour le paiement #$payment_id");
+            if (!isset($checkout['status']) || $checkout['status'] !== 'paid') {
+                $rejet = 'statut absent ou inattendu (' . (isset($checkout['status']) && is_scalar($checkout['status']) ? $checkout['status'] : 'absent') . ')';
+            } elseif (!isset($checkout['currency']) || $checkout['currency'] === null || strtolower((string)$checkout['currency']) !== 'dzd') {
+                $rejet = 'devise absente ou inattendue (' . (isset($checkout['currency']) && is_scalar($checkout['currency']) ? $checkout['currency'] : 'absente') . ')';
+            } elseif (!isset($checkout['amount']) || !is_numeric($checkout['amount']) || (int)round((float)$checkout['amount']) !== (int)round((float)$payment['montant'])) {
+                $rejet = 'montant absent ou différent (reçu ' . (isset($checkout['amount']) && is_scalar($checkout['amount']) ? $checkout['amount'] : 'absent') . ', attendu ' . $payment['montant'] . ')';
+            } elseif ($expectedLive !== null && $liveFlag !== $expectedLive) {
+                $rejet = 'livemode absent ou incohérent avec CHARGILY_MODE';
             }
 
             if ($rejet !== null) {
@@ -307,9 +306,17 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
     $stmt = $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = ? WHERE chargily_checkout_id = ? AND statut = 'en_attente'");
     $stmt->execute([$noteEchec, $checkout['id']]);
     if ($stmt->rowCount() === 0 && $metaPaymentId !== null) {
-        // Même filet que checkout.paid : paiement jamais rattaché à son checkout_id
-        $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = ? WHERE id = ? AND payment_method = 'chargily' AND statut = 'en_attente'")
-            ->execute([$noteEchec, $metaPaymentId]);
+        // Même filet que checkout.paid : paiement jamais rattaché à son checkout_id,
+        // avec les mêmes concordances (checkout_id compatible + restaurant si metadata le donne)
+        $stmtCand = $pdo->prepare("SELECT restaurant_id, chargily_checkout_id FROM payments WHERE id = ? AND payment_method = 'chargily' LIMIT 1");
+        $stmtCand->execute([$metaPaymentId]);
+        $candidate = $stmtCand->fetch();
+        if ($candidate
+            && (empty($candidate['chargily_checkout_id']) || (string)$candidate['chargily_checkout_id'] === (string)$checkout['id'])
+            && ($metaRestoId === null || $metaRestoId === (int)$candidate['restaurant_id'])) {
+            $pdo->prepare("UPDATE payments SET statut = 'refuse', admin_note = ? WHERE id = ? AND payment_method = 'chargily' AND statut = 'en_attente'")
+                ->execute([$noteEchec, $metaPaymentId]);
+        }
     }
 }
 
