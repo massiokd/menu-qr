@@ -51,7 +51,9 @@ if ($admin_id <= 0 || $gerant_token_hash === '') {
 
             // Le 2FA avait été validé avant l'impersonation (impersonate.php l'exige) et
             // le jeton lié prouve qu'il s'agit de la même session admin : on restaure.
-            session_regenerate_id(true);
+            // Pas de régénération d'id ici : l'id admin a déjà été régénéré au login
+            // (après mot de passe + 2FA), et le changer dans cette chaîne de
+            // redirections multi-sessions empêche le navigateur de le recevoir.
             $_SESSION['user_id'] = (int)$admin['id'];
             $_SESSION['restaurant_id'] = $admin['restaurant_id'];
             $_SESSION['role'] = 'super_admin';
