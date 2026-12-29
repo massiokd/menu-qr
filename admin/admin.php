@@ -116,7 +116,7 @@ $insta_dm_url = fennec_instagram_url();
         </div>
         <div class="header-actions">
             <?php if (isset($_SESSION['impersonated_by'])): ?>
-                <a href="../actions/stop_impersonate.php" class="btn-impersonate" data-turbo="false" data-turbo-prefetch="false">Retour Admin</a>
+                <form action="../actions/stop_impersonate.php" method="POST" class="inline" data-turbo="false" data-turbo-prefetch="false"><button type="submit" class="btn-impersonate" style="font:inherit">Retour Admin</button></form>
             <?php endif; ?>
             <a class="contact-icon-btn contact-icon-btn--wa" href="<?= htmlspecialchars($wa_help_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur WhatsApp" aria-label="Nous écrire sur WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
             <a class="contact-icon-btn contact-icon-btn--insta" href="<?= htmlspecialchars($insta_dm_url, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" title="Nous écrire sur Instagram" aria-label="Nous écrire sur Instagram"><i class="fa-brands fa-instagram"></i></a>

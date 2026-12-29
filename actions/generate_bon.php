@@ -12,9 +12,14 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' 
     die("Non autorisé");
 }
 
-$payment_id = (int)($_GET['id'] ?? 0);
-$send = (($_GET['send'] ?? '') === '1');
-$back_tab = (($_GET['back'] ?? '') === 'bons') ? 'bons' : 'payments';
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die("Méthode non autorisée.");
+}
+
+$payment_id = (int)($_POST['id'] ?? 0);
+$send = (($_POST['send'] ?? '') === '1');
+$back_tab = (($_POST['back'] ?? '') === 'bons') ? 'bons' : 'payments';
 $pdo = getDB();
 
 $redirectBack = function ($extra = '') use ($back_tab) {

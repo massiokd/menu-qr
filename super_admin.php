@@ -431,7 +431,7 @@ if (isset($_GET['ajax_search'])) {
                     </button>
                 </td>
                 <td class="p-4 text-right whitespace-nowrap">
-                    <a href="actions/impersonate.php?resto_id=<?= (int)$r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
+                    <form action="actions/impersonate.php" method="POST" class="inline" onsubmit="return confirm('Prendre le contrôle de ce compte ?')"><input type="hidden" name="resto_id" value="<?= (int)$r['id'] ?>"><button type="submit" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que"><i class="fa-solid fa-user-secret"></i></button></form>
                     <button type="button" onclick='openStatsModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
                     <button type="button" class="sa-qr-btn text-gray-400 hover:text-orange-600 p-2" title="QR Code" data-nom="<?= htmlspecialchars($r['nom'], ENT_QUOTES, 'UTF-8') ?>" data-slug="<?= htmlspecialchars($r['slug'], ENT_QUOTES, 'UTF-8') ?>" data-logo="<?= htmlspecialchars($r['logo_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-qrcode"></i></button>
 
@@ -974,7 +974,7 @@ $suggestions = $stmtSugg->fetchAll();
                                     </button>
                                 </td>
                                 <td class="p-4 text-right whitespace-nowrap">
-                                    <a href="actions/impersonate.php?resto_id=<?= (int)$r['id'] ?>" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que" onclick="return confirm('Prendre le contrôle de ce compte ?')"><i class="fa-solid fa-user-secret"></i></a>
+                                    <form action="actions/impersonate.php" method="POST" class="inline" onsubmit="return confirm('Prendre le contrôle de ce compte ?')"><input type="hidden" name="resto_id" value="<?= (int)$r['id'] ?>"><button type="submit" class="text-gray-400 hover:text-purple-600 p-2 inline-block" title="Se connecter en tant que"><i class="fa-solid fa-user-secret"></i></button></form>
                                     <button type="button" onclick='openStatsModal(<?= (int)$r['id'] ?>, <?= $jsName ?>)' class="text-gray-400 hover:text-blue-600 p-2" title="Statistiques"><i class="fa-solid fa-eye"></i></button>
                     <button type="button" class="sa-qr-btn text-gray-400 hover:text-orange-600 p-2" title="QR Code" data-nom="<?= htmlspecialchars($r['nom'], ENT_QUOTES, 'UTF-8') ?>" data-slug="<?= htmlspecialchars($r['slug'], ENT_QUOTES, 'UTF-8') ?>" data-logo="<?= htmlspecialchars($r['logo_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-qrcode"></i></button>
 
@@ -1109,7 +1109,7 @@ $suggestions = $stmtSugg->fetchAll();
         ?>
         <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl text-sm font-semibold">
             Paiement ajouté : <?= htmlspecialchars((string)$mp['nom'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars($plans_fr[$mp['plan']] ?? (string)$mp['plan'], ENT_QUOTES, 'UTF-8') ?> · <?= number_format((float)$mp['montant'], 0, ',', ' ') ?> DZD · réf. <?= htmlspecialchars((string)$mp['reference'], ENT_QUOTES, 'UTF-8') ?> · abonnement <?= htmlspecialchars($mpExpiry, ENT_QUOTES, 'UTF-8') ?>
-            <?php if (!empty($mp['bon_number'])): ?>· Bon n° <?= htmlspecialchars((string)$mp['bon_number'], ENT_QUOTES, 'UTF-8') ?> <a href="actions/generate_bon.php?id=<?= (int)$_GET['pid'] ?>" target="_blank" rel="noopener" class="underline font-bold">Voir le bon</a> · <a href="actions/generate_bon.php?id=<?= (int)$_GET['pid'] ?>&amp;send=1" class="underline font-bold" onclick="return confirm('Renvoyer le bon par e-mail au gérant ?')">Renvoyer par e-mail</a><?php endif; ?>
+            <?php if (!empty($mp['bon_number'])): ?>· Bon n° <?= htmlspecialchars((string)$mp['bon_number'], ENT_QUOTES, 'UTF-8') ?> <form action="actions/generate_bon.php" method="POST" target="_blank" class="inline"><input type="hidden" name="id" value="<?= (int)$_GET['pid'] ?>"><button type="submit" class="underline font-bold" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;color:inherit">Voir le bon</button></form> · <form action="actions/generate_bon.php" method="POST" class="inline" onsubmit="return confirm('Renvoyer le bon par e-mail au gérant ?')"><input type="hidden" name="id" value="<?= (int)$_GET['pid'] ?>"><input type="hidden" name="send" value="1"><button type="submit" class="underline font-bold" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;color:inherit">Renvoyer par e-mail</button></form><?php endif; ?>
         </div>
         <?php endif; ?>
     <?php endif; ?>
@@ -1208,7 +1208,7 @@ $suggestions = $stmtSugg->fetchAll();
                                 <?php if ($isChargily): ?>
                                     <span class="text-xs text-gray-500 italic">Auto (Chargily)</span>
                                 <?php else: ?>
-                                    <a href="actions/validate_payment.php?id=<?= (int)$p['id'] ?>" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600" onclick="return confirm('Valider ?')">Valider</a>
+                                    <form action="actions/validate_payment.php" method="POST" class="inline" onsubmit="return confirm('Valider ?')"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><button type="submit" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600">Valider</button></form>
                                     <button type="button" onclick="openRejectModal(<?= (int)$p['id'] ?>)" class="bg-red-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-600 ml-1">Refuser</button>
                                     <?php if ($canDeletePayment): ?>
                                     <form action="actions/delete_payment.php" method="POST" class="inline" onsubmit="return confirm('Supprimer définitivement ce paiement en attente ? Cette action est irréversible.')">
@@ -1218,8 +1218,8 @@ $suggestions = $stmtSugg->fetchAll();
                                     <?php endif; ?>
                                 <?php endif; ?>
                             <?php elseif ($p['statut'] === 'valide'): ?>
-                                <a href="actions/generate_bon.php?id=<?= (int)$p['id'] ?>" target="_blank" rel="noopener" class="bg-orange-100 text-orange-700 px-3 py-1 rounded text-xs font-bold hover:bg-orange-200" title="Voir / générer le bon de paiement"><i class="fa-solid fa-receipt"></i> Bon</a>
-                                <a href="actions/generate_bon.php?id=<?= (int)$p['id'] ?>&amp;send=1" class="bg-orange-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-orange-700 ml-1" title="Renvoyer le bon par e-mail au gérant" onclick="return confirm('Renvoyer le bon par e-mail au gérant ?')"><i class="fa-solid fa-envelope"></i></a>
+                                <form action="actions/generate_bon.php" method="POST" target="_blank" class="inline"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><button type="submit" class="bg-orange-100 text-orange-700 px-3 py-1 rounded text-xs font-bold hover:bg-orange-200" title="Voir / générer le bon de paiement"><i class="fa-solid fa-receipt"></i> Bon</button></form>
+                                <form action="actions/generate_bon.php" method="POST" class="inline" onsubmit="return confirm('Renvoyer le bon par e-mail au gérant ?')"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><input type="hidden" name="send" value="1"><button type="submit" class="bg-orange-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-orange-700 ml-1" title="Renvoyer le bon par e-mail au gérant"><i class="fa-solid fa-envelope"></i></button></form>
                                 <?php if ($canDeletePayment): ?>
                                 <form action="actions/delete_payment.php" method="POST" class="inline" onsubmit="return confirm('Supprimer définitivement ce paiement ?\n\nLe bon de paiement et la prolongation d\'abonnement associés seront supprimés. L\'e-mail déjà envoyé au gérant ne peut pas être rappelé.\n\nCette action est irréversible.')">
                                     <input type="hidden" name="payment_id" value="<?= (int)$p['id'] ?>">
@@ -1276,7 +1276,7 @@ $suggestions = $stmtSugg->fetchAll();
                         <td class="p-3 text-sm font-bold text-gray-800"><?= htmlspecialchars($pp['resto_nom'], ENT_QUOTES, 'UTF-8') ?></td>
                         <td class="p-3 text-sm font-mono text-gray-600 whitespace-nowrap"><?= htmlspecialchars($ppRef, ENT_QUOTES, 'UTF-8') ?></td>
                         <td class="p-3 text-sm text-gray-600 whitespace-nowrap"><?= htmlspecialchars($plans_fr[$pp['plan']] ?? $pp['plan'], ENT_QUOTES, 'UTF-8') ?> · <?= number_format((float)$pp['montant'], 0, ',', ' ') ?> DZD</td>
-                        <td class="p-3 text-right whitespace-nowrap"><a href="actions/generate_bon.php?id=<?= (int)$pp['id'] ?>&amp;back=bons" class="bg-orange-100 text-orange-700 px-3 py-1 rounded text-xs font-bold hover:bg-orange-200"><i class="fa-solid fa-receipt"></i> Générer le bon</a></td>
+                        <td class="p-3 text-right whitespace-nowrap"><form action="actions/generate_bon.php" method="POST" class="inline"><input type="hidden" name="id" value="<?= (int)$pp['id'] ?>"><input type="hidden" name="back" value="bons"><button type="submit" class="bg-orange-100 text-orange-700 px-3 py-1 rounded text-xs font-bold hover:bg-orange-200"><i class="fa-solid fa-receipt"></i> Générer le bon</button></form></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

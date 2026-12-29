@@ -4,8 +4,14 @@ session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'gerant') {
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'gerant') {
     http_response_code(403);
+    echo json_encode(['success' => false]);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
     echo json_encode(['success' => false]);
     exit;
 }

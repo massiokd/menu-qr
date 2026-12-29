@@ -5,7 +5,12 @@ require '../config/db.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' || empty($_SESSION['super_admin_2fa_verified'])) { die("Non autorisé"); }
 
-$resto_id = (int)($_GET['resto_id'] ?? 0);
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die("Méthode non autorisée.");
+}
+
+$resto_id = (int)($_POST['resto_id'] ?? 0);
 if ($resto_id <= 0) {
     header('Location: ../super_admin.php');
     exit;

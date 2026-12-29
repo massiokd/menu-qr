@@ -1,6 +1,11 @@
 <?php
 require '../config/db.php';
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die("Méthode non autorisée.");
+}
+
 // --- Étape 1 du retour admin : session gérant uniquement ---
 // Lit les marqueurs d'impersonation et vérifie, via le cookie admin présenté
 // par le navigateur, l'enregistrement déposé à l'entrée (indexé par cet id).

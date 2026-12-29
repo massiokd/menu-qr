@@ -10,7 +10,12 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' 
     die("Non autorisé");
 }
 
-$payment_id = (int)($_GET['id'] ?? 0);
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die("Méthode non autorisée.");
+}
+
+$payment_id = (int)($_POST['id'] ?? 0);
 $pdo = getDB();
 
 // Transaction + verrou : un double clic ne peut plus prolonger l'abonnement deux fois.

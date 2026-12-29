@@ -6,14 +6,28 @@ require_once '../config/subscription.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' || empty($_SESSION['super_admin_2fa_verified'])) { die("Non autorisé"); }
 
-$resto_id = $_POST['resto_id'] ?? 0;
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die("Méthode non autorisée.");
+}
+
+$resto_id = (int)($_POST['resto_id'] ?? 0);
 $duration = $_POST['duration'] ?? '1_month';
+if ($resto_id <= 0) {
+    header('Location: ../super_admin.php');
+    exit;
+}
 $pdo = getDB();
 
 // 1. Récupérer la date d'expiration actuelle
 $stmt = $pdo->prepare("SELECT expires_at FROM restaurants WHERE id = ?");
 $stmt->execute([$resto_id]);
-$current_expiry = $stmt->fetch()['expires_at'];
+$resto_row = $stmt->fetch();
+if (!$resto_row) {
+    header('Location: ../super_admin.php');
+    exit;
+}
+$current_expiry = $resto_row['expires_at'];
 
 // 2. Calculer la nouvelle date
 // Si l'abonnement est encore actif, on ajoute à la date actuelle. Sinon, on repart d'aujourd'hui.
