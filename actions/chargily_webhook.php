@@ -68,8 +68,10 @@ try {
         $eventType = (string)($webhookElement->getType() ?? $rawEventType);
         $dataElement = $webhookElement->getData();
         if ($dataElement) {
-            // Fusion : les champs du SDK priment, ceux qu'il n'expose pas (ex. checkout_url) restent ceux du payload signé
-            $checkout = array_merge($rawCheckout, $dataElement->toArray());
+            // Fusion : les champs du SDK priment, ceux qu'il n'expose pas (ex. checkout_url)
+            // restent ceux du payload signé. Les null du SDK n'écrasent jamais une valeur signée.
+            $sdkData = array_filter($dataElement->toArray(), static fn($v) => $v !== null);
+            $checkout = array_merge($rawCheckout, $sdkData);
         }
     }
 } catch (Throwable $e) {
@@ -154,17 +156,38 @@ if ($eventType === 'checkout.paid' && !empty($checkout['id'])) {
             $payment_id = (int)$payment['id'];
 
             // Contrôles d'intégrité de l'événement : un paiement incohérent n'active rien et est tracé en base.
-            // Présence exigée pour statut/devise/montant (un champ absent rejette aussi) ;
-            // livemode exigé cohérent seulement si CHARGILY_MODE est configuré.
+            // Champ présent mais incohérent = refus. Champ absent = réessai (500) avec
+            // paiement laissé en_attente : un payload légitime incomplet ne doit pas
+            // être refusé définitivement (le webhook 200 empêcherait tout réessai).
             $rejet = null;
-            if (!isset($checkout['status']) || $checkout['status'] !== 'paid') {
-                $rejet = 'statut absent ou inattendu (' . (isset($checkout['status']) && is_scalar($checkout['status']) ? $checkout['status'] : 'absent') . ')';
-            } elseif (!isset($checkout['currency']) || $checkout['currency'] === null || strtolower((string)$checkout['currency']) !== 'dzd') {
-                $rejet = 'devise absente ou inattendue (' . (isset($checkout['currency']) && is_scalar($checkout['currency']) ? $checkout['currency'] : 'absente') . ')';
-            } elseif (!isset($checkout['amount']) || !is_numeric($checkout['amount']) || (int)round((float)$checkout['amount']) !== (int)round((float)$payment['montant'])) {
-                $rejet = 'montant absent ou différent (reçu ' . (isset($checkout['amount']) && is_scalar($checkout['amount']) ? $checkout['amount'] : 'absent') . ', attendu ' . $payment['montant'] . ')';
-            } elseif ($expectedLive !== null && $liveFlag !== $expectedLive) {
-                $rejet = 'livemode absent ou incohérent avec CHARGILY_MODE';
+            $retry = null;
+            if (isset($checkout['status']) && $checkout['status'] !== 'paid') {
+                $rejet = 'statut inattendu (' . (is_scalar($checkout['status']) ? $checkout['status'] : gettype($checkout['status'])) . ')';
+            } elseif (isset($checkout['currency']) && $checkout['currency'] !== null && strtolower((string)$checkout['currency']) !== 'dzd') {
+                $rejet = 'devise inattendue (' . (is_scalar($checkout['currency']) ? $checkout['currency'] : gettype($checkout['currency'])) . ')';
+            } elseif (isset($checkout['amount']) && is_numeric($checkout['amount']) && (int)round((float)$checkout['amount']) !== (int)round((float)$payment['montant'])) {
+                $rejet = 'montant différent (reçu ' . $checkout['amount'] . ', attendu ' . $payment['montant'] . ')';
+            } elseif ($expectedLive !== null && $liveFlag !== null && $liveFlag !== $expectedLive) {
+                $rejet = 'livemode incohérent avec CHARGILY_MODE';
+            }
+
+            if ($rejet === null) {
+                if (!isset($checkout['status'])) {
+                    $retry = 'statut absent';
+                } elseif (!isset($checkout['currency']) || $checkout['currency'] === null) {
+                    $retry = 'devise absente';
+                } elseif (!isset($checkout['amount']) || !is_numeric($checkout['amount'])) {
+                    $retry = 'montant absent ou non numérique';
+                } elseif ($expectedLive !== null && $liveFlag === null) {
+                    $retry = 'livemode absent';
+                }
+            }
+
+            if ($retry !== null) {
+                error_log("Chargily webhook : champs manquants ($retry) pour le paiement #$payment_id, réponse 500 pour réessai");
+                $pdo->rollBack();
+                http_response_code(500);
+                exit('Erreur interne');
             }
 
             if ($rejet !== null) {

@@ -17,7 +17,7 @@ $gerant_token_hash = (string)($_SESSION['impersonate_token_hash'] ?? '');
 $admin_cookie_id = (string)($_COOKIE['FENNEC_ADMIN'] ?? '');
 session_write_close();
 
-if ($admin_id <= 0 || $gerant_token_hash === '' || $admin_cookie_id === '') {
+if ($admin_id <= 0 || $gerant_token_hash === '' || !preg_match('/^[A-Za-z0-9,-]{22,128}$/', $admin_cookie_id)) {
     header('Location: stop_impersonate_cleanup.php?next=login');
     exit;
 }
@@ -35,5 +35,13 @@ if (!$record_ok) {
     exit;
 }
 
-header('Location: stop_impersonate_confirm.php');
+// Transfert du jeton à l'étape 2 par formulaire POST auto-soumis :
+// un GET direct sur confirm (cookie admin seul) ne suffit donc plus.
+?>
+<form id="imp-confirm-form" method="POST" action="stop_impersonate_confirm.php">
+    <input type="hidden" name="token_hash" value="<?= htmlspecialchars($gerant_token_hash, ENT_QUOTES, 'UTF-8') ?>">
+</form>
+<script>document.getElementById('imp-confirm-form').submit();</script>
+<noscript><button type="submit" form="imp-confirm-form">Confirmer le retour admin</button></noscript>
+<?php
 exit;

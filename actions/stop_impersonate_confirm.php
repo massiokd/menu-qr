@@ -1,13 +1,20 @@
 <?php
 require '../config/db.php';
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    die("Méthode non autorisée.");
+}
+
 // --- Étape 2 du retour admin : session admin uniquement ---
 // Retrouve l'enregistrement par l'id de session présenté (le cookie admin),
 // vérifie le compte en base, puis restaure la session super-admin.
 session_name('FENNEC_ADMIN');
 session_start();
 $sid = session_id();
+$session_token_hash = (string)($_SESSION['impersonate_token_hash'] ?? '');
 unset($_SESSION['impersonate_admin_id'], $_SESSION['impersonate_token_hash']);
+$posted_token_hash = (string)($_POST['token_hash'] ?? '');
 
 $record_file = cacheDir() . 'imp_admin_' . $sid . '.json';
 $record = null;
@@ -19,7 +26,12 @@ $fail = null;
 $admin = false;
 $admin_id = is_array($record) ? (int)($record['admin_id'] ?? 0) : 0;
 
-if (!is_array($record) || $admin_id <= 0 || (int)($record['expires'] ?? 0) < time()) {
+$token_ok = is_array($record)
+    && $posted_token_hash !== ''
+    && hash_equals((string)($record['token_hash'] ?? ''), $posted_token_hash)
+    && ($session_token_hash === '' || hash_equals((string)($record['token_hash'] ?? ''), $session_token_hash));
+
+if (!is_array($record) || $admin_id <= 0 || !$token_ok || (int)($record['expires'] ?? 0) < time()) {
     $fail = 'record_invalid';
 }
 

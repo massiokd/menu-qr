@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmtReset->execute([$adminUser['id']]);
 
                     session_regenerate_id(true);
-                    $_SESSION['user_id'] = $adminUser['id'];
+                    $_SESSION['user_id'] = (int)$adminUser['id'];
                     $_SESSION['restaurant_id'] = $adminUser['restaurant_id'];
                     $_SESSION['role'] = 'super_admin';
                     $_SESSION['super_admin_2fa_verified'] = true;
@@ -142,7 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     session_name('FENNEC_GERANT');
                     session_start();
                     session_regenerate_id(true);
-                    $_SESSION['user_id'] = $user['id'];
+                    $_SESSION['user_id'] = (int)$user['id'];
                     $_SESSION['restaurant_id'] = $user['restaurant_id'];
                     $_SESSION['role'] = $user['role'];
                     session_write_close();

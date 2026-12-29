@@ -169,12 +169,24 @@ if (!defined('FENNEC_SECURITY_LOADED')) {
             if ($uid <= 0) return;
             $dir = rtrim((string)session_save_path(), '/');
             if ($dir === '') $dir = sys_get_temp_dir();
+            // Deux sérialiseurs possibles (php : user_id|i:N; / php_serialize :
+            // s:7:"user_id";i:N;) et user_id entier ou chaîne selon l'affectation.
+            $uid_len = strlen((string)$uid);
+            $needles = [
+                'user_id|i:' . $uid . ';',
+                '"user_id";i:' . $uid . ';',
+                'user_id|s:' . $uid_len . ':"' . $uid . '";',
+                '"user_id";s:' . $uid_len . ':"' . $uid . '";',
+            ];
             foreach (glob($dir . '/sess_*') ?: [] as $file) {
                 if ($except_session_id !== null && basename($file) === 'sess_' . $except_session_id) continue;
                 $content = @file_get_contents($file);
                 if ($content === false) continue;
-                if (strpos($content, 'user_id|i:' . $uid . ';') !== false) {
-                    @unlink($file);
+                foreach ($needles as $needle) {
+                    if (strpos($content, $needle) !== false) {
+                        @unlink($file);
+                        break;
+                    }
                 }
             }
         }
