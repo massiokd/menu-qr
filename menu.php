@@ -239,9 +239,23 @@ $is_bot = ($user_agent === '')
 
 $cooldown = 15 * 60;
 $scan_cookie = 'fs_' . (int)$resto['id'];
-$already_scanned = isset($_COOKIE[$scan_cookie])
-    && ctype_digit((string)$_COOKIE[$scan_cookie])
-    && (time() - (int)$_COOKIE[$scan_cookie]) < $cooldown;
+// Cookie de dédup signé HMAC (quand le secret est configuré) : un timestamp
+// forgé par le client ne peut plus ni gonfler ni supprimer le comptage.
+// Sans secret configuré, ancien comportement (timestamp brut) conservé.
+$scan_secret = (string)(getenv('RECEIPT_SIGN_SECRET') ?: '');
+$already_scanned = false;
+$scan_val = isset($_COOKIE[$scan_cookie]) ? (string)$_COOKIE[$scan_cookie] : '';
+if ($scan_val !== '') {
+    if ($scan_secret !== '' && strpos($scan_val, '.') !== false) {
+        [$scan_ts, $scan_sig] = explode('.', $scan_val, 2);
+        if (ctype_digit($scan_ts) && hash_equals(hash_hmac('sha256', $scan_ts . ':' . (int)$resto['id'], $scan_secret), $scan_sig)) {
+            $scan_age = time() - (int)$scan_ts;
+            $already_scanned = ($scan_age >= 0 && $scan_age < $cooldown);
+        }
+    } elseif ($scan_secret === '' && ctype_digit($scan_val)) {
+        $already_scanned = (time() - (int)$scan_val) < $cooldown;
+    }
+}
 $is_owner = isset($_COOKIE['FENNEC_GERANT']); // gérant connecté sur cet appareil : ses visites ne comptent pas
 $is_get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
 
@@ -259,7 +273,8 @@ if ($is_get && !$is_bot && !$already_scanned && !$is_owner && !isset($_GET['prev
 
         $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-        setcookie($scan_cookie, (string)time(), [
+        $scan_ts_now = time();
+        setcookie($scan_cookie, $scan_secret !== '' ? $scan_ts_now . '.' . hash_hmac('sha256', $scan_ts_now . ':' . (int)$resto['id'], $scan_secret) : (string)$scan_ts_now, [
             'expires'  => time() + $cooldown,
             'path'     => '/',
             'secure'   => $is_https,

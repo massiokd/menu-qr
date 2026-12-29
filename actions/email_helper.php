@@ -10,6 +10,12 @@ function sendEmailBrevo($apiKey, $to, $subject, $html) {
     $senderEmail = "contact@fennetech.com";
     $senderName = "FenneTech";
 
+    if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
+        error_log('email_helper : destinataire invalide, envoi annulé');
+        return false;
+    }
+    $subject = mb_substr(str_replace(["\r", "\n"], ' ', (string)$subject), 0, 200, 'UTF-8');
+
     $data = [
         "sender" => [
             "name" => $senderName,
@@ -22,10 +28,16 @@ function sendEmailBrevo($apiKey, $to, $subject, $html) {
         "htmlContent" => $html
     ];
 
+    $json = json_encode($data);
+    if ($json === false) {
+        error_log('email_helper : encodage JSON impossible, envoi annulé');
+        return false;
+    }
+
     $ch = curl_init('https://api.brevo.com/v3/smtp/email');
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $json);
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
         'api-key: ' . $apiKey,
         'Content-Type: application/json',
@@ -54,7 +66,7 @@ function getEmailTemplate($title, $content, $btnText = '', $btnLink = '') {
     $safeTitle = esc($title);
 
     $buttonHtml = '';
-    if (!empty($btnText) && !empty($btnLink)) {
+    if (!empty($btnText) && !empty($btnLink) && preg_match('#^https?://#i', trim((string)$btnLink))) {
         $safeBtnText = esc($btnText);
         $safeBtnLink = esc($btnLink);
         $buttonHtml = "
@@ -201,7 +213,7 @@ function sendPaymentConfirmedEmail(
     $apiKey = getenv('BREVO_API_KEY');
     if (!$apiKey) return false;
 
-    $dateStr = $paymentDate ?: date('d/m/Y');
+    $dateStr = esc($paymentDate ?: date('d/m/Y'));
     $refStr = $reference ? esc($reference) : 'N/A';
     $amountStr = ($amount !== null && $amount !== '')
         ? number_format((float)$amount, 0, ',', ' ') . ' DZD'

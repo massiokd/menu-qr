@@ -11,16 +11,18 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo = getDB();
 
+    // Prix bornés : jamais 0 (plan gratuit accidentel) ni délirants
     $values = [
-        'price_monthly'       => max(0.0, (float)($_POST['price_monthly'] ?? 1200)),
-        'price_3_months'      => max(0.0, (float)($_POST['price_3_months'] ?? 3000)),
-        'price_yearly'        => max(0.0, (float)($_POST['price_yearly'] ?? 10000)),
-        'price_lifetime'      => max(0.0, (float)($_POST['price_lifetime'] ?? 14900)),
+        'price_monthly'       => min(1000000.0, max(1.0, (float)($_POST['price_monthly'] ?? 1200))),
+        'price_3_months'      => min(1000000.0, max(1.0, (float)($_POST['price_3_months'] ?? 3000))),
+        'price_yearly'        => min(1000000.0, max(1.0, (float)($_POST['price_yearly'] ?? 10000))),
+        'price_lifetime'      => min(1000000.0, max(1.0, (float)($_POST['price_lifetime'] ?? 14900))),
         'tax_sales_percent'   => max(0.0, min(100.0, (float)($_POST['tax_sales_percent'] ?? 0))),
-        'tax_fixed_monthly'   => max(0.0, (float)($_POST['tax_fixed_monthly'] ?? 0)),
-        'insurance_monthly'   => max(0.0, (float)($_POST['insurance_monthly'] ?? 0)),
-        'subscriptions_monthly' => max(0.0, (float)($_POST['subscriptions_monthly'] ?? 0)),
+        'tax_fixed_monthly'   => min(1000000.0, max(0.0, (float)($_POST['tax_fixed_monthly'] ?? 0))),
+        'insurance_monthly'   => min(1000000.0, max(0.0, (float)($_POST['insurance_monthly'] ?? 0))),
+        'subscriptions_monthly' => min(1000000.0, max(0.0, (float)($_POST['subscriptions_monthly'] ?? 0))),
     ];
+    $saveError = false;
 
     $pdo->beginTransaction();
     try {
@@ -38,6 +40,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->commit();
     } catch (Exception $e) {
         $pdo->rollBack();
+        error_log('save_settings : ' . $e->getMessage());
+        $saveError = true;
+    }
+
+    if (!empty($saveError)) {
+        header('Location: ../super_admin.php?error=settings_failed');
+        exit;
     }
 }
 

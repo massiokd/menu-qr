@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $amount_paid   = (float)($_POST['amount_paid'] ?? 0);
     $mark_paid     = ($_POST['mark_paid'] ?? '0') === '1';
 
-    if ($referrer_name !== '' && preg_match('/^\d{4}-\d{2}$/', $payout_month)) {
+    if ($referrer_name !== '' && preg_match('/^\d{4}-\d{2}$/', $payout_month) && $amount_paid >= 0) {
         if ($mark_paid) {
             $stmt = $pdo->prepare("
                 INSERT INTO referrer_payouts (referrer_name, payout_month, amount_paid, is_paid, paid_at)

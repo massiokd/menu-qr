@@ -19,7 +19,7 @@ if ($action === 'add_resto') {
     $password = $_POST['password'] ?? '';
     $is_test = isset($_POST['is_test']);
     $referrer_name = trim($_POST['referrer_name'] ?? '');
-    $commission = (float)($_POST['commission_percentage'] ?? 0);
+    $commission = max(0.0, min(100.0, (float)($_POST['commission_percentage'] ?? 0)));
 
     if ($nom === '' || $slug === '' || $email === '') {
         die("Nom, slug et email sont obligatoires.");
@@ -76,7 +76,8 @@ if ($action === 'add_resto') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        die("Erreur lors de la création : " . $e->getMessage());
+        error_log('super_admin_actions création : ' . $e->getMessage());
+        die("Erreur lors de la création. Réessayez.");
     }
 }
 
@@ -86,22 +87,35 @@ if ($action === 'update_resto') {
     $plan = $_POST['plan'] ?? 'trial';
     $is_test = isset($_POST['is_test']);
     $referrer_name = trim($_POST['referrer_name'] ?? '');
-    $commission = (float)($_POST['commission_percentage'] ?? 0);
+    $commission = max(0.0, min(100.0, (float)($_POST['commission_percentage'] ?? 0)));
 
-    if ($resto_id <= 0) {
+    if ($resto_id <= 0 || !in_array($plan, ['trial', 'monthly', '3_months', 'yearly', 'lifetime'], true)) {
         header('Location: ../super_admin.php?error=invalid_resto');
         exit;
     }
 
-    $expires_at = null;
-    if ($plan === 'trial') {
-        $expires_at = date('Y-m-d H:i:s', strtotime('+14 days'));
-    } elseif ($plan === 'monthly') {
-        $expires_at = date('Y-m-d H:i:s', strtotime('+1 month'));
-    } elseif ($plan === '3_months') {
-        $expires_at = date('Y-m-d H:i:s', strtotime('+3 months'));
-    } elseif ($plan === 'yearly') {
-        $expires_at = date('Y-m-d H:i:s', strtotime('+1 year'));
+    // L'expiration n'est recalculée que si le plan change réellement :
+    // une simple édition (nom, toggle…) ne doit pas prolonger l'abonnement.
+    $stmtCur = $pdo->prepare("SELECT plan, expires_at FROM restaurants WHERE id = ?");
+    $stmtCur->execute([$resto_id]);
+    $current = $stmtCur->fetch();
+    if (!$current) {
+        header('Location: ../super_admin.php?error=invalid_resto');
+        exit;
+    }
+
+    $expires_at = $current['expires_at'];
+    if ((string)$current['plan'] !== (string)$plan) {
+        $expires_at = null;
+        if ($plan === 'trial') {
+            $expires_at = date('Y-m-d H:i:s', strtotime('+14 days'));
+        } elseif ($plan === 'monthly') {
+            $expires_at = date('Y-m-d H:i:s', strtotime('+1 month'));
+        } elseif ($plan === '3_months') {
+            $expires_at = date('Y-m-d H:i:s', strtotime('+3 months'));
+        } elseif ($plan === 'yearly') {
+            $expires_at = date('Y-m-d H:i:s', strtotime('+1 year'));
+        }
     }
 
     $sql = $nom !== ''
@@ -118,12 +132,21 @@ if ($action === 'update_resto') {
     $stmt->bindValue(':referrer_name', $referrer_name !== '' ? $referrer_name : null, $referrer_name !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
     $stmt->bindValue(':commission', (string)$commission, PDO::PARAM_STR);
     $stmt->bindValue(':id', $resto_id, PDO::PARAM_INT);
-    $stmt->execute();
+    $pdo->beginTransaction();
+    try {
+        $stmt->execute();
 
-    if (isset($_POST['toggle_active'])) {
-        $stmtToggle = $pdo->prepare("UPDATE restaurants SET is_active = NOT is_active WHERE id = :id");
-        $stmtToggle->bindValue(':id', $resto_id, PDO::PARAM_INT);
-        $stmtToggle->execute();
+        if (isset($_POST['toggle_active'])) {
+            $stmtToggle = $pdo->prepare("UPDATE restaurants SET is_active = NOT is_active WHERE id = :id");
+            $stmtToggle->bindValue(':id', $resto_id, PDO::PARAM_INT);
+            $stmtToggle->execute();
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('super_admin_actions mise à jour : ' . $e->getMessage());
+        header('Location: ../super_admin.php?error=invalid_resto');
+        exit;
     }
 
     clearMenuCacheByRestaurant($pdo, $resto_id);

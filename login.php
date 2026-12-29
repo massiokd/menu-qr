@@ -112,6 +112,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($lockoutTs !== false && $lockoutTs > time()) {
                 $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
             } elseif (password_verify($password, $user['password_hash'])) {
+                // Migration transparente des anciens hashes vers le coût actuel
+                if (password_needs_rehash((string)$user['password_hash'], PASSWORD_DEFAULT)) {
+                    $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+                        ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+                }
                 // Compte gérant jamais activé (email non confirmé) : pas de session, on propose la correction/renvoi.
                 // N'affiché qu'après mot de passe correct, pour ne rien révéler à un tiers.
                 if ($user['role'] === 'gerant' && empty($user['email_verified']) && empty($user['is_active'])) {

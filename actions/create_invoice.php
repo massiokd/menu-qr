@@ -46,13 +46,20 @@ if ($resto_id <= 0 || !in_array($plan, $allowed_plans, true) || !in_array($metho
 
 // Si la facture est rattachée à un paiement : il doit exister, être validé et appartenir au restaurant choisi.
 if ($payment_id > 0) {
-    $stmtPay = $pdo->prepare("SELECT id, restaurant_id, statut FROM payments WHERE id = ?");
+    $stmtPay = $pdo->prepare("SELECT id, restaurant_id, statut, plan, montant FROM payments WHERE id = ?");
     $stmtPay->execute([$payment_id]);
     $pay = $stmtPay->fetch();
     if (!$pay || $pay['statut'] !== 'valide' || (int)$pay['restaurant_id'] !== $resto_id) {
         header('Location: ../super_admin.php?tab=factures&invoice_error=1');
         exit;
     }
+    // Plan et montant de la facture = ceux réellement encaissés sur le paiement
+    if (!in_array((string)$pay['plan'], $allowed_plans, true)) {
+        header('Location: ../super_admin.php?tab=factures&invoice_error=1');
+        exit;
+    }
+    $plan = (string)$pay['plan'];
+    $montant = round((float)$pay['montant'], 2);
 }
 
 // Dates : champs date HTML (AAAA-MM-JJ) convertis en horodatages boutique.

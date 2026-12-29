@@ -34,7 +34,14 @@ function detect_delimiter($line) {
 }
 
 function parse_menu_lines($raw) {
+    // Plafonds anti-abus : payload et nombre de plats bornés
+    if (strlen((string)$raw) > 2000000) {
+        return [[], ['Import trop volumineux (2 Mo maximum).']];
+    }
     $lines = preg_split('/\r\n|\r|\n/', trim((string)$raw));
+    if (count($lines) > 5000) {
+        $lines = array_slice($lines, 0, 5000);
+    }
     $items = [];
     $errors = [];
     $firstNonEmpty = '';
@@ -81,6 +88,10 @@ function parse_menu_lines($raw) {
             'prix' => (float)$prix_norm,
             'description' => $description,
         ];
+        if (count($items) >= 2000) {
+            $errors[] = 'Import tronqué à 2000 plats maximum.';
+            break;
+        }
     }
     return [$items, $errors];
 }

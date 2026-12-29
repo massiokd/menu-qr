@@ -30,6 +30,11 @@ foreach ($raw_ids as $raw) {
 }
 $ids = array_values(array_unique($ids));
 
+if (count($ids) > 200) {
+    echo json_encode(['success' => false, 'message' => 'Sélectionnez au maximum 200 plats à la fois.']);
+    exit;
+}
+
 if (empty($ids)) {
     echo json_encode(['success' => false, 'message' => 'Sélectionnez au moins un plat.']);
     exit;

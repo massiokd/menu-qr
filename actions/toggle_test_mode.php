@@ -9,7 +9,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' 
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $resto_id = $_POST['resto_id'] ?? 0;
-    $is_test = $_POST['is_test'] === 'true' ? true : false;
+    $is_test = (($_POST['is_test'] ?? '') === 'true');
 
     $pdo = getDB();
     $stmt = $pdo->prepare("UPDATE restaurants SET is_test = ? WHERE id = ?");

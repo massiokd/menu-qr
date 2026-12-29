@@ -159,6 +159,27 @@ if (!defined('FENNEC_SECURITY_LOADED')) {
         }
     }
 
+    if (!function_exists('invalidate_user_sessions')) {
+        // Supprime les fichiers de session des autres sessions d'un utilisateur
+        // (par ex. après un changement de mot de passe) : une session volée
+        // cesse de fonctionner, seule la session courante (si exclue) survit.
+        // Les sessions de ce projet stockent l'id sous la clé user_id (entier).
+        function invalidate_user_sessions($user_id, $except_session_id = null) {
+            $uid = (int)$user_id;
+            if ($uid <= 0) return;
+            $dir = rtrim((string)session_save_path(), '/');
+            if ($dir === '') $dir = sys_get_temp_dir();
+            foreach (glob($dir . '/sess_*') ?: [] as $file) {
+                if ($except_session_id !== null && basename($file) === 'sess_' . $except_session_id) continue;
+                $content = @file_get_contents($file);
+                if ($content === false) continue;
+                if (strpos($content, 'user_id|i:' . $uid . ';') !== false) {
+                    @unlink($file);
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------
     // Expiration des tokens de vérification d'email (colonne ajoutée par
     // sql/email_token_expiry.sql). Le code fonctionne aussi avant l'application

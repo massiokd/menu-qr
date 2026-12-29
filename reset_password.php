@@ -28,7 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $stmtUpdate = $pdo->prepare("UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL, failed_attempts = 0, lockout_until = NULL WHERE id = ?");
         $stmtUpdate->execute([$hash, $user['id']]);
-        
+        invalidate_user_sessions($user['id']);
+
         $success = "Votre mot de passe a été mis à jour avec succès !";
     }
 }
@@ -63,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="POST">
                 <div class="form-group">
                     <label>Nouveau mot de passe</label>
-                    <input type="password" name="password" required placeholder="Min. 6 caractères">
+                    <input type="password" name="password" required placeholder="Min. 8 caractères">
                 </div>
                 <div class="form-group">
                     <label>Confirmer le mot de passe</label>

@@ -86,6 +86,11 @@ $vatShort = ucfirst(preg_replace('/^TVA\s+/iu', '', (string)$inv['vat_mention'])
 $dateIssue = date('d/m/Y', strtotime($inv['issued_at']));
 $datePaid  = date('d/m/Y', strtotime($inv['paid_at']));
 $compact   = (count($lines) >= 4) ? 'compact' : ''; // beaucoup de lignes : on resserre pour rester sur UNE page A4
+
+// Le reçu contient des données personnelles : jamais en cache proxy/navigateur,
+// et le lien signé ne doit pas fuiter via le Referer.
+header('Cache-Control: private, no-store');
+header('Referrer-Policy: no-referrer');
 ?>
 <!DOCTYPE html>
 <html lang="fr">

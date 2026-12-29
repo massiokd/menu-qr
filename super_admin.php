@@ -2010,6 +2010,8 @@ $early_adopters_count = count(array_filter($early_adopters_list, fn($item) => !e
             <h2 class="text-xl font-bold text-center text-gray-800 mb-2">Supprimer <span id="delete-resto-name"></span> ?</h2>
             <form action="actions/delete_resto.php" method="POST" class="flex flex-col gap-4">
                 <input type="hidden" name="resto_id" id="delete-resto-id">
+                <p class="text-sm text-gray-500">Cette action est **irréversible** (restaurant, plats, paiements et factures supprimés). Tapez <strong>SUPPRIMER</strong> pour confirmer :</p>
+                <input type="text" name="confirm_text" required autocomplete="off" placeholder="SUPPRIMER" class="w-full border border-gray-300 rounded-lg p-2.5">
                 <div class="flex gap-2"><button type="button" onclick="closeModal('delete-modal')" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-lg font-bold">Annuler</button><button type="submit" class="flex-1 bg-red-600 text-white py-2.5 rounded-lg font-bold">Oui, supprimer</button></div>
             </form>
         </div>
