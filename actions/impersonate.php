@@ -28,6 +28,20 @@ if ($user) {
     $_SESSION['impersonate_admin_id'] = $admin_id;
     $_SESSION['impersonate_token_hash'] = $token_hash;
     unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['restaurant_id'], $_SESSION['super_admin_2fa_verified']);
+
+    // Enregistrement indexé par l'id de session admin : le retour vérifiera la
+    // possession du cookie admin (cet id) plutôt que le contenu de la session,
+    // qui ne s'est pas révélé fiable à relire à l'étape de confirmation.
+    $admin_sid = session_id();
+    $admin_record_file = cacheDir() . 'imp_admin_' . $admin_sid . '.json';
+    @file_put_contents($admin_record_file, json_encode([
+        'admin_id' => $admin_id,
+        'admin_session_id' => $admin_sid,
+        'token_hash' => $token_hash,
+        'expires' => time() + 3600,
+    ]), LOCK_EX);
+    error_log('impersonate_diag: admin_record_written sid_prefix=' . substr($admin_sid, 0, 8));
+
     session_write_close();
 
     // On ouvre la session Gérant (nouvel id : pas de fixation de session)
