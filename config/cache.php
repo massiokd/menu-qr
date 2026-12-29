@@ -7,7 +7,7 @@ if (!function_exists('cacheDir')) {
     function cacheDir() {
         $dir = getenv('CACHE_DIR') ?: (sys_get_temp_dir() . '/fennec_cache');
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0750, true);
         }
         return rtrim($dir, '/') . '/';
     }

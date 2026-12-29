@@ -21,15 +21,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['logo'])) {
         $new_url = uploadToSupabase($_FILES['logo'], 'logo');
         
         if ($new_url) {
-            // 3. Supprimer l'ancien fichier sur Supabase
-            if (!empty($old_logo)) {
-                deleteFromSupabase($old_logo);
-            }
-
-            // 4. Mettre à jour la base de données
+            // 3. Mettre à jour la base de données d'abord
             $stmt = $pdo->prepare("UPDATE restaurants SET logo_url = ? WHERE id = ?");
             $stmt->execute([$new_url, $resto_id]);
             clearMenuCacheByRestaurant($pdo, $resto_id);
+
+            // 4. Supprimer l'ancien fichier seulement s'il n'est plus utilisé ailleurs
+            if (!empty($old_logo) && !imageUsedElsewhere($pdo, $old_logo, 0, 0, $resto_id)) {
+                deleteFromSupabase($old_logo);
+            }
         } else {
             // Échec de l'upload
             header('Location: ../admin/settings.php?tab=branding&error=logo_failed');

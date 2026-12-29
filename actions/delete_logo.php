@@ -16,10 +16,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $logo = $stmt->fetchColumn();
 
     if ($logo) {
-        deleteFromSupabase($logo);
+        // Base d'abord, fichier ensuite (et seulement s'il n'est plus utilisé ailleurs)
         $stmtUpdate = $pdo->prepare("UPDATE restaurants SET logo_url = NULL WHERE id = ?");
         $stmtUpdate->execute([$resto_id]);
         clearMenuCacheByRestaurant($pdo, $resto_id);
+        if (!imageUsedElsewhere($pdo, $logo, 0, 0, $resto_id)) {
+            deleteFromSupabase($logo);
+        }
     }
 }
 header('Location: ../admin/settings.php?tab=branding');

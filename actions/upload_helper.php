@@ -3,6 +3,17 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     // 1. Vérifications de base
     if ($fileArray['error'] !== UPLOAD_ERR_OK) return null;
     if ($fileArray['size'] > 5 * 1024 * 1024) return null; // 5MB max
+    if (!is_uploaded_file($fileArray['tmp_name'] ?? '')) return null;
+
+    // Plafond de dimensions AVANT GD : un petit fichier peut déclarer des
+    // dimensions énormes et saturer la mémoire du worker (décompression).
+    $dims = @getimagesize($fileArray['tmp_name']);
+    if ($dims === false || ($dims[0] ?? 0) <= 0 || ($dims[1] ?? 0) <= 0
+        || $dims[0] > 8000 || $dims[1] > 8000
+        || ((float)$dims[0] * (float)$dims[1]) > 40000000) {
+        error_log('upload_helper : image rejetée (dimensions ' . (int)($dims[0] ?? 0) . 'x' . (int)($dims[1] ?? 0) . ')');
+        return null;
+    }
 
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $realMime = $finfo->file($fileArray['tmp_name']);
@@ -36,6 +47,11 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
         ob_start();
         imagewebp($image, null, 75);
         $compressedData = ob_get_clean();
+        if ($compressedData === false || $compressedData === '') {
+            error_log('upload_helper : échec du ré-encodage WebP');
+            imagedestroy($image);
+            return null;
+        }
         // Vignette 400px (cartes du menu public) generee depuis la meme image
         $thumbData = null;
         if (imagesx($image) > 400) {
@@ -47,16 +63,20 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
             ob_start();
             imagewebp($thumbImg, null, 75);
             $thumbData = ob_get_clean();
+            if ($thumbData === false || $thumbData === '') $thumbData = null;
             imagedestroy($thumbImg);
         }
         imagedestroy($image);
         $originalExtension = 'webp';
     } else {
-        // Fallback si GD échoue (ex: SVG)
-        $compressedData = file_get_contents($tmpName);
+        // GD n'a pas pu décoder : on rejette plutôt que de stocker le fichier
+        // d'origine tel quel (métadonnées/payloads éventuels).
+        error_log('upload_helper : décodage GD impossible, upload rejeté');
+        return null;
     }
 
-    $fileName = $fileNamePrefix . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $originalExtension;
+    if (!preg_match('/^[a-z0-9_-]{1,20}$/', $fileNamePrefix)) $fileNamePrefix = 'img';
+    $fileName = $fileNamePrefix . '_' . time() . '_' . bin2hex(random_bytes(16)) . '.' . $originalExtension;
 
     // 3. MODE VPS : Sauvegarde locale
     if ($storageMode === 'local') {
@@ -87,6 +107,8 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $compressedData);
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
@@ -103,6 +125,7 @@ function uploadToSupabase($fileArray, $fileNamePrefix = 'img') {
     if ($httpCode == 200 || $httpCode == 201) {
         return $cleanUrl . '/storage/v1/object/public/menu-images/' . $fileName;
     }
+    error_log('upload_helper : envoi Supabase échoué (HTTP ' . (int)$httpCode . ')');
     return null;
 }
 
@@ -134,6 +157,8 @@ function deleteFromSupabase($fileUrl) {
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
         'apikey: ' . $supabaseKey,

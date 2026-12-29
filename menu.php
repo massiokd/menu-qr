@@ -88,7 +88,9 @@ if ($cached_data === false) {
     // CACHE VIDE : ON FAIT TOUTES LES REQUÊTES
     // ==========================================
     
-    $stmt = $pdo->prepare("SELECT * FROM restaurants WHERE slug = ? AND is_active = true AND (plan = 'lifetime' OR expires_at > (NOW() AT TIME ZONE 'Africa/Algiers') OR subscription_status = 'pending_verification')");
+    // Colonnes réellement affichées par le menu public uniquement : les champs
+    // privés (billing_*, email, commission…) ne doivent jamais entrer dans le cache JSON.
+    $stmt = $pdo->prepare("SELECT id, nom, nom_ar, nom_en, slogan, slogan_ar, slogan_en, logo_url, theme, font_family, opening_hours, telephone, telephone_2, telephone_3, google_maps_url, google_review_url, facebook_url, instagram_url, tiktok_url, wifi_name, wifi_password, scan_count FROM restaurants WHERE slug = ? AND is_active = true AND (plan = 'lifetime' OR expires_at > (NOW() AT TIME ZONE 'Africa/Algiers') OR subscription_status = 'pending_verification')");
     $stmt->execute([$slug]);
     $resto = $stmt->fetch();
 
