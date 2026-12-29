@@ -4,7 +4,7 @@ session_start();
 require '../config/db.php';
 require_once '../config/cache.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'super_admin') {
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' || empty($_SESSION['super_admin_2fa_verified'])) {
     die("Non autorisé.");
 }
 
