@@ -129,6 +129,25 @@ if ($cached_data === false) {
     $stmtAllItems->execute([$resto['id']]);
     $all_items = $stmtAllItems->fetchAll();
 
+    // Vignettes résolues une fois ici (cache) plutôt qu'un is_file par image à chaque rendu
+    $cat_resolved_by_id = [];
+    foreach ($categories as $cat) { $cat_resolved_by_id[$cat['id']] = $cat['resolved_image'] ?? ''; }
+    foreach ($all_items as &$item) {
+        $disp = !empty($item['image_url']) ? $item['image_url'] : ($cat_resolved_by_id[$item['cat_id']] ?? '');
+        if ($disp === '') {
+            $item['_display_thumb'] = '';
+            continue;
+        }
+        if (strpos((string)$disp, '/uploads/') !== false) {
+            $disp_path = parse_url($disp, PHP_URL_PATH);
+            $thumb_path = preg_replace('/\.[^.]+$/', '_400.' . strtolower(pathinfo($disp_path, PATHINFO_EXTENSION)), $disp_path);
+            $item['_display_thumb'] = is_file(__DIR__ . $thumb_path) ? $thumb_path : $disp;
+        } else {
+            $item['_display_thumb'] = $disp . '?width=400&quality=75';
+        }
+    }
+    unset($item);
+
     // 4. Regrouper les plats par catégorie
     $items_by_category = [];
     foreach ($all_items as $item) {
@@ -398,6 +417,10 @@ $thumbUrl = function ($u) {
     $thumbPath = preg_replace('/\.[^.]+$/', '_400.' . strtolower(pathinfo($path, PATHINFO_EXTENSION)), $path);
     return is_file(__DIR__ . $thumbPath) ? $thumbPath : $u;
 };
+
+// Image héritée par catégorie : map préconstruite (évite un balayage des catégories par plat)
+$cat_image_by_id = [];
+foreach ($categories as $cat) { $cat_image_by_id[$cat['id']] = $cat['resolved_image'] ?? ''; }
 
 // Police unique selon le choix du restaurateur (une seule famille chargée)
 $fontQueryByFamily = [
@@ -690,12 +713,7 @@ $fontQuery = $fontQueryByFamily[$resto['font_family'] ?? ''] ?? $fontQueryByFami
                                 // Image héritée : plat custom > image résolue de la catégorie
                                 $display_img = $item['image_url'];
                                 if (empty($display_img)) {
-                                    foreach ($categories as $c) {
-                                        if ($c['id'] == $item['cat_id']) {
-                                            $display_img = $c['resolved_image'] ?? '';
-                                            break;
-                                        }
-                                    }
+                                    $display_img = $cat_image_by_id[$item['cat_id']] ?? '';
                                 }
                                 
                                 // Suppléments de ce plat
@@ -725,7 +743,7 @@ $fontQuery = $fontQueryByFamily[$resto['font_family'] ?? ''] ?? $fontQueryByFami
                                 
                                 <?php if($display_img): ?>
                                     <div class="item-image-container">
-                                        <img src="<?= htmlspecialchars(strpos((string)$display_img, '/uploads/') !== false ? $thumbUrl($display_img) : $display_img . '?width=400&quality=75') ?>" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
+                                        <img src="<?= htmlspecialchars($item['_display_thumb'] ?? (strpos((string)$display_img, '/uploads/') !== false ? $thumbUrl($display_img) : $display_img . '?width=400&quality=75')) ?>" loading="lazy" decoding="async" alt="<?= htmlspecialchars(__t($item, 'nom', $lang)) ?>" onload="this.style.opacity='1'">
                                     </div>
                                 <?php endif; ?>
 
@@ -1140,16 +1158,6 @@ document.addEventListener('click', function () {
     if (btn) btn.setAttribute('aria-expanded', 'false');
 });
 
-// Précharge toutes les images des plats en arrière-plan (au cas où)
-window.addEventListener('load', () => {
-    document.querySelectorAll('.menu-card[data-img]').forEach(card => {
-        const img = card.getAttribute('data-img');
-        if (!img) return;
-        const url = img.startsWith('/assets/') ? img : (img + '?width=800');
-        const pre = new Image();
-        pre.src = url;
-    });
-});
     </script>
 <?php if (trim((string)($resto['wifi_name'] ?? '')) !== '' && trim((string)($resto['wifi_password'] ?? '')) !== ''): ?>
 <div class="wifi-overlay" id="wifiOverlay" onclick="closeWifiModal()">
