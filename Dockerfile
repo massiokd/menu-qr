@@ -40,7 +40,7 @@ RUN a2enmod rewrite headers deflate
 
 # 4b. PHP en mode production (erreurs dans les logs, jamais affichées aux visiteurs) + OPcache (pages plus rapides)
 RUN docker-php-ext-install opcache \
-    && printf "display_errors = Off\nlog_errors = On\nexpose_php = Off\nsession.cookie_path=/\nsession.cookie_httponly=1\nsession.cookie_samesite=Lax\nsession.cookie_secure=1\nsession.use_strict_mode=1\nsession.use_only_cookies=1\n" > /usr/local/etc/php/conf.d/security.ini \
+    && printf "display_errors = Off\nlog_errors = On\nexpose_php = Off\nsession.cookie_path=/\nsession.cookie_httponly=1\nsession.cookie_samesite=Lax\nsession.cookie_secure=1\nsession.use_only_cookies=1\n" > /usr/local/etc/php/conf.d/security.ini \
     && printf "opcache.enable=1\nopcache.memory_consumption=128\nopcache.max_accelerated_files=10000\nopcache.validate_timestamps=1\nopcache.revalidate_freq=60\n" > /usr/local/etc/php/conf.d/opcache.ini
 
 # 4c. Config Apache : blocage de .git / Dockerfile / config, /uploads sans exécution PHP, limites de mémoire
