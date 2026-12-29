@@ -40,6 +40,7 @@ if ($user) {
     $_SESSION['role'] = 'gerant';
     $_SESSION['impersonated_by'] = $admin_id;
     $_SESSION['impersonate_token_hash'] = $token_hash;
+    error_log('impersonate_diag: token stored admin_id=' . $admin_id . ' resto_id=' . $resto_id . ' gerant_user_id=' . (int)$user['id']);
 
     header('Location: ../admin/admin.php');
     exit;
