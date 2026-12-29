@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = "Trop de tentatives depuis votre connexion. Réessayez plus tard.";
         $messageType = "error";
     } else {
-        if (!$ipLimited) rate_limit_hit('resend_verify:' . $ip, 3600);
+        if (!$ipLimited) rate_limit_hit_if_below('resend_verify:' . $ip, 5, 3600);
 
         // Retrouve le compte non activé visé : email d'abord (même politique de
         // verrouillage qu'au login), repli par nom ensuite si l'email ne donne rien.
@@ -60,13 +60,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (password_verify($password, $candidate['password_hash'])) {
                     $account = $candidate;
                 } else {
-                    $attempts = (int)($candidate['failed_attempts'] ?? 0) + 1;
-                    if ($attempts >= 20) {
-                        $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?")
-                            ->execute([$attempts, date('Y-m-d H:i:s', strtotime('+15 minutes')), $candidate['id']]);
-                    } else {
-                        $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?")->execute([$attempts, $candidate['id']]);
-                    }
+                    // Incrément atomique (même politique qu'au login)
+                    $pdo->prepare("UPDATE users SET failed_attempts = COALESCE(failed_attempts, 0) + 1, lockout_until = CASE WHEN COALESCE(failed_attempts, 0) + 1 >= 20 THEN ?::timestamp ELSE lockout_until END WHERE id = ?")
+                        ->execute([date('Y-m-d H:i:s', strtotime('+15 minutes')), $candidate['id']]);
                 }
             }
         }
@@ -77,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // comptes verrouillés exclus, candidat déjà testé par email exclu).
             $stmt = $pdo->prepare("SELECT u.id, u.email, u.password_hash, u.restaurant_id, u.lockout_until, r.nom AS resto_nom FROM users u JOIN restaurants r ON r.id = u.restaurant_id WHERE LOWER(r.nom) = LOWER(?) AND u.role = 'gerant' AND u.email_verified = false AND u.is_active = false ORDER BY u.id ASC LIMIT 5");
             $stmt->execute([$nomResto]);
+            $nomTriedIds = [];
             foreach ($stmt->fetchAll() as $candidate) {
                 if (in_array((int)$candidate['id'], $triedIds, true)) continue;
                 $lockoutTs = !empty($candidate['lockout_until']) ? strtotime((string)$candidate['lockout_until']) : false;
@@ -85,20 +82,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $account = $candidate;
                     break;
                 }
+                $nomTriedIds[] = (int)$candidate['id'];
+            }
+            // Échec sur tous les candidats par nom : verrouillage par compte,
+            // comme le chemin email (les homonymes précédents ne sont pénalisés
+            // que si le mot de passe ne correspond à aucun candidat).
+            if (!$account && $nomTriedIds !== []) {
+                $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = COALESCE(failed_attempts, 0) + 1, lockout_until = CASE WHEN COALESCE(failed_attempts, 0) + 1 >= 20 THEN ?::timestamp ELSE lockout_until END WHERE id = ?");
+                foreach ($nomTriedIds as $failedId) {
+                    $stmtFail->execute([date('Y-m-d H:i:s', strtotime('+15 minutes')), $failedId]);
+                }
             }
         }
 
         if ($locked) {
-            rate_limit_hit('resend_acct:' . $ip . ':' . sha1($idKey), 900);
+            rate_limit_hit_if_below('resend_acct:' . $ip . ':' . sha1($idKey), 5, 900);
             $message = "Trop de tentatives sur ce compte. Réessayez plus tard.";
             $messageType = "error";
         } elseif (!$account) {
-            rate_limit_hit('resend_acct:' . $ip . ':' . sha1($idKey), 900);
+            rate_limit_hit_if_below('resend_acct:' . $ip . ':' . sha1($idKey), 5, 900);
             // Message neutre : ne confirme ni l'existence du compte, ni le bon mot de passe
             $message = "Si un compte non activé correspond à ces informations, un email de vérification vient d'être envoyé à l'adresse du compte.";
             $messageType = "success";
         } else {
-            rate_limit_hit('resend_acct:' . $ip . ':' . sha1($idKey), 900);
+            rate_limit_hit_if_below('resend_acct:' . $ip . ':' . sha1($idKey), 5, 900);
             $targetEmail = $newEmail !== '' ? $newEmail : $account['email'];
 
             if ($targetEmail !== $account['email']) {

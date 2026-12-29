@@ -119,6 +119,46 @@ if (!defined('FENNEC_SECURITY_LOADED')) {
         }
     }
 
+    if (!function_exists('rate_limit_hit_if_below')) {
+        // Enregistre un échec seulement si le plafond n'est pas déjà atteint,
+        // contrôle + écriture sous le même verrou. Pour les chemins d'échec
+        // du login : les requêtes parallèles ne peuvent pas dépasser le plafond
+        // (contrairement à count() puis hit() séparés), sans compter les succès.
+        function rate_limit_hit_if_below($bucket, $max, $window) {
+            $file = rate_limit_file($bucket);
+            $now = time();
+            $min = $now - (int)$window;
+            $fh = @fopen($file, 'c+');
+            if (!$fh) return false;
+            $allowed = false;
+            if (flock($fh, LOCK_EX)) {
+                $list = [];
+                $old = json_decode((string)stream_get_contents($fh), true);
+                if (is_array($old)) {
+                    foreach ($old as $t) {
+                        if ((int)$t > $min) $list[] = (int)$t;
+                    }
+                }
+                if (count($list) < (int)$max) {
+                    $list[] = $now;
+                    ftruncate($fh, 0);
+                    rewind($fh);
+                    fwrite($fh, json_encode($list));
+                    fflush($fh);
+                    $allowed = true;
+                }
+                flock($fh, LOCK_UN);
+            }
+            fclose($fh);
+            if ($allowed && mt_rand(1, 100) === 1) {
+                foreach (glob(cacheDir() . 'rl_*.json') ?: [] as $f) {
+                    if (filemtime($f) < time() - 86400) @unlink($f);
+                }
+            }
+            return $allowed;
+        }
+    }
+
     // ---------------------------------------------------------------
     // Expiration des tokens de vérification d'email (colonne ajoutée par
     // sql/email_token_expiry.sql). Le code fonctionne aussi avant l'application

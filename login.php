@@ -72,17 +72,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: super_admin.php');
                     exit;
                 } else {
-                    rate_limit_hit('2fa:' . $adminUser['id'], 900);
-                    rate_limit_hit('login:' . $ip, 900);
-                    $attempts = (int)($adminUser['failed_attempts'] ?? 0) + 1;
+                    rate_limit_hit_if_below('2fa:' . $adminUser['id'], 5, 900);
+                    rate_limit_hit_if_below('login:' . $ip, 15, 900);
+                    // Incrément atomique en base (plus de lecture +1 concurrente perdue)
+                    $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = COALESCE(failed_attempts, 0) + 1, lockout_until = CASE WHEN COALESCE(failed_attempts, 0) + 1 >= 5 THEN ?::timestamp ELSE lockout_until END WHERE id = ? RETURNING failed_attempts");
+                    $stmtFail->execute([date('Y-m-d H:i:s', strtotime('+15 minutes')), $adminUser['id']]);
+                    $attempts = (int)$stmtFail->fetchColumn();
                     if ($attempts >= 5) {
-                        $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
-                        $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
-                        $stmtLock->execute([$attempts, $lockout, $adminUser['id']]);
                         $error = "Trop de tentatives échouées. Compte bloqué pendant 15 minutes.";
                     } else {
-                        $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?");
-                        $stmtFail->execute([$attempts, $adminUser['id']]);
                         $error = "Deuxième code incorrect. (Tentative $attempts/5)";
                     }
                     $showSecondCodeForm = true;
@@ -148,23 +146,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     exit;
                 }
             } else {
-                rate_limit_hit('login:' . $ip, 900);
-                rate_limit_hit($acct_key, 900);
-                $attempts = (int)($user['failed_attempts'] ?? 0) + 1;
+                rate_limit_hit_if_below('login:' . $ip, 15, 900);
+                rate_limit_hit_if_below($acct_key, 5, 900);
+                // Incrément atomique en base (plus de lecture +1 concurrente perdue)
+                $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = COALESCE(failed_attempts, 0) + 1, lockout_until = CASE WHEN COALESCE(failed_attempts, 0) + 1 >= 20 THEN ?::timestamp ELSE lockout_until END WHERE id = ? RETURNING failed_attempts");
+                $stmtFail->execute([date('Y-m-d H:i:s', strtotime('+15 minutes')), $user['id']]);
+                $attempts = (int)$stmtFail->fetchColumn();
                 if ($attempts >= 20) {
-                    $lockout = date('Y-m-d H:i:s', strtotime('+15 minutes'));
-                    $stmtLock = $pdo->prepare("UPDATE users SET failed_attempts = ?, lockout_until = ? WHERE id = ?");
-                    $stmtLock->execute([$attempts, $lockout, $user['id']]);
                     $error = "Email ou mot de passe incorrect, ou compte temporairement bloqué. Réessayez plus tard.";
                 } else {
-                    $stmtFail = $pdo->prepare("UPDATE users SET failed_attempts = ? WHERE id = ?");
-                    $stmtFail->execute([$attempts, $user['id']]);
                     $error = "Email ou mot de passe incorrect.";
                 }
             }
         } else {
-            rate_limit_hit('login:' . $ip, 900);
-            rate_limit_hit($acct_key, 900);
+            rate_limit_hit_if_below('login:' . $ip, 15, 900);
+            rate_limit_hit_if_below($acct_key, 5, 900);
             $error = "Email ou mot de passe incorrect.";
         }
     }
