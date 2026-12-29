@@ -27,6 +27,3 @@ function getDB() {
         die("Une erreur est survenue lors de la connexion au serveur. Veuillez rafraîchir la page.");
     }
 }
-
-// 👇 La clé doit être ICI, en dehors de la fonction 👇
-define('IMGBB_API_KEY', 'b8778d75e2c085fbf336a8f1e0c4e7cb'); 

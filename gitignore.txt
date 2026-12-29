@@ -1,4 +1,0 @@
-uploads/
-cache/
-.env
-*.zip

@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $category_id = $_POST['category_id'];
     $nom = $_POST['nom'];
     $description = $_POST['description'];
-    $prix = (float)($_POST['prix'] ?? 0);
+    $prix = max(0.0, (float)($_POST['prix'] ?? 0));
     $promo_active = isset($_POST['promo_active']) && $_POST['promo_active'] === '1';
     $ancien_prix_input = $_POST['ancien_prix'] ?? '';
     $existing_image = $_POST['existing_image'] ?? '';

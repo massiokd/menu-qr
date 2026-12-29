@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+/uploads/
+/cache/
+*.zip
+vendor/
+.opencode/node_modules/
