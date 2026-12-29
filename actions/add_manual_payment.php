@@ -58,6 +58,11 @@ $paid_at = $paidDateObj->format('Y-m-d') . ' ' . date('H:i:s');
 
 $method_labels = ['especes' => 'espèces', 'cheque' => 'chèque', 'ccp_baridimob' => 'CCP/BaridiMob'];
 
+// Réserve du jeton AVANT traitement : un double-envoi simultané portant le
+// même jeton verra la réservation (pid=0) au lieu de repasser le contrôle.
+// La réservation est levée si le traitement échoue avant le commit.
+$_SESSION['manual_payment_tokens'][$form_token] = ['pid' => 0, 't' => time()];
+
 $pdo->beginTransaction();
 try {
     // Ligne restaurant verrouillée : prix, expiration et formule lus de façon cohérente
@@ -66,6 +71,7 @@ try {
     $resto = $stmtResto->fetch();
     if (!$resto) {
         $pdo->rollBack();
+        unset($_SESSION['manual_payment_tokens'][$form_token]);
         header('Location: ../super_admin.php?tab=payments&error=invalid_input');
         exit;
     }
@@ -78,6 +84,7 @@ try {
     // Montant différent du tarif : motif obligatoire (tracé dans la note du paiement)
     if (abs($montant_saisi - $expected) > 0.01 && $motif_ecart === '') {
         $pdo->rollBack();
+        unset($_SESSION['manual_payment_tokens'][$form_token]);
         header('Location: ../super_admin.php?tab=payments&error=montant_ecart_sans_motif');
         exit;
     }
@@ -125,6 +132,7 @@ try {
     $_SESSION['manual_payment_tokens'][$form_token] = ['pid' => $payment_id, 't' => time()];
 } catch (Exception $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
+    unset($_SESSION['manual_payment_tokens'][$form_token]);
     error_log("Erreur paiement manuel : " . $e->getMessage());
     header('Location: ../super_admin.php?tab=payments&error=manual_payment_failed');
     exit;

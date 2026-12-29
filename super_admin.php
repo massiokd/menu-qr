@@ -5,7 +5,6 @@ require 'config/db.php';
 require_once 'config/invoice.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'super_admin' || empty($_SESSION['super_admin_2fa_verified'])) {
-    error_log('super_admin_guard_diag: has_user=' . (isset($_SESSION['user_id']) ? '1' : '0') . ' role=' . (string)($_SESSION['role'] ?? '') . ' flag2fa=' . (!empty($_SESSION['super_admin_2fa_verified']) ? '1' : '0'));
     header('Location: login.php');
     exit;
 }
